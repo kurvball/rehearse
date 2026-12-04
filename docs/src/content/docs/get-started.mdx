@@ -5,24 +5,24 @@ type: get-started
 ---
 
 import { CardGrid, Code, LinkCard, TabItem, Tabs } from '@astrojs/starlight/components';
-import { tarball, version } from '../../release';
+import { version } from '../../release';
 
 Rehearse tries a change before it ships: it compares any scenario on the base and on the head.
 
 ## Install Rehearse
 
-Rehearse isn't on npm yet. Each release attaches its package to its GitHub Release, so add Rehearse {version} to your
-repository from there, with Node 22.18 or later.
+Add Rehearse {version} to your repository from npm, with Node 22.18 or later. Each version is published from its
+release workflow, with provenance.
 
 <Tabs syncKey="package-managers">
   <TabItem label="pnpm">
-    <Code code={`pnpm add -D ${tarball}`} lang="sh" title="Terminal" />
+    <Code code="pnpm add -D @kurvball/rehearse" lang="sh" title="Terminal" />
   </TabItem>
   <TabItem label="npm">
-    <Code code={`npm install -D ${tarball}`} lang="sh" title="Terminal" />
+    <Code code="npm install -D @kurvball/rehearse" lang="sh" title="Terminal" />
   </TabItem>
   <TabItem label="Yarn">
-    <Code code={`yarn add -D ${tarball}`} lang="sh" title="Terminal" />
+    <Code code="yarn add -D @kurvball/rehearse" lang="sh" title="Terminal" />
   </TabItem>
 </Tabs>
 

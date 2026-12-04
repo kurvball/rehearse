@@ -54,26 +54,31 @@ takes is a new optional field.
 
 ## Pin a release
 
-Each release is a tag, `vX.Y.Z`, and a GitHub Release on
+Each release is a tag, `vX.Y.Z`, a version of `@kurvball/rehearse` on npm, and a GitHub Release on
 [kurvball/rehearse](https://github.com/kurvball/rehearse/releases) with the package's tarball attached,
-`kurvball-rehearse-X.Y.Z.tgz`. The package is `@kurvball/rehearse`, and it isn't on npm yet, so pin a release by its
-tarball. The following adds 1.1.0 from its release.
+`kurvball-rehearse-X.Y.Z.tgz`. A release from `main` is npm's `latest`; a fix to an older line is published under
+`release-<major>.x`.
+
+The following pins 1.3.0 exactly. `@kurvball/rehearse@^1` takes every release of the 1 line instead.
 
 ```sh title="Terminal"
-pnpm add -D https://github.com/kurvball/rehearse/releases/download/v1.1.0/kurvball-rehearse-1.1.0.tgz
+pnpm add -D --save-exact @kurvball/rehearse@1.3.0
 ```
 
+Every version is published from the Release workflow through npm's trusted publishing, with a provenance statement
+that ties it to its commit and workflow run. `npm audit signatures` checks it.
+
 To keep the tarball in your repository instead, download it from the release's page, or build it from the tag, and
-add it by its path, such as `./vendor/kurvball-rehearse-1.1.0.tgz`. The following builds it from the tag.
+add it by its path, such as `./vendor/kurvball-rehearse-1.3.0.tgz`. The following builds it from the tag.
 
 ```sh title="Terminal"
-git clone --branch v1.1.0 https://github.com/kurvball/rehearse.git
+git clone --branch v1.3.0 https://github.com/kurvball/rehearse.git
 cd rehearse
 pnpm install
 pnpm pack
 ```
 
-Your `package.json` then names that exact tarball, so every install gets that exact version until you change it.
+Your `package.json` then names that exact version or tarball, so every install gets it until you change it.
 
 ## Where to read what changed
 

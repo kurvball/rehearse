@@ -85,7 +85,8 @@ Rehearse runs on [Kurvball](https://www.kurvball.ca) from a scratch clone, with 
 
 Rehearse 1.0 is built on [the decisions in its design](docs/plans/v1.md). [CHANGELOG.md](CHANGELOG.md) says what each version
 changed, and [RELEASING.md](RELEASING.md) how a change gets its changeset and how a release and a hotfix go. Each
-release is a tag and a [GitHub Release](https://github.com/kurvball/rehearse/releases) with the package's tarball.
+release is a tag, a version on [npm](https://www.npmjs.com/package/@kurvball/rehearse) published with provenance, and a
+[GitHub Release](https://github.com/kurvball/rehearse/releases) with the package's tarball.
 
 It runs on its own. Other tools read it only through its JSON commands, and [Ashlar](https://github.com/kurvball/ashlar), when present, lends it an import
 graph. Neither is required.
@@ -93,7 +94,7 @@ graph. Neither is required.
 ## Name
 
 The package is `@kurvball/rehearse`; its command is `rehearse`. The bare name `rehearse` is taken on npm and on PyPI by
-unrelated projects. It isn't on npm yet: each release is a tarball on its GitHub Release.
+unrelated projects. Install it with `pnpm add -D @kurvball/rehearse`.
 
 ## Licence
 

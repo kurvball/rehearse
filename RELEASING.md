@@ -195,7 +195,9 @@ that ties it to the commit and the workflow run that built it. `scripts/release.
 `npm publish <tarball> --tag <dist-tag> --access public --provenance`; the release job has `id-token: write` and npm
 11.5.1 or later. Publishing stays off until the repository variable `NPM_PUBLISH` is `true`.
 
-To switch it on, the package's owner on npmjs.com:
+It is on: 1.2.1 was published once with a token, and 1.3.0 was the first through trusted publishing, which npm records
+as published by GitHub Actions with a `trustedPublisher`. For another package, or to set it up again, the package's
+owner on npmjs.com:
 
 1. **Links the package to this workflow.** On npmjs.com, the package `@kurvball/rehearse`, then **Settings › Trusted
    publishing**: add a GitHub Actions publisher with the organization `kurvball`, the repository `rehearse`, the

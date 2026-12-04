@@ -73,3 +73,50 @@ describe('a value typed into a secret field', () => {
     }
   });
 });
+
+const TRICKY_SERVER = `import { createServer } from 'node:http';
+const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
+createServer((req, res) => {
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+  res.end(\`<!doctype html><html lang="en"><head><title>Pay</title></head><body><main>
+<h1>Pay</h1>
+<label>Pass phrase <input type="password" name="pp" placeholder="At least 8 characters"></label>
+<label>PIN: 4 digits <input type="password" name="pin"></label>
+<table><tr><th>Card</th><td><input aria-label="Card number" autocomplete="billing cc-number"></td></tr></table>
+<label>Month <select autocomplete="cc-exp-month"><option>March</option><option selected>September</option></select></label>
+<label>Shown <input type="password" name="shown" id="shown"></label>
+<button type="button" onclick="document.getElementById('shown').type = 'text'">Show</button>
+</main></body></html>\`);
+}).listen(port, '127.0.0.1');
+`;
+
+const TRICKY_FLOW = `name: Paying keeps every secret out of the tree
+service: app
+steps:
+  - fill: Pass phrase
+    with: phrase-value-9
+  - fill: 'PIN: 4 digits'
+    with: pin-value-9
+  - fill: Card number
+    with: card-value-9
+  - fill: Shown
+    with: shown-value-9
+  - click: Show
+`;
+
+describe('a secret in a tree, wherever Playwright writes it', () => {
+  it('is hidden on a child line, in a quoted name, in an ancestor’s name, in a select, and after a show toggle', async () => {
+    const dir = scratch({
+      'server.mjs': TRICKY_SERVER,
+      'rehearse.yaml': MANIFEST,
+      'pay.flow.yaml': TRICKY_FLOW,
+    });
+    const out = await cli(dir, 'run', 'pay.flow.yaml', '--json');
+    const run = out.json as { ok: boolean; observed: { steps: { tree: string | null }[] } };
+    expect(run.ok).toBe(true);
+    const seen = run.observed.steps.map((s) => s.tree ?? '').join('\n');
+    for (const secret of ['phrase-value-9', 'pin-value-9', 'card-value-9', 'shown-value-9', 'September'])
+      expect(seen).not.toContain(secret);
+    expect(seen).toContain('March');
+  });
+});

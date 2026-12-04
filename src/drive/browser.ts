@@ -13,6 +13,7 @@ import {
   type Verb,
 } from './grammar.ts';
 import { ambiguousWords, findNamed, namedIn, notFoundWords, sameWords, type Named } from './names.ts';
+import { rememberSecretFields, secretsHidden } from './secrets.ts';
 
 export const ACT_MS = 5_000;
 const CALM_MS = 120;
@@ -65,54 +66,8 @@ export class Stopped extends Error {
 
 export const treeOf = (page: Page): Promise<string> => page.locator('body').ariaSnapshot({ timeout: ACT_MS });
 
-const SECRET_AUTOCOMPLETE = [
-  'current-password',
-  'new-password',
-  'one-time-code',
-  'cc-number',
-  'cc-csc',
-  'cc-exp',
-];
-
-export const HIDDEN_VALUE = '‹secret›';
-
-const HELD = /^(\s*- [\w-]+(?: "(?:[^"\\]|\\.)*")?(?: \[[^\]]*\])*): (.+)$/;
-
-async function linesOfSecretFields(scope: Locator): Promise<Set<string>> {
-  const lines = new Set<string>();
-  const itself = await scope.evaluate((el) => el.matches('input, textarea')).catch(() => false);
-  const fields = itself ? [scope] : await scope.locator('input, textarea').all();
-  for (const field of fields) {
-    const secret = await field
-      .evaluate((el, autocomplete) => {
-        const input = el as HTMLInputElement;
-        const style = getComputedStyle(input) as CSSStyleDeclaration & { webkitTextSecurity?: string };
-        return (
-          input.type === 'password' ||
-          autocomplete.includes((input.autocomplete || '').toLowerCase()) ||
-          (style.webkitTextSecurity ?? 'none') !== 'none' ||
-          /text-security/i.test(style.fontFamily)
-        );
-      }, SECRET_AUTOCOMPLETE)
-      .catch(() => true);
-    if (!secret) continue;
-    const own = (await field.ariaSnapshot({ timeout: ACT_MS }).catch(() => '')).split('\n')[0]?.trim() ?? '';
-    if (HELD.test(own)) lines.add(own);
-  }
-  return lines;
-}
-
-export async function secretsHidden(scope: Locator, tree: string): Promise<string> {
-  const secret = await linesOfSecretFields(scope);
-  if (secret.size === 0) return tree;
-  return tree
-    .split('\n')
-    .map((line) => (secret.has(line.trim()) ? line.replace(HELD, `$1: ${HIDDEN_VALUE}`) : line))
-    .join('\n');
-}
-
-export const seenTree = async (page: Page): Promise<string> =>
-  secretsHidden(page.locator('body'), await calm(page));
+export const seenTree = (page: Page): Promise<string> =>
+  secretsHidden(page.locator('body'), () => calm(page));
 
 export async function calm(page: Page): Promise<string> {
   const begun = Date.now();
@@ -127,7 +82,7 @@ export async function calm(page: Page): Promise<string> {
 }
 
 async function theOne(page: Page, name: string, role: string | null): Promise<{ named: Named; at: Locator }> {
-  const found = findNamed(namedIn(await treeOf(page)), name, role);
+  const found = findNamed(namedIn(await secretsHidden(page.locator('body'), () => treeOf(page))), name, role);
   if (found.found === 'none') throw new Stopped('not_found', notFoundWords(name, role, found.near));
   if (found.found === 'many') throw new Stopped('ambiguous', ambiguousWords(name, found.many));
   const { one } = found;
@@ -137,7 +92,7 @@ async function theOne(page: Page, name: string, role: string | null): Promise<{ 
   if (count === 0) throw new Stopped('not_found', notFoundWords(name, role, []));
   const lines = await Promise.all(
     (await at.all()).map(async (each) =>
-      (await secretsHidden(each, await each.ariaSnapshot())).split('\n')[0]!.trim(),
+      (await secretsHidden(each, () => each.ariaSnapshot())).split('\n')[0]!.trim(),
     ),
   );
   throw new Stopped('ambiguous', sameWords(one, lines));
@@ -209,7 +164,7 @@ export async function act(page: Page, command: Command, at: number = Date.now())
         await calm(page);
         const { at: target } = await theOne(page, command.name, command.role);
         return done('snapshot', at, {
-          tree: await secretsHidden(target, await target.ariaSnapshot({ timeout: ACT_MS })),
+          tree: await secretsHidden(target, () => target.ariaSnapshot({ timeout: ACT_MS })),
         });
       }
       case 'screenshot': {
@@ -267,6 +222,7 @@ export async function contextFor(
         ...(c.path && { url: undefined, domain: new URL(url).hostname, path: c.path }),
       })) as Parameters<BrowserContext['addCookies']>[0],
     );
+  await rememberSecretFields(context);
   if (signIn?.storage && Object.keys(signIn.storage).length)
     await context.addInitScript((values: Record<string, string>) => {
       for (const [k, v] of Object.entries(values)) window.localStorage.setItem(k, v);

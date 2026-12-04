@@ -6,9 +6,7 @@ export {
   failed,
   FIXED_TIME,
   launch,
-  secretsHidden,
   seenTree,
-  HIDDEN_VALUE,
   signInBySteps,
   signInOf,
   type SignIn,
@@ -29,4 +27,5 @@ export {
   type Verb,
 } from './grammar.ts';
 export { findNamed, namedIn } from './names.ts';
+export { HIDDEN_VALUE, secretsHidden, TREE_WITHHELD, withValuesHidden } from './secrets.ts';
 export { forgetDriving, readDriving, writeDriving } from './state.ts';

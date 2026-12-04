@@ -180,8 +180,9 @@ async function observe(page: Page, url: string, shot: string, errors: string[]):
       ? null
       : `It never rendered${errors.length ? `: ${errors[0]}` : ' within 20 seconds'}`;
   const root = page.locator(`#${ROOT_ID}`);
-  const seen = threw ? null : await root.ariaSnapshot({ timeout: 5_000 }).catch(() => null);
-  const tree = seen === null ? null : await secretsHidden(root, seen);
+  const tree = threw
+    ? null
+    : await secretsHidden(root, () => root.ariaSnapshot({ timeout: 5_000 }).catch(() => null));
   let violations: SchemeSeen['violations'] = [];
   if (!threw) {
     await page.addScriptTag({ content: axe() });

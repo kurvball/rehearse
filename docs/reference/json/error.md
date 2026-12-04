@@ -19,6 +19,7 @@ Each `code` is one of these, and new codes may come within v1. Read `says` to a 
 | `no_scenario`, `no_service`, `no_world`, `no_real` | A scenario, service or world isn't declared; a stand-in has no real one.                         |
 | `service`, `world`, `sign_in`                      | A service didn't come up; a world didn't build; the sign-in failed.                              |
 | `announce`, `no_browser`, `piece`                  | An announcement can't be read; no Chromium; a piece's package can't render.                      |
+| `not_compared`                                     | `announce --draft` couldn't compare: the base or the head didn't come up.                        |
 | `stage`                                            | The stage didn't start, its port is taken, one already runs, or none runs for `open --no-start`. |
 | `crashed`                                          | Something Rehearse didn't expect. `REHEARSE_DEBUG=1` shows the stack.                            |
 

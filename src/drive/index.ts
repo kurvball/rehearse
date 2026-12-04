@@ -18,6 +18,8 @@ export {
   stepCommand,
   stepOf,
   stepWords,
+  STEP_FLAGS,
+  STEP_WORDS,
   VERBS,
   type DriveResult,
   type Step,

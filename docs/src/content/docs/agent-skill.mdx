@@ -4,8 +4,9 @@ description: Install the agent skill that teaches an agent Rehearse's commands, 
 type: guide
 ---
 
-Rehearse ships an agent skill, and this site serves an `llms.txt`. Give either to an agent working in a repository with
-a `rehearse.yaml`, and it knows how to look, write scenarios, compare, announce, drive and show a person.
+Rehearse ships an agent skill and an MCP server, and this site serves an `llms.txt`. Give the skill or `llms.txt` to
+an agent working in a repository with a `rehearse.yaml`, and it knows how to look, write scenarios, compare, announce,
+drive and show a person. Give it the server too, and it calls `list`, `compare`, `drive` and `announce` as tools.
 
 ## Install the skill
 
@@ -25,19 +26,38 @@ compare, prove or check a change, write scenarios, or drive the running product.
 
 ## See what it teaches
 
-The skill walks an agent through seven steps:
+The skill walks an agent through seven steps, each through the MCP tool when the server is there, or the command with
+`--json` when it isn't:
 
 1. **Look first:** `rehearse check`, `list`, `services`, `people`, `worlds`, each with `--json`.
 2. **Find what a change reaches:** `rehearse list --affected`.
 3. **Write a scenario** of each kind, beside what it tries.
 4. **Run one, then compare,** and read each verdict: what to do about `unsaid` and `fails`, and when `failsOnBase`
    means it isn't the change's doing.
-5. **Announce** what the change meant to change, in `.rehearse/announce.yaml`.
+5. **Announce** what the change meant to change, before it pushes: `rehearse announce --draft` proposes the entries,
+   the agent rewrites each why as the reason, and writes them in the changeset it adds or in
+   `.rehearse/announce.yaml`.
 6. **Drive** the product one step at a time with `rehearse drive`.
 7. **Show a person** with `rehearse open`.
 
 It adds three rules: never print a token from `rehearse people --json`; run one comparison at a time; stop what you
 start.
+
+## Start the MCP server
+
+`rehearse mcp` serves `list`, `compare`, `drive` and `announce` as tools over stdio, each answering with what its
+command prints with `--json`. For Claude Code, name it in the repository's `.mcp.json`, or run
+`claude mcp add --scope project rehearse -- npx --no-install rehearse mcp`.
+
+```json title=".mcp.json"
+{
+  "mcpServers": {
+    "rehearse": { "command": "npx", "args": ["--no-install", "rehearse", "mcp"] }
+  }
+}
+```
+
+[Rehearse for agents](/guides/agents/#call-rehearse-through-its-mcp-server) says how its answers read.
 
 ## Point an agent at llms.txt
 
@@ -56,5 +76,5 @@ build: [`SKILL.md`](/SKILL.md). This page doesn't repeat it, so the two can't dr
 
 ## See the pattern every tool follows
 
-Every Kurvball tool ships a skill the same way, and serves the same JSON through an MCP server.
-[MCP and skills](/reference/mcp/) is that pattern.
+Every Kurvball tool ships a skill the same way, and serves the same JSON through an MCP server, as `rehearse mcp`
+does. [MCP and skills](/reference/mcp/) is that pattern.

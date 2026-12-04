@@ -65,9 +65,11 @@ Scenarios use formats agents already write:
 | `rehearse up`, `rehearse down`              | Brings services up with a world, and stops them   |
 | `rehearse run <scenario> [--on <checkout>]` | One observation of one scenario                   |
 | `rehearse compare [--base <ref>]`           | Every scenario on the base and the head, compared |
+| `rehearse announce [--draft]`               | What the change announces, or a draft to rewrite  |
 | `rehearse drive <step>`                     | One step for an agent: click, fill, snapshot…     |
 | `rehearse clean`                            | Removes old base checkouts, runs and comparisons  |
 | `rehearse validate <schema> [file]`         | Checks a file or stdin against a schema in v1     |
+| `rehearse mcp`                              | Serves list, compare, drive, announce over MCP    |
 
 Every command takes `--json` and prints one object described by a schema in [`schema/v1/`](schema/v1/). Within v1 an
 output only gains optional fields and new values in open fields, so a reader ignores what it doesn't know.

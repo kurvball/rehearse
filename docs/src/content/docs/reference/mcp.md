@@ -8,11 +8,6 @@ An agent reaches a tool in two ways: it runs the command with `--json`, or it ca
 the same answer. This page is the pattern every Kurvball tool follows for its server and its skill, so an agent that
 knows one tool's JSON knows its tools, and one plugin can install them all.
 
-:::note
-Rehearse's own server, `rehearse mcp`, with `list`, `compare`, `drive` and `announce` as tools, is being built to this
-page and comes in a minor release. The pattern is fixed now, so the other tools can follow it.
-:::
-
 ## The server
 
 `<command> mcp` starts an [MCP](https://modelcontextprotocol.io) server on stdio. The client starts it, talks to it
@@ -55,6 +50,21 @@ A command is a tool when an agent uses it in its loop, and its answer is safe in
 - A command whose answer holds a secret is not a tool. `rehearse people --json` prints tokens, so `people` is not one.
 
 Each tool's docs list its tools.
+
+### Rehearse's tools
+
+[`rehearse mcp`](/reference/cli/#mcp) serves four. `stage` serves until stopped and `people` answers with tokens, so
+neither is a tool.
+
+| Tool       | Command                 | Schema                                      | Annotations                               |
+| ---------- | ----------------------- | ------------------------------------------- | ----------------------------------------- |
+| `list`     | `rehearse list`         | [`list`](/reference/json/#list)             | `readOnlyHint`, `idempotentHint`          |
+| `compare`  | `rehearse compare`      | [`comparison`](/reference/json/#comparison) | `idempotentHint`; `destructiveHint` false |
+| `drive`    | `rehearse drive <step>` | [`drive`](/reference/json/#drive)           | none: each step acts on the product       |
+| `announce` | `rehearse announce`     | [`announce`](/reference/json/#announce)     | `idempotentHint`; `destructiveHint` false |
+
+`announce` without `draft` changes no file and starts nothing, but with `draft` it runs a comparison, and a tool's
+annotations hold for every call, so it doesn't claim `readOnlyHint`.
 
 ## Answers
 

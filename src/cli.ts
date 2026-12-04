@@ -29,7 +29,9 @@ export async function main(argv: readonly string[], ctx: Omit<Context, 'manifest
   const json = argv.includes('--json');
   const words = argv.filter((a) => a !== '--json');
   const name = words[0];
-  const rest = json ? [...words.slice(1), '--json'] : words.slice(1);
+  const rest = words.slice(1);
+  const endOfFlags = rest.indexOf('--');
+  if (json) rest.splice(endOfFlags === -1 ? rest.length : endOfFlags, 0, '--json');
   try {
     if (name === undefined || name === '--help' || name === 'help')
       return { json: { v: 1, usage: USAGE }, text: USAGE, code: 0 };

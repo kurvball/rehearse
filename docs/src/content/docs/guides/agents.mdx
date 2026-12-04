@@ -39,6 +39,7 @@ command. The [JSON reference](/reference/json/) describes them.
 | `rehearse services --json`, `people --json`, `worlds --json` | what can come up, who you can be (with tokens), where you can start                 |
 | `rehearse run <id> --json`                                   | one observation                                                                     |
 | `rehearse compare --base main --json`                        | a verdict per scenario                                                              |
+| `rehearse announce --draft --json`                           | an announcement to rewrite, one entry per scenario that changed without saying so   |
 | `rehearse open <id> --json`                                  | the stage's address for a scenario                                                  |
 | `rehearse stage --json`                                      | one line once the stage listens: its `url`, `port` and `pid`                        |
 | `rehearse up --json`, `down --json`                          | what was brought up or stopped                                                      |
@@ -71,6 +72,36 @@ rehearse services --json | rehearse validate services
 
 Within v1, outputs only gain optional fields. Read what you know and ignore the rest.
 
+## Call Rehearse through its MCP server
+
+`rehearse mcp` serves `list`, `compare`, `drive` and `announce` as [MCP](https://modelcontextprotocol.io) tools over
+stdio. Each tool answers with what its command prints with `--json`, so an agent reads the same objects either way.
+Its arguments are the command's words and flags in camelCase: `rehearse compare --base main --announce-from changesets`
+is the `compare` tool with `{"base": "main", "announceFrom": "changesets"}`, and `rehearse drive click --name Save`
+is the `drive` tool with `{"step": "click", "name": "Save"}`.
+
+Claude Code starts the servers a repository's `.mcp.json` names. The following starts the version the repository
+installs.
+
+```json title=".mcp.json"
+{
+  "mcpServers": {
+    "rehearse": { "command": "npx", "args": ["--no-install", "rehearse", "mcp"] }
+  }
+}
+```
+
+`claude mcp add` writes the same file.
+
+```sh title="Terminal"
+claude mcp add --scope project rehearse -- npx --no-install rehearse mcp
+```
+
+A refusal comes back as an error, with the [`error`](/reference/json/#error) object as its text, and so does a drive
+step that failed. A comparison that isn't ok is an answer: read its verdicts. A comparison sends progress as it goes,
+and cancelling the call stops what it brought up. `people` and `stage` are not tools: `people` answers with tokens,
+and `stage` serves until stopped. [MCP and skills](/reference/mcp/) is the whole contract.
+
 ## Work through a change in a loop
 
 <Steps>
@@ -86,8 +117,10 @@ Within v1, outputs only gain optional fields. Read what you know and ignore the 
 
 5. **Compare.** `rehearse compare --base main --json`, or `--affected`. Read `line`, then each scenario's `verdict`.
 
-6. **Announce what you meant to change** in `.rehearse/announce.yaml` (or a file you pass with `--announce`). Compare
-   again. Fix every `unsaid` you didn't mean, and every `fails` where `failsOnBase` is false.
+6. **Announce what you meant to change** in `.rehearse/announce.yaml` (or a file you pass with `--announce`), or in
+   the changeset you add. `rehearse announce --draft --json` proposes one entry per scenario that changed without
+   saying so: rewrite each `why` as the reason, and keep only what you meant. Compare again. Fix every `unsaid` you
+   didn't mean, and every `fails` where `failsOnBase` is false.
 
 7. **Show a person.** `rehearse open '<id>' --json` gives the stage's address for the pull request or the message.
 
@@ -218,13 +251,14 @@ A driver signs in as no one, and takes no `fill`. See
 
 ## Give the agent the skill
 
-Rehearse ships a skill for agents at `skill/rehearse/SKILL.md`. It teaches, in order:
+Rehearse ships a skill for agents at `skill/rehearse/SKILL.md`. It teaches each step through the MCP tool or the
+command with `--json`, in order:
 
 1. looking before changing anything (`check`, `list`, `services`, `people`, `worlds`);
 2. finding what a change reaches (`list --affected`);
 3. writing each kind of scenario, with an example of each;
 4. running one, then comparing, and what to do for each verdict;
-5. announcing what you meant to change;
+5. announcing what you meant to change, before you push;
 6. driving the product step by step;
 7. showing a person (`open`);
 

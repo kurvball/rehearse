@@ -1,8 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { RehearseError } from '../errors.ts';
-import { readYaml } from '../manifest/index.ts';
+import type { Tree } from '../git/index.ts';
+import { readYaml, type Manifest } from '../manifest/index.ts';
 import { globToRegExp } from '../scenarios/index.ts';
 import { validate } from '../schema.ts';
+import { stateDir } from '../services/index.ts';
+import { announcedByChangesets } from './changesets.ts';
 
 export interface Announced {
   scenario: string;
@@ -38,4 +42,33 @@ export function announcementFor(id: string, announced: readonly Announced[]): An
       (a) => a.scenario === id || (/[*?{[]/.test(a.scenario) && globToRegExp(a.scenario).test(id)),
     ) ?? null
   );
+}
+
+export interface AnnouncedFrom {
+  repo: string;
+  announce: string | null;
+  announceFrom?: 'changesets' | null;
+  said: readonly string[];
+}
+
+export const SAID_ON_THE_COMMAND_LINE = 'Said on the command line.';
+
+export function announcedBy(
+  m: Manifest,
+  o: AnnouncedFrom,
+  sides: () => { base: Tree; head: Tree },
+): Announced[] {
+  const announced: Announced[] = [];
+  const kept = path.join(stateDir(m.dir), 'announce.yaml');
+  const file = o.announce ?? (existsSync(kept) ? kept : null);
+  if (file)
+    announced.push(...readAnnouncement(path.resolve(o.repo, file)).map((a) => ({ ...a, from: file })));
+  if (o.announceFrom === 'changesets') {
+    const { base, head } = sides();
+    announced.push(
+      ...announcedByChangesets(base, head).map((a) => ({ scenario: a.scenario, why: a.why, from: a.file })),
+    );
+  }
+  for (const id of o.said) announced.push({ scenario: id, why: SAID_ON_THE_COMMAND_LINE, from: '--said' });
+  return announced;
 }

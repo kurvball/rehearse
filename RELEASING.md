@@ -15,8 +15,8 @@ lines.
 - **A tag** `vX.Y.Z` on the commit that holds that version.
 - **A GitHub Release** for the tag, its notes the version's section of `CHANGELOG.md`, with the package's
   tarball (`kurvball-rehearse-X.Y.Z.tgz`, what `pnpm pack` makes) attached.
-- **npm** and **the docs on GitHub Pages**: written, switched off; see [Switches](#switches). The docs go live when
-  Rehearse moves to `kurvball/rehearse`.
+- **The docs** on GitHub Pages, at https://rehearse.kurvball.ca, built from the release's tag.
+- **npm**: written, switched off; see [Switches](#switches).
 
 The private docs package, `rehearse-docs`, is never versioned or tagged (`ignore` in `.changeset/config.json`).
 
@@ -202,15 +202,13 @@ permissions.
 
 ### The docs on GitHub Pages
 
-They go live at https://rehearse.kurvball.ca/ when Rehearse moves to `kurvball/rehearse`: Pages needs a public
-repository, or GitHub Pro for a private one. Until then the switch stays off, and nothing calls the Pages API. At the
-move:
+They are on: https://rehearse.kurvball.ca, Pages with GitHub Actions as its source, the custom domain
+`rehearse.kurvball.ca`, and the repository variable `DOCS_PAGES` = `true`. To switch them on for another repository:
 
 1. Turn Pages on with GitHub Actions as its source: `gh api -X POST repos/<owner>/<repo>/pages -f build_type=workflow`
-   (or **Settings › Pages › Source: GitHub Actions**).
-2. Give it its domain: `gh api -X PUT repos/<owner>/<repo>/pages -f cname=rehearse.kurvball.ca` (or **Settings ›
-   Pages › Custom domain**), and turn on **Enforce HTTPS** once the certificate is issued. The DNS for
-   `rehearse.kurvball.ca` is in place.
+   (or **Settings › Pages › Source: GitHub Actions**). Pages needs a public repository, or GitHub Pro for a private one.
+2. Give it its domain, if it has one: `gh api -X PUT repos/<owner>/<repo>/pages -f cname=<domain>` (or **Settings ›
+   Pages › Custom domain**), and turn on **Enforce HTTPS** once the certificate is issued.
 3. Add the repository variable `DOCS_PAGES` = `true`.
 4. Deploy the latest release's docs once: `gh workflow run docs.yml`.
 

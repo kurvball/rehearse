@@ -74,7 +74,7 @@ handler that imports the touched file is reached, though nothing imports the cal
 The graph is, in order:
 
 1. the command in `affected.graph`, when the manifest names one;
-2. Ashlar's, when the checkout has an `ashlar.config.*` (`ts`, `mts`, `js`, `mjs` or `json`) and Ashlar is installed:
+2. [Ashlar](https://github.com/kurvball/ashlar)'s, when the checkout has an `ashlar.config.*` (`ts`, `mts`, `js`, `mjs` or `json`) and Ashlar is installed:
    `node_modules/.bin/ashlar` in the checkout, else `ashlar` on `PATH`.
 
 Rehearse runs `<command> <files…> --json` in the checkout and reads what it prints against

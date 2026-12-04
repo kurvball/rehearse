@@ -25,7 +25,7 @@ A change reaches a scenario in these ways:
 
 - **The covering rule**, for one file: the scenario is reached when the file is its own file, when the file is in the
   scenario's package or in its service's package, or when the file matches the scenario's `covers` globs.
-- **With an import graph** (the manifest's [`affected.graph`](/reference/manifest/#affected), or Ashlar when the
+- **With an import graph** (the manifest's [`affected.graph`](/reference/manifest/#affected), or [Ashlar](https://github.com/kurvball/ashlar) when the
   checkout has an `ashlar.config.*` and Ashlar is in `node_modules/.bin` or on `PATH`): the rule applies to each
   changed file, and to every file the graph says depends on it, directly or not. A changed file the graph doesn't hold
   is read as below.

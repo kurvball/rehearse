@@ -59,7 +59,26 @@ function clipped(text: string, limit: number): string {
 
 const noMention = (text: string) => text.replace(/@(?=[A-Za-z0-9])/g, `@${WORD_JOINER}`);
 
-const plain = (text: string) => noMention(oneLine(text).replace(/[\\`*_[\]<>#|~]/g, (c) => `\\${c}`));
+const escapedMarkdown = (text: string) => noMention(text.replace(/[\\`*_[\]<>#|~]/g, (c) => `\\${c}`));
+
+const plain = (text: string) => escapedMarkdown(oneLine(text));
+
+function withCodeSpansKept(text: string): string {
+  const line = oneLine(text);
+  const runs = [...line.matchAll(/`+/g)].map((m) => ({ at: m.index, length: m[0].length }));
+  let out = '';
+  let from = 0;
+  for (let k = 0; k < runs.length; k += 1) {
+    const open = runs[k]!;
+    const j = runs.findIndex((r, i) => i > k && r.length === open.length);
+    if (j === -1) continue;
+    const end = runs[j]!.at + open.length;
+    out += `${escapedMarkdown(line.slice(from, open.at))}${line.slice(open.at, end)}`;
+    from = end;
+    k = j;
+  }
+  return out + escapedMarkdown(line.slice(from));
+}
 
 function idOf(prefix: string, scenario: string): string {
   const id = `${prefix}${scenario}`;
@@ -94,7 +113,9 @@ function itemOf(s: Compared): string[] {
   }
   if (s.verdict === 'said') {
     const said =
-      s.said === 'announced' && s.why ? ` — announced: ${plain(s.why)}` : ' — its definition was edited';
+      s.said === 'announced' && s.why
+        ? ` — announced: ${withCodeSpansKept(s.why)}`
+        : ' — its definition was edited';
     return [`${head}${said}`];
   }
   const shown = s.differences.slice(0, DIFFERENCES_SHOWN).map((d) => `  - ${differenceLine(d)}`);

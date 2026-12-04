@@ -211,3 +211,37 @@ describe('a gate answer from a large comparison', () => {
     expect(answer.summary).not.toMatch(LONE_SURROGATE);
   });
 });
+
+describe('the words a changeset announces, in a gate answer', () => {
+  it('keep their code spans, while a stray backtick, HTML and a mention stay plain', () => {
+    const side = {
+      checkout: { path: '/repo', ref: null, commit: null, dirty: false },
+      ok: true,
+      step: null,
+      says: null,
+      cached: 0,
+    };
+    const said = {
+      scenario: { id: 'api/a.hurl#Prices', kind: 'call', name: 'Prices', file: 'api/a.hurl', line: 3 },
+      verdict: 'said',
+      said: 'announced',
+      why: 'Prices show `two decimals`, and ``a ` b`` too; a stray ` stays, <b>bold</b> | @robin',
+      differences: [],
+    };
+    const c = {
+      v: 1,
+      ok: true,
+      base: side,
+      head: side,
+      line: '1 changed and said so',
+      scenarios: [said],
+      notRun: [],
+      gone: [],
+    } as unknown as Comparison;
+    const answer = gateAnswer(c, { fileOf: (s) => s.file, links: [], version: '1.0.0' });
+    meetsTheGateAnswer(answer);
+    expect(answer.details).toContain(
+      'announced: Prices show `two decimals`, and ``a ` b`` too; a stray \\` stays, \\<b\\>bold\\</b\\> \\| @⁠robin',
+    );
+  });
+});

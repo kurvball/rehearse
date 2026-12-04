@@ -161,14 +161,14 @@ On the shop's change it answers as follows, shortened here.
 }
 ```
 
-| Field         | Holds                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ok`          | The comparison's `ok`                                                                                                                                   |
-| `summary`     | The comparison's line, at most 200 characters                                                                                                           |
-| `details`     | Markdown, at most 10,000 characters: what fails, what changed without saying so, what was said, new and gone, and an `announce` block for the changeset |
-| `annotations` | One per scenario that fails, changed, didn't run or is new, on its file and line. `error` for what sends the change back, most important first          |
-| `links`       | `--preview` as the stage preview; the CI run, on GitHub Actions; how to announce, when something changed without saying so                              |
-| `tool`        | `rehearse` and its version                                                                                                                              |
+| Field         | Holds                                                                                                                                                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ok`          | The comparison's `ok`                                                                                                                                                                                                                                 |
+| `summary`     | The comparison's line, at most 200 characters                                                                                                                                                                                                         |
+| `details`     | Markdown, at most 10,000 characters: what fails, what changed without saying so, what was said, new and gone, and an `announce` block for the changeset. Names and messages come as plain text; the words a changeset announces keep their code spans |
+| `annotations` | One per scenario that fails, changed, didn't run or is new, on its file and line. `error` for what sends the change back, most important first                                                                                                        |
+| `links`       | `--preview` as the stage preview; the CI run, on GitHub Actions; how to announce, when something changed without saying so                                                                                                                            |
+| `tool`        | `rehearse` and its version                                                                                                                                                                                                                            |
 
 It exits 0 when `ok` and 1 when not. It exits 2 when it can't compare, so neither is read as a verdict on the change: a
 refusal, or a base that doesn't come up (the answer still says why). A head that doesn't come up is the change's

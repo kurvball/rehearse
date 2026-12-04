@@ -9,6 +9,11 @@ too: Rehearse reads it as its announced changes, release tooling publishes its w
 as Cast checks that a change to what an agent is told was announced. Every Kurvball tool follows this page; none
 invents its own.
 
+:::note
+Rehearse reads changesets with `--announce-from changesets` from its next minor release. The format is fixed now, so
+the other tools can follow it.
+:::
+
 ## The format
 
 A changeset keeps everything [Changesets](https://github.com/changesets/changesets) reads: its front matter, then its

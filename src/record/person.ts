@@ -125,8 +125,15 @@ function seenOf(v: unknown): Seen | null {
     secret: s.secret,
     value: long || s.secret || !s.plain ? null : s.value,
     ...(long && { long: true }),
+    ...(isText(s.secretTyped) && s.secretTyped && { secretTyped: s.secretTyped }),
   };
 }
+
+const withoutWhatWasTyped = (seen: Seen): Seen => {
+  if (seen.kind !== 'text') return seen;
+  const { secretTyped: _secretTyped, ...rest } = seen;
+  return rest;
+};
 
 const EDITS_OR_MOVES_THE_CARET = new Set([
   'Backspace',
@@ -253,10 +260,14 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
     const now = await read;
     if (now === null) return null;
     if (seen.kind !== 'text') for (const value of now) knownSecrets.add(value);
-    return hiddenInWords(seen.name, [...knownSecrets, ...now]);
+    const typedElsewhere = [...typedSecrets]
+      .filter(([field]) => seen.kind !== 'text' || field !== seen.field)
+      .map(([, value]) => value);
+    return hiddenInWords(seen.name, [...knownSecrets, ...now, ...typedElsewhere]);
   };
   const keepTyped = async (seen: Seen, typed: Promise<string | null> | null): Promise<void> => {
-    const value = typed ? await typed : null;
+    const readAfter = typed ? await typed : null;
+    const value = (seen.kind === 'text' && seen.secretTyped) || readAfter;
     if (value && seen.kind === 'text') typedSecrets.set(seen.field, value);
     if (seen.kind === 'text' || seen.kind === 'unseen' || onlyEdits(seen)) return;
     for (const v of typedSecrets.values()) knownSecrets.add(v);
@@ -300,7 +311,7 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
             .then(async () => {
               await keepTyped(seen, typed);
               const hidden = read ? namesHidden(seen, read) : null;
-              await taking.take(await namedSafely(seen, hidden), asItWas);
+              await taking.take(await namedSafely(withoutWhatWasTyped(seen), hidden), asItWas);
             })
             .catch(() => undefined)
             .then(lookAgainWhenIdle)

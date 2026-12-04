@@ -17,6 +17,7 @@ export type Seen =
       plain: boolean;
       secret: boolean;
       value: string | null;
+      secretTyped?: string;
       long?: boolean;
     }
   | {
@@ -180,6 +181,7 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
         plain,
         secret: looked.typed === 'password',
         value: plain ? el.value : null,
+        ...(looked.typed === 'password' && el.value && { secretTyped: el.value }),
       });
     },
     true,

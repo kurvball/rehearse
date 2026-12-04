@@ -1,7 +1,7 @@
 # Rehearse on its own code: a change to Rehearse is compared with main, and `rehearse list --affected` reaches
 # these scenarios through Ashlar's import graph (ashlar.config.ts).
 base: main
-prepare: pnpm install --frozen-lockfile --offline
+prepare: pnpm install --frozen-lockfile --prefer-offline
 services:
   stage:
     describe: The stage on the shop fixture, compared, so each feature of the page has something to show.

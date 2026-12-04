@@ -92,3 +92,52 @@ describe('a zip output, entry by entry', () => {
     ).toEqual(['out.zip!a.docx!word/document.xml line 1']);
   });
 });
+
+describe('a JSON output, as a command’s contract', () => {
+  it('sets aside the keys its scenario names, and still compares the rest', async () => {
+    const dir = scratch({
+      'rehearse.yaml': "checkout: .\nscenarios:\n  files: ['*.rehearse.yaml']\n",
+      'status.rehearse.yaml':
+        "name: The status, as --json prints it\nrun: cp status.json {{output}}/status.json\noutput:\n  file: status.json\n  layout: json\nsetAside:\n  keys: ['^ms$', '^version$']\n",
+    });
+    const observe = async (status: object) => {
+      writeFileSync(path.join(dir, 'status.json'), JSON.stringify(status));
+      return (
+        (await cli(dir, 'run', 'status.rehearse.yaml', '--json')).json as {
+          observed: Record<string, unknown>;
+        }
+      ).observed;
+    };
+    const runner = await runnerOf('file');
+    const m = manifestFrom(
+      readFileSync(path.join(dir, 'rehearse.yaml'), 'utf8'),
+      path.join(dir, 'rehearse.yaml'),
+    );
+    const s = (await readScenarios(m, dir)).scenarios[0]!;
+    const base = await observe({ v: 1, ok: true, ms: 120, version: '1.4.0', items: 3 });
+    const counts = noCounts();
+    expect(
+      runner.compare(
+        base,
+        await observe({ v: 1, ok: true, ms: 95, version: '1.5.0', items: 3 }),
+        noRules(),
+        counts,
+        s,
+        m,
+      ),
+    ).toEqual([]);
+    expect(counts.custom).toBe(2);
+    expect(
+      runner
+        .compare(
+          base,
+          await observe({ v: 1, ok: true, ms: 95, version: '1.5.0', items: 4 }),
+          noRules(),
+          noCounts(),
+          s,
+          m,
+        )
+        .map((d) => d.path),
+    ).toEqual(['status.json $.items']);
+  });
+});

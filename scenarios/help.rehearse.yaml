@@ -1,7 +1,9 @@
 name: The CLI says how to use each command
-describe: What a person reads first. A command, a flag or a word that changes shows here.
+describe: What a person reads first. A command, a flag or a word that changes shows here; the version on its first line changes with every release and is set aside.
 covers: ['src/cli.ts']
 run: node src/cli.ts --help > {{output}}/help.txt && for c in init check services people worlds list up down run compare announce drive stage open clean validate mcp; do node src/cli.ts $c --help >> {{output}}/help.txt; done
 output:
   file: help.txt
   layout: lines
+setAside:
+  values: ['Rehearse \d+\.\d+\.\d+(-[0-9A-Za-z.]+)?']

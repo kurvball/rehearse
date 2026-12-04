@@ -55,3 +55,8 @@ jobs:
         run: pnpm docs:build
         env:
           DOCS_BASE: /rehearse
+      - name: Rehearse's own JSON and help, compared with the base
+        if: github.event_name != 'push'
+        run: node src/cli.ts compare --base origin/${{ github.base_ref || 'main' }} --announce-from changesets 'scenarios/*.rehearse.yaml'
+      - if: always() && github.event_name != 'push'
+        run: node src/cli.ts down --all

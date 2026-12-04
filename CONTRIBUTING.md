@@ -115,6 +115,10 @@ Examples come before explanations.
   prompts: `pnpm changeset add --patch @kurvball/rehearse -m "What changed, for users."`. A change nobody would notice
   adds an empty one, `pnpm changeset --empty`. CI fails a pull request with neither; one that touches only `docs/`
   needs none. The changelog line thanks an outside contributor by handle.
+- A change to what a command prints with `--json`, or to its `--help`, shows in CI's comparison of
+  `scenarios/*.rehearse.yaml` with the base. When you meant it, announce it in the changeset: an `announce` block with
+  `rehearse: scenarios/<the scenario>.rehearse.yaml`. See
+  [Protect a command's JSON output](https://rehearse.kurvball.ca/recipes/json-contract/).
 - Never edit the version in `package.json` or `CHANGELOG.md` by hand: the release does both.
   [RELEASING.md](RELEASING.md) says how a release and a hotfix go, and what counts as breaking.
 - CI must be green: the same checks as above.

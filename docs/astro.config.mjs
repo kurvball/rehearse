@@ -64,6 +64,7 @@ const sidebar = [
           { label: 'Announce a change in a PR', link: '/recipes/announce-in-a-pr/' },
           { label: 'Try a scenario from a PR', link: '/recipes/open-from-a-pr/' },
           { label: 'Set aside a field', link: '/recipes/set-aside-a-field/' },
+          { label: 'Protect a command’s JSON', link: '/recipes/json-contract/' },
         ],
       },
       {

@@ -120,3 +120,77 @@ describe('a secret in a tree, wherever Playwright writes it', () => {
     expect(seen).toContain('March');
   });
 });
+
+const SHAPED_SERVER = `import { createServer } from 'node:http';
+const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
+createServer((req, res) => {
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+  res.end(\`<!doctype html><html lang="en"><head><title>Keys</title></head><body><main>
+<h1>Keys</h1>
+<label>Spaced <input type="password" name="spaced"></label>
+<label>Key <textarea autocomplete="current-password" name="key"></textarea></label>
+<label>Simple <input type="password" name="simple"></label>
+<button type="button">Reset password</button>
+<div id="swap"><label>Swapped <input type="password" name="swapped" id="swapped"></label></div>
+<button type="button" onclick="const v = document.getElementById('swapped').value; document.getElementById('swap').innerHTML = '<label>Swapped <input type=text name=swapped></label>'; document.querySelector('[name=swapped]').value = v;">Reveal swapped</button>
+<shadow-pass></shadow-pass>
+<script>
+customElements.define('shadow-pass', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({ mode: 'open' });
+    root.innerHTML = '<label>Shadow pass <input type=password></label><button type=button>Reveal shadow</button>';
+    root.querySelector('button').addEventListener('click', () => { root.querySelector('input').type = 'text'; });
+  }
+});
+</script>
+</main></body></html>\`);
+}).listen(port, '127.0.0.1');
+`;
+
+const SHAPED_FLOW = `name: Secrets keep hidden whatever their shape
+service: app
+steps:
+  - fill: Spaced
+    with: "alpha  bravo\\tcharlie"
+  - fill: Key
+    with: "firstline9\\nsecondline9"
+  - fill: Simple
+    with: password
+  - click: Reset password
+  - fill: Swapped
+    with: swapped-value-7
+  - click: Reveal swapped
+  - fill: Shadow pass
+    with: shadow-value-7
+  - click: Reveal shadow
+`;
+
+describe('a secret whose shape Playwright changes', () => {
+  it('is hidden with its whitespace collapsed, across lines, after a swap or a toggle in a shadow root, and a password that is a word blocks no click', async () => {
+    const dir = scratch({
+      'server.mjs': SHAPED_SERVER,
+      'rehearse.yaml': MANIFEST,
+      'keys.flow.yaml': SHAPED_FLOW,
+    });
+    const out = await cli(dir, 'run', 'keys.flow.yaml', '--json');
+    const run = out.json as {
+      ok: boolean;
+      failures: unknown[];
+      observed: { steps: { tree: string | null }[] };
+    };
+    expect(run.failures).toEqual([]);
+    expect(run.ok).toBe(true);
+    const seen = run.observed.steps.map((s) => s.tree ?? '').join('\n');
+    for (const secret of [
+      'alpha',
+      'charlie',
+      'firstline9',
+      'secondline9',
+      'swapped-value-7',
+      'shadow-value-7',
+    ])
+      expect(seen).not.toContain(secret);
+    expect(seen).toContain('button "Reset ‹secret›"');
+    expect(seen).toContain('heading "Keys" [level=1]');
+  });
+});

@@ -183,9 +183,11 @@ function artifactsToPublish(m: Manifest, c: Comparison, placed: (text: string) =
 const TREES_HIDE_SECRETS_FROM: Readonly<Record<string, number>> = { flow: 4, piece: 3 };
 
 function takenBeforeSecretsWereHidden(ob: Observation): boolean {
-  const [kind, version] = (ob.runner ?? '').split('/');
-  const from = kind ? TREES_HIDE_SECRETS_FROM[kind] : undefined;
-  return from !== undefined && Number(version) < from;
+  const kind = ob.scenario.kind;
+  const from = TREES_HIDE_SECRETS_FROM[kind];
+  if (from === undefined) return false;
+  const [runnerKind, version] = (ob.runner ?? '').split('/');
+  return runnerKind !== kind || !(Number(version) >= from);
 }
 
 function readObservation(file: string | null | undefined): Observation | null {

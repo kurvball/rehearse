@@ -13,7 +13,7 @@ import {
   type Verb,
 } from './grammar.ts';
 import { ambiguousWords, findNamed, namedIn, notFoundWords, sameWords, type Named } from './names.ts';
-import { rememberSecretFields, secretsHidden } from './secrets.ts';
+import { rememberSecretFields, secretsHidden, secretsHiddenInWords } from './secrets.ts';
 
 export const ACT_MS = 5_000;
 const CALM_MS = 120;
@@ -82,14 +82,17 @@ export async function calm(page: Page): Promise<string> {
 }
 
 async function theOne(page: Page, name: string, role: string | null): Promise<{ named: Named; at: Locator }> {
-  const found = findNamed(namedIn(await secretsHidden(page.locator('body'), () => treeOf(page))), name, role);
-  if (found.found === 'none') throw new Stopped('not_found', notFoundWords(name, role, found.near));
-  if (found.found === 'many') throw new Stopped('ambiguous', ambiguousWords(name, found.many));
+  const found = findNamed(namedIn(await treeOf(page)), name, role);
+  if (found.found === 'none')
+    throw new Stopped('not_found', await secretsHiddenInWords(page, notFoundWords(name, role, found.near)));
+  if (found.found === 'many')
+    throw new Stopped('ambiguous', await secretsHiddenInWords(page, ambiguousWords(name, found.many)));
   const { one } = found;
   const at = page.getByRole(one.role as Parameters<Page['getByRole']>[0], { name: one.raw, exact: true });
   const count = await at.count();
   if (count === 1) return { named: one, at };
-  if (count === 0) throw new Stopped('not_found', notFoundWords(name, role, []));
+  if (count === 0)
+    throw new Stopped('not_found', await secretsHiddenInWords(page, notFoundWords(name, role, [])));
   const lines = await Promise.all(
     (await at.all()).map(async (each) =>
       (await secretsHidden(each, () => each.ariaSnapshot())).split('\n')[0]!.trim(),

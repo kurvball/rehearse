@@ -7,7 +7,6 @@ sidebar:
 ---
 
 import { Code, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
-import { tarball } from '../../../release';
 
 In this unit you write a tiny service and one call to it, then change the service on a branch and compare the branch
 with `main`. By the end, Rehearse tells you the change altered an answer without saying so, then that it said so.
@@ -33,13 +32,13 @@ user, so the `rehearse` command works in the empty folder this unit starts from.
 
 <Tabs syncKey="package-managers">
   <TabItem label="pnpm">
-    <Code code={`pnpm add -g ${tarball}`} lang="sh" title="Terminal" />
+    <Code code="pnpm add -g @kurvball/rehearse" lang="sh" title="Terminal" />
   </TabItem>
   <TabItem label="npm">
-    <Code code={`npm install -g ${tarball}`} lang="sh" title="Terminal" />
+    <Code code="npm install -g @kurvball/rehearse" lang="sh" title="Terminal" />
   </TabItem>
   <TabItem label="Yarn">
-    <Code code={`yarn global add ${tarball}`} lang="sh" title="Terminal" />
+    <Code code="yarn global add @kurvball/rehearse" lang="sh" title="Terminal" />
   </TabItem>
 </Tabs>
 

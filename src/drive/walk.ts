@@ -1,7 +1,9 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { placeholdersIn } from '../manifest/index.ts';
 import { stateDir } from '../services/index.ts';
 import type { Command } from './grammar.ts';
+import type { Typed } from './watcher.ts';
 
 export interface WalkBegan {
   driver: 'service' | 'browser';
@@ -13,10 +15,13 @@ export interface WalkBegan {
   since: string;
 }
 
+export type Hidden = 'password' | 'unseen' | 'token';
+
 export interface Walked {
   command: Command;
   ok: boolean;
-  secret?: true;
+  hid?: Hidden;
+  fillsIn?: true;
 }
 
 export interface Walk {
@@ -24,7 +29,14 @@ export interface Walk {
   steps: Walked[];
 }
 
+export interface Kept {
+  text: string;
+  fillsIn: boolean;
+}
+
 const ONLY_THIS_USER_READS_IT = 0o600;
+
+const SHORTEST_TOKEN = 6;
 
 export const walkFileOf = (manifestDir: string): string =>
   path.join(stateDir(manifestDir), 'drive-steps.jsonl');
@@ -34,11 +46,33 @@ export function beginWalk(manifestDir: string, began: WalkBegan): void {
   writeFileSync(walkFileOf(manifestDir), `${JSON.stringify({ began })}\n`, { mode: ONLY_THIS_USER_READS_IT });
 }
 
-export function walked(command: Command, ok: boolean, secret: boolean): Walked {
-  if (!secret) return { command, ok };
-  const hidden =
-    command.command === 'fill' || command.command === 'type' ? { ...command, text: '' } : command;
-  return { command: hidden, ok, secret: true };
+export function keptText(
+  text: string,
+  tokens: Readonly<Record<string, string>>,
+  person: string | null,
+  fillsIn: boolean,
+): Kept | null {
+  const held = Object.entries(tokens).filter(([, t]) => t.length >= SHORTEST_TOKEN && text.includes(t));
+  if (held.length === 0) return { text, fillsIn: false };
+  if (!fillsIn || !person || held.some(([name]) => name !== person) || placeholdersIn(text).length > 0)
+    return null;
+  return { text: text.split(tokens[person]!).join('{{token}}'), fillsIn: true };
+}
+
+export function walked(
+  command: Command,
+  ok: boolean,
+  typed: Typed,
+  tokens: Readonly<Record<string, string>> = {},
+  person: string | null = null,
+): Walked {
+  if (command.command !== 'fill' && command.command !== 'type') return { command, ok };
+  const without = { ...command, text: '' };
+  if (!ok) return { command: without, ok };
+  if (typed !== 'shown') return { command: without, ok, hid: typed };
+  const kept = keptText(command.text, tokens, person, command.command === 'fill');
+  if (!kept) return { command: without, ok, hid: 'token' };
+  return { command: { ...command, text: kept.text }, ok, ...(kept.fillsIn && { fillsIn: true as const }) };
 }
 
 export function addToWalk(manifestDir: string, step: Walked): void {

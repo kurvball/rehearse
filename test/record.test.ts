@@ -1,14 +1,9 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { chromium, type Page } from 'playwright-core';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { main } from '../src/cli.ts';
 import { flowOf, keyOf, Taking, type KeySeen, type Seen } from '../src/record/index.ts';
-import { freePort } from '../src/services/index.ts';
-import { cli, meets, scratch } from './helpers.ts';
-
-const WEB = path.join(import.meta.dirname, 'fixtures', 'web');
+import { asThePerson, cli, meets, web } from './helpers.ts';
 
 type Recorded = {
   from: string;
@@ -20,12 +15,6 @@ type Recorded = {
 type Ran = { ok: boolean; observed: { steps: { tree: string | null }[] } };
 
 const refusal = (json: unknown) => (json as { error: { code: string; says: string } }).error;
-
-function web(): string {
-  const dir = scratch();
-  cpSync(WEB, dir, { recursive: true });
-  return dir;
-}
 
 const lineOf = (dir: string, file: string, line: number) =>
   readFileSync(path.join(dir, file), 'utf8').split('\n')[line - 1];
@@ -66,8 +55,9 @@ describe('keys a person presses', () => {
 });
 
 describe('what a person does, taken as steps', () => {
-  const text = (name: string, value: string | null, secret = false): Seen => ({
+  const text = (field: number, name: string, value: string | null, secret = false): Seen => ({
     kind: 'text',
+    field,
     role: 'textbox',
     name,
     value,
@@ -75,17 +65,15 @@ describe('what a person does, taken as steps', () => {
   });
 
   it('folds keystrokes into one fill or type, keeps a password out, and names a role only when it must', async () => {
-    const taking = new Taking(
-      async (name, role) => (name === 'Save' && role === null ? 'many' : 'one'),
-      () => undefined,
-      (name) => (name === 'Remove' ? 'many' : null),
-    );
-    for (const value of ['a', 'ad', 'ada']) await taking.take(text('Name', value));
+    const taking = new Taking(async (name, role) => (name === 'Save' && role === null ? 'many' : 'one'));
+    for (const value of ['a', 'ad', 'ada']) await taking.take(text(1, 'Name', value));
     await taking.take({ kind: 'key', ...pressed('Tab', { inField: true }) });
-    await taking.take(text('Password', null, true));
-    await taking.take(text('Password', null, true));
+    await taking.take(text(2, 'Password', null, true));
+    await taking.take(text(2, 'Password', null, true));
     await taking.take({ kind: 'click', role: 'button', name: 'Save' });
-    await taking.take({ kind: 'click', role: 'button', name: 'Remove' });
+    await taking.take({ kind: 'click', role: 'button', name: 'Remove' }, (name) =>
+      name === 'Remove' ? 'many' : null,
+    );
     for (const key of ['g', 'g']) await taking.take({ kind: 'key', ...pressed(key) });
     await taking.take({ kind: 'click', role: '', name: '' });
     expect(taking.taken.map((t) => t.step)).toEqual([
@@ -233,39 +221,6 @@ describe('rehearse record --from-drive', () => {
     expect((await cli(dir, 'record', 'flows/new.json', '--from-drive')).code).toBe(2);
   });
 });
-
-async function asThePerson(
-  dir: string,
-  argv: string[],
-  act: (page: Page) => Promise<void>,
-  steps = 0,
-): Promise<Awaited<ReturnType<typeof main>>> {
-  const port = await freePort();
-  let told = 0;
-  let recording!: () => void;
-  let taken!: () => void;
-  const ready = new Promise<void>((resolve) => (recording = resolve));
-  const allTaken = new Promise<void>((resolve) => (taken = resolve));
-  if (steps === 0) taken();
-  const done = main(['record', ...argv], {
-    cwd: dir,
-    env: { ...process.env, REHEARSE_MANIFEST: '', REHEARSE_RECORD_CDP_PORT: String(port) },
-    progress: (line) => {
-      if (line.startsWith('Recording')) recording();
-      if (line.startsWith('  ') && ++told === steps) taken();
-    },
-  });
-  if ((await Promise.race([ready.then(() => 'ready'), done.then(() => 'done')])) === 'done') return done;
-  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-  const page = browser
-    .contexts()
-    .flatMap((c) => c.pages())
-    .find((p) => p.url().startsWith('http'))!;
-  await act(page);
-  await allTaken;
-  await page.close();
-  return done;
-}
 
 describe('rehearse record, as a person', () => {
   it('records clicks, fills, a choice and a key by name, keeps a password out, and the flow runs', async () => {

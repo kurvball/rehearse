@@ -18,6 +18,50 @@ createServer((req, res) => {
 </main></body></html>`);
     return;
   }
+  if (req.url === '/profile') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><html lang="en"><head><title>Profile</title></head><body><main>
+<h1>Profile</h1>
+<label>Password <input type="password" id="password" name="password"></label>
+<button type="button" id="show">Show password</button>
+<label>Code <input type="text" name="code" autocomplete="one-time-code"></label>
+<label>Sign-in <input type="text" name="login" autocomplete="current-password"></label>
+<label>Account pin <input type="text" name="account"></label>
+<vault-key></vault-key>
+<key-pad></key-pad>
+<iframe title="Card" srcdoc="<label>Card code <input type='password'></label>"></iframe>
+<ul aria-label="Addresses">
+<li>Home <input aria-label="Nickname"></li>
+<li>Work <input aria-label="Nickname"></li>
+</ul>
+<input name="unlabeled">
+<table aria-label="Orders"><tr><th>Order</th></tr><tr><td>A-1</td></tr></table>
+<label>Notes <textarea name="notes"></textarea></label>
+<label>Size <select name="size"><option>Large</option><option>Large</option><option>Small</option></select></label>
+<label>Extras <select name="extras" multiple><option>Gift wrap</option><option>Card</option></select></label>
+<a href="/">Back to the shop</a> <a href="/">Back to the shop</a>
+</main>
+<script>
+document.getElementById('show').addEventListener('click', () => {
+  const field = document.getElementById('password');
+  field.type = field.type === 'password' ? 'text' : 'password';
+});
+customElements.define('vault-key', class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'closed' }).innerHTML = '<input type="password" aria-label="Vault key">';
+  }
+});
+customElements.define('key-pad', class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' }).innerHTML = '<label>Door code <input type="password"></label>';
+  }
+});
+</script>
+</body></html>`);
+    return;
+  }
   if (req.url === '/account') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><html lang="en"><head><title>Account</title></head><body><main>

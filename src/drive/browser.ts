@@ -22,6 +22,7 @@ import {
   type Picked,
 } from './names.ts';
 import { noteSecretsOn, rememberSecretFields, secretsHidden, secretsHiddenInWords } from './secrets.ts';
+import { SECRETS, type SecretsInPage, type Typed } from './watcher.ts';
 
 export const ACT_MS = 5_000;
 const CALM_MS = 120;
@@ -136,21 +137,27 @@ export async function picks(page: Page, name: string, role: string | null): Prom
   }
 }
 
-export async function typesASecret(page: Page, command: Command): Promise<boolean> {
+type InPage = Record<symbol, SecretsInPage | undefined>;
+
+export async function typedHow(page: Page, command: Command): Promise<Typed> {
   try {
     if (command.command === 'type')
-      return await page.evaluate(() => {
-        const focused = document.activeElement;
-        return focused instanceof HTMLInputElement && focused.type === 'password';
-      });
+      return await page.evaluate(
+        (key) => (window as unknown as InPage)[Symbol.for(key)]?.focused() ?? 'unseen',
+        SECRETS,
+      );
     if (command.command === 'fill') {
       const { at } = await theOne(page, command.name, command.role);
-      return await at.evaluate((el) => el instanceof HTMLInputElement && el.type === 'password');
+      return await at.evaluate((el, key) => {
+        const secrets = (window as unknown as InPage)[Symbol.for(key)];
+        if (!secrets) return 'unseen';
+        return secrets.isSecret(el) ? 'password' : 'shown';
+      }, SECRETS);
     }
   } catch {
-    return false;
+    return 'unseen';
   }
-  return false;
+  return 'shown';
 }
 
 const timedOut = (error: unknown): boolean => error instanceof Error && error.name === 'TimeoutError';
@@ -325,7 +332,7 @@ export function signInOf(
     }),
     steps: (p.browser.steps ?? []).map((st) => ({
       ...st,
-      ...(st.with !== undefined && { with: fill(st.with, vars) }),
+      ...(st.with !== undefined && !st.literal && { with: fill(st.with, vars) }),
     })),
   };
 }

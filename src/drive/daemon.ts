@@ -5,7 +5,7 @@ import { errorText } from '../errors.ts';
 import { loadManifest } from '../manifest/index.ts';
 import { scrubDeep } from '../people/index.ts';
 import { freePort } from '../services/index.ts';
-import { act, failed, typesASecret } from './browser.ts';
+import { act, failed, typedHow } from './browser.ts';
 import { driveArgv, parseDrive, type Command, type DriveResult } from './grammar.ts';
 import { openPage, type OpenedPage } from './open.ts';
 import { forgetDriving, writeDriving } from './state.ts';
@@ -44,11 +44,12 @@ function onlyWhatTheGrammarAllows(given: Command): Command {
 async function step(now: OpenedPage, command: Command, at: number): Promise<DriveResult> {
   if (command.command === 'stop')
     return { v: 1, ok: true, command: 'stop', ms: 0, file: null, tree: null, driver: 'browser' };
-  const secretTyped = await typesASecret(now.page, command);
+  const typed = await typedHow(now.page, command);
   const result = await act(now.page, command, at).catch((e: unknown) =>
     failed(command.command, at, 'crashed', errorText(e)),
   );
-  addToWalk(m.dir, scrubDeep(walked(command, result.ok, secretTyped), now.tokens));
+  const person = values.as ?? m.defaults.person;
+  addToWalk(m.dir, scrubDeep(walked(command, result.ok, typed, now.tokens, person), now.tokens));
   return result;
 }
 

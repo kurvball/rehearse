@@ -104,6 +104,10 @@
               },
               "with": {
                 "type": "string"
+              },
+              "literal": {
+                "description": "Fills with as it is written: {{token}} in it is typed as those characters, not filled in. rehearse record writes it for recorded text that holds {{…}}.",
+                "type": "boolean"
               }
             },
             "additionalProperties": false

@@ -17,6 +17,7 @@ import {
   type Launching,
 } from './browser.ts';
 import { noteSecretsOn } from './secrets.ts';
+import { SECRETS, watchForSecrets } from './watcher.ts';
 
 export interface Opening {
   service?: string | undefined;
@@ -105,6 +106,7 @@ export async function openPage(
     const signedIn = signInOf(m, person, tokens);
     browser = await launch(showing);
     context = await contextFor(browser, url, signedIn, o.scheme === 'dark' ? 'dark' : 'light');
+    await context.addInitScript(watchForSecrets, SECRETS);
     await showing.prepare?.(context);
     const page = await context.newPage();
     await page.clock.setFixedTime(FIXED_TIME);

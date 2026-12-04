@@ -90,7 +90,8 @@ things the way people do, so it survives a change of markup and fails when a nam
    | `snapshot: Basket`               | Observes that one element's tree                                                                                |
 
    `role:` narrows a `click`, `fill` or `snapshot` to one role (`button`, `link`, `switch`, `status`, any ARIA role).
-   Use it when two things share a name.
+   Use it when two things share a name. `literal: true` on a `fill` types `with` as written, so `{{token}}` in it is
+   typed as those characters instead of [the person's token](#sign-in).
 
 5. **Run it** by its path, which is its id.
 
@@ -174,18 +175,20 @@ steps:
   - snapshot: Account
     role: status
 
-flows/save-account.flow.yaml:9: Rehearse never records what is typed in a password field: write the password this flow signs in with in place of <password>.
+flows/save-account.flow.yaml:9: Rehearse never records what is typed in a password field, or in one that may hold a secret: write what this flow types there in place of <password>.
 Run it: rehearse run flows/save-account.flow.yaml
 ```
 
 Read the warnings before you rely on the flow:
 
-- **A password** is never recorded. Write the one the flow signs in with in place of `<password>`.
+- **A secret** is never recorded: text in a field that is or was a password, or whose `autocomplete`, name or label
+  says it holds a secret. Write what the flow types in place of `<password>`.
+- **Text Rehearse couldn't see typed**, such as in a closed shadow root, is written as `<not recorded>`: write it in.
 - **A name more than one element has** keeps its step, and the flow stops there until you give each its own name.
 - **Something with no role or name** is left out: give it a name a screen reader would say, and record again.
 
-Typing in a field becomes one `fill` with what the field holds when you leave it. `role:` is written only when the
-name alone doesn't pick one element. Rehearse adds no check you didn't make: the flow's observation already holds the
+Typing in a field becomes one `fill` with what the field holds when you leave it. Text holding `{{` gets
+`literal: true`, so it replays as typed. `role:` is written only when the name alone doesn't pick one element. Rehearse adds no check you didn't make: the flow's observation already holds the
 tree after every step. See [`rehearse record`](/reference/cli/#record) for everything it records and leaves out.
 
 ## Reuse reach modules

@@ -1,8 +1,10 @@
 import {
   calm,
+  keptText,
   openPage,
   pickedIn,
   picks,
+  SECRETS,
   stepWords,
   treeOf,
   type OpenedPage,
@@ -11,9 +13,14 @@ import {
 import { RehearseError, usage } from '../errors.ts';
 import type { Manifest } from '../manifest/index.ts';
 import { scrubDeep } from '../people/index.ts';
-import type { FlowHead, Taken } from './flow.ts';
+import { TOKEN_NOTE, UNSEEN, type FlowHead, type Taken } from './flow.ts';
 import { BINDING, listenAsThePersonActs, SHOWS_ITS_ACCESSIBILITY_TREE, type Seen } from './page.ts';
-import { Taking } from './taking.ts';
+import { Taking, type PickerBefore } from './taking.ts';
+
+export interface Interrupts {
+  hold(): Promise<void>;
+  release(): void;
+}
 
 export interface Watching {
   service: string | null;
@@ -21,6 +28,7 @@ export interface Watching {
   as: string | null;
   start: string | null;
   devtoolsPort: number | null;
+  interrupts: Interrupts;
   progress: (line: string) => void;
 }
 
@@ -31,25 +39,54 @@ export interface Watched {
 }
 
 const MOST_WORDS_SEEN = 2_000;
+const MOST_TEXT_SEEN = 100_000;
+const LONGER_THAN_A_NAME = 121;
 
-const words = (v: unknown): v is string => typeof v === 'string' && v.length <= MOST_WORDS_SEEN;
+const isText = (v: unknown): v is string => typeof v === 'string';
+const words = (v: unknown): v is string => isText(v) && v.length <= MOST_WORDS_SEEN;
 const yesOrNo = (v: unknown): v is boolean => typeof v === 'boolean';
+const isField = (v: unknown): v is number => Number.isInteger(v);
+
+function roleAndName(s: Record<string, unknown>): { role: string; name: string } | null {
+  if (!words(s.role) || !isText(s.name)) return null;
+  return { role: s.role, name: s.name.slice(0, LONGER_THAN_A_NAME) };
+}
 
 function seenOf(v: unknown): Seen | null {
   const s = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
   if (!s) return null;
+  if (s.kind === 'unseen') return { kind: 'unseen' };
+  if (s.kind === 'frame')
+    return isText(s.name) ? { kind: 'frame', name: s.name.slice(0, LONGER_THAN_A_NAME) } : null;
   if (s.kind === 'key')
     return words(s.key) &&
       words(s.code) &&
       [s.control, s.alt, s.shift, s.meta, s.inField, s.multiline, s.choosing].every(yesOrNo)
       ? (s as Seen)
       : null;
-  if (!words(s.role) || !words(s.name)) return null;
-  if (s.kind === 'click') return s as Seen;
-  if (s.kind === 'choice') return words(s.value) ? (s as Seen) : null;
-  if (s.kind === 'text')
-    return yesOrNo(s.secret) && (s.value === null || words(s.value)) ? (s as Seen) : null;
-  return null;
+  const it = roleAndName(s);
+  if (!it) return null;
+  if (s.kind === 'click') return { kind: 'click', ...it };
+  if (s.kind === 'choice' && isField(s.field) && isText(s.value) && yesOrNo(s.repeated) && yesOrNo(s.several))
+    return {
+      kind: 'choice',
+      field: s.field,
+      ...it,
+      value: s.value,
+      repeated: s.repeated,
+      several: s.several,
+    };
+  if (s.kind !== 'text' || !isField(s.field) || !yesOrNo(s.secret) || (s.value !== null && !isText(s.value)))
+    return null;
+  const long = isText(s.value) && s.value.length > MOST_TEXT_SEEN;
+  return {
+    kind: 'text',
+    field: s.field,
+    ...it,
+    secret: s.secret,
+    value: long ? null : s.value,
+    ...(long && { long: true }),
+  };
 }
 
 const ANOTHER_PAGE =
@@ -61,22 +98,54 @@ const toldWords = (s: Step): string => {
   return stepWords(s);
 };
 
-function untilClosedOrInterrupted(opened: OpenedPage): Promise<void> {
-  const others = process.rawListeners('SIGINT') as ((...args: unknown[]) => void)[];
-  process.removeAllListeners('SIGINT');
+export function interruptsUntilWritten(): Interrupts {
+  let others: ((...args: unknown[]) => void)[] = [];
+  let held = false;
+  let interrupted: () => void = () => undefined;
+  const first = new Promise<void>((resolve) => (interrupted = resolve));
+  const listener = (): void => interrupted();
+  return {
+    hold() {
+      if (!held) {
+        held = true;
+        others = process.rawListeners('SIGINT') as ((...args: unknown[]) => void)[];
+        process.removeAllListeners('SIGINT');
+        process.on('SIGINT', listener);
+      }
+      return first;
+    },
+    release() {
+      if (!held) return;
+      held = false;
+      process.removeListener('SIGINT', listener);
+      for (const other of others) process.on('SIGINT', other);
+    },
+  };
+}
+
+function untilClosedOrInterrupted(opened: OpenedPage, interrupted: Promise<void>): Promise<void> {
   return new Promise((resolve) => {
-    let over = false;
-    const done = (): void => {
-      if (over) return;
-      over = true;
-      process.removeListener('SIGINT', done);
-      for (const listener of others) process.on('SIGINT', listener);
-      resolve();
-    };
-    process.once('SIGINT', done);
-    opened.page.once('close', done);
-    opened.browser.once('disconnected', done);
+    void interrupted.then(() => resolve());
+    opened.page.once('close', () => resolve());
+    opened.browser.once('disconnected', () => resolve());
   });
+}
+
+function kept(taken: Taken, tokens: Readonly<Record<string, string>>, person: string | null): Taken {
+  const { step } = taken;
+  const typed = step.with ?? step.type;
+  if (typed === undefined) return taken;
+  const it = keptText(typed, tokens, person, step.with !== undefined);
+  if (it === null)
+    return {
+      step: step.with !== undefined ? { ...step, with: UNSEEN } : { ...step, type: UNSEEN },
+      note: [taken.note, TOKEN_NOTE].filter(Boolean).join(' '),
+    };
+  return {
+    ...taken,
+    step: step.with !== undefined ? { ...step, with: it.text } : { ...step, type: it.text },
+    fillsIn: it.fillsIn,
+  };
 }
 
 export async function recordAPerson(m: Manifest, checkout: string, w: Watching): Promise<Watched> {
@@ -94,6 +163,7 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
       `${svc.name} is driven through its own driver, so Rehearse can’t open it in a browser to record you: drive it with \`rehearse drive\`, then write the walk with \`rehearse record <file> --from-drive\`.`,
     );
   const world = w.world ?? m.defaults.world;
+  const person = w.as ?? m.defaults.person;
   let recording = false;
   let queue: Promise<void> = Promise.resolve();
   let waiting = 0;
@@ -103,8 +173,11 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
   const taking = new Taking(
     (named, role) => (opened ? picks(opened.page, named, role) : Promise.resolve('none')),
     (step) => w.progress(`  ${toldWords(step)}`),
-    (named, role) => (before === null ? null : pickedIn(before, named, role)),
   );
+  const beforeNow = (): PickerBefore => {
+    const tree = before;
+    return (named, role) => (tree === null ? null : pickedIn(tree, named, role));
+  };
   const lookAgainWhenIdle = async (): Promise<void> => {
     waiting -= 1;
     if (waiting === 0 && opened) before = await treeOf(opened.page).catch(() => before);
@@ -128,14 +201,15 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
             elsewhere = true;
             return;
           }
+          const asItWas = beforeNow();
           waiting += 1;
           queue = queue
-            .then(() => taking.take(seen))
+            .then(() => taking.take(seen, asItWas))
             .catch(() => undefined)
             .then(lookAgainWhenIdle)
             .catch(() => undefined);
         });
-        await context.addInitScript(listenAsThePersonActs, BINDING);
+        await context.addInitScript(listenAsThePersonActs, { binding: BINDING, secrets: SECRETS });
       },
     },
   );
@@ -160,15 +234,18 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
         ? `Recording ${svc.name} at ${opened.url} in a Chromium window. Close it, or press Ctrl-C, to write the flow.`
         : `Recording ${svc.name} at ${opened.url}, headless, open to the DevTools protocol on 127.0.0.1:${w.devtoolsPort}. Close the page to write the flow.`,
     );
-    await untilClosedOrInterrupted(opened);
+    await untilClosedOrInterrupted(opened, w.interrupts.hold());
     recording = false;
     await queue;
   } finally {
     await opened.close();
   }
   return {
-    head: { service: svc.name, piece: null, start: w.start, world, person: w.as ?? m.defaults.person },
-    taken: scrubDeep(taking.taken, opened.tokens),
-    notes: [...taking.notes, ...(elsewhere ? [ANOTHER_PAGE] : [])],
+    head: { service: svc.name, piece: null, start: w.start, world, person },
+    taken: scrubDeep(
+      taking.taken.map((t) => kept(t, opened.tokens, person)),
+      opened.tokens,
+    ),
+    notes: scrubDeep([...taking.notes, ...(elsewhere ? [ANOTHER_PAGE] : [])], opened.tokens),
   };
 }

@@ -60,6 +60,13 @@ describe('the drive grammar, as a service’s own driver reads it', () => {
     expect(() => stepOf({ key: 'Hyper+q' }, 3)).toThrow('Step 3 presses a key');
     expect(() => stepOf({ click: 'x', with: 'y' }, 4)).toThrow('Step 4 has more than its click');
   });
+
+  it('takes literal on a fill step only, as true or false', () => {
+    const step = { fill: 'Search', with: 'Hi {{token}}', literal: true };
+    expect(stepOf(step, 1)).toEqual(step);
+    expect(() => stepOf({ click: 'x', literal: true }, 2)).toThrow("Step 2's literal");
+    expect(() => stepOf({ fill: 'x', literal: 'yes' }, 3)).toThrow("Step 3's literal");
+  });
 });
 
 describe('finding the one element a step names', () => {

@@ -168,17 +168,19 @@ The flow's id is its file. Its definition (what marks it edited) is its service,
 
 Each step has exactly one verb.
 
-| Step               | Also takes     | What it does                                                                          |
-| ------------------ | -------------- | ------------------------------------------------------------------------------------- |
-| `click: <name>`    | `role`         | Clicks the one element with that accessible name.                                     |
-| `fill: <name>`     | `with`, `role` | Fills that field with `with`. In Rehearse's browser only. `with` can use `{{token}}`. |
-| `type: <text>`     |                | Types the text into whatever has focus.                                               |
-| `key: <key>`       |                | Presses a key.                                                                        |
-| `snapshot: <name>` | `role`         | Observes the tree of that one element.                                                |
+| Step               | Also takes                | What it does                                                                                                                           |
+| ------------------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `click: <name>`    | `role`                    | Clicks the one element with that accessible name.                                                                                      |
+| `fill: <name>`     | `with`, `role`, `literal` | Fills that field with `with`; in a select, chooses the option with that label. In Rehearse's browser only. `with` can use `{{token}}`. |
+| `type: <text>`     |                           | Types the text into whatever has focus.                                                                                                |
+| `key: <key>`       |                           | Presses a key.                                                                                                                         |
+| `snapshot: <name>` | `role`                    | Observes the tree of that one element.                                                                                                 |
 
 - **A name** is an accessible name, as a screen reader says it, up to 120 characters. It matches when it is the same
   once spaces are tidied; case counts. When nothing matches, the failure lists up to five names close to it. When more
   than one matches, add `role`.
+- **`literal: true`** fills `with` as it is written, so `{{token}}` in it is typed as those characters, not filled in.
+  [`rehearse record`](/reference/cli/#record) writes it for recorded text that holds `{{`.
 - **A role** is an ARIA role, as Playwright's `getByRole` takes it: `button`, `link`, `textbox`, `heading`, `table`,
   `switch`, and the rest of the list in the schema.
 - **A key** is named as Playwright names it: `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Space`, the arrows

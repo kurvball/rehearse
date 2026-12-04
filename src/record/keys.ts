@@ -84,9 +84,13 @@ function baseOf(k: KeySeen): string | null {
   return letter ?? digit ?? mark ?? (k.key.length === 1 ? k.key.toLowerCase() : null);
 }
 
+const madeByAlt = (k: KeySeen): boolean =>
+  k.alt && !k.meta && k.key.length === 1 && k.key.toLowerCase() !== (baseOf({ ...k, key: '' }) ?? '');
+
 export function keyOf(k: KeySeen): KeyTaken {
   if (ONLY_A_MODIFIER.has(k.key)) return { as: 'nothing' };
-  const chord = k.control || k.alt || k.meta;
+  const composed = madeByAlt(k);
+  const chord = (k.control || k.alt || k.meta) && !composed;
   const printable = k.key.length === 1 && !chord;
   if (k.choosing && !chord && !LEAVES_A_CHOICE.has(k.key)) return { as: 'nothing' };
   if (k.inField) {

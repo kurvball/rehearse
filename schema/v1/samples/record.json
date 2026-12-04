@@ -14,7 +14,7 @@
     {
       "line": 9,
       "step": 2,
-      "says": "Rehearse never records what is typed in a password field: write the password this flow signs in with in place of <password>."
+      "says": "Rehearse never records what is typed in a password field, or in one that may hold a secret: write what this flow types there in place of <password>."
     }
   ]
 }

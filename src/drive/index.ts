@@ -11,7 +11,7 @@ export {
   signInBySteps,
   signInOf,
   treeOf,
-  typesASecret,
+  typedHow,
   type Launching,
   type SignIn,
 } from './browser.ts';
@@ -36,13 +36,17 @@ export {
 export { findNamed, namedIn, pickedIn, type Picked } from './names.ts';
 export { openPage, type OpenedPage, type Opening, type Showing } from './open.ts';
 export { HIDDEN_VALUE, secretsHidden, TREE_WITHHELD, withValuesHidden } from './secrets.ts';
+export { SECRETS, watchForSecrets, type SecretsInPage, type Typed } from './watcher.ts';
 export { forgetDriving, readDriving, writeDriving } from './state.ts';
 export {
   addToWalk,
   beginWalk,
+  keptText,
   readWalk,
   walked,
   walkFileOf,
+  type Hidden,
+  type Kept,
   type Walk,
   type WalkBegan,
   type Walked,

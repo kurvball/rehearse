@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Command, Context } from './command.ts';
+import type { Command, Context, Said } from './command.ts';
 import { checkoutOf, manifestOf, said } from './command.ts';
 import { one, type Args } from '../args.ts';
 import { readWalk } from '../drive/index.ts';
@@ -10,8 +10,10 @@ import {
   flowOf,
   fromTheWalk,
   nameFromFile,
+  interruptsUntilWritten,
   recordAPerson,
   type FlowHead,
+  type Interrupts,
   type Taken,
   type Warning,
 } from '../record/index.ts';
@@ -63,13 +65,14 @@ function fromTheDrive(m: Manifest): Recorded {
   };
 }
 
-async function fromAPerson(m: Manifest, args: Args, ctx: Context): Promise<Recorded> {
+async function fromAPerson(m: Manifest, args: Args, ctx: Context, interrupts: Interrupts): Promise<Recorded> {
   const watched = await recordAPerson(m, checkoutOf(m, null, ctx.cwd), {
     service: one(args, 'service'),
     world: one(args, 'world'),
     as: one(args, 'as'),
     start: one(args, 'start'),
     devtoolsPort: portOf(ctx.env),
+    interrupts,
     progress: ctx.progress,
   });
   return {
@@ -117,50 +120,72 @@ Either way it writes <file> as a flow, prints it, and says what to check in it.`
     const there = existsSync(abs);
     if (there && !force)
       throw new RehearseError('exists', `${file} is already there. Give --force to replace it.`);
-    const recorded = fromDrive ? fromTheDrive(m) : await fromAPerson(m, args, ctx);
-    const written = flowOf({ name, ...recorded.head }, recorded.taken, recorded.notes);
-    if (!written) throw new RehearseError('no_steps', `${recorded.nothing} Rehearse wrote no file.`);
-    mkdirSync(path.dirname(abs), { recursive: true });
+    const interrupts = interruptsUntilWritten();
     try {
-      writeFileSync(abs, written.text, { flag: force ? 'w' : 'wx' });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST')
-        throw new RehearseError(
-          'exists',
-          `${file} appeared while Rehearse recorded. Give --force to replace it.`,
-        );
-      throw error;
+      const recorded = fromDrive ? fromTheDrive(m) : await fromAPerson(m, args, ctx, interrupts);
+      return await writeTheFlow(m, ctx, { file, abs, name, force, there }, recorded);
+    } finally {
+      interrupts.release();
     }
-    const checkout = checkoutOf(m, null, ctx.cwd);
-    const read = await readScenarios(m, checkout, ['flow']);
-    const scenario = read.scenarios.find((s) => path.resolve(s.abs) === abs);
-    const warnings: Warning[] = [
-      ...written.warnings,
-      ...(scenario
-        ? []
-        : [
-            {
-              line: null,
-              step: null,
-              says: `rehearse.yaml's scenarios.flows doesn't list ${path.relative(checkout, abs)}, so \`rehearse run\` won't find it: add a glob that matches it, such as 'flows/*.flow.yaml'.`,
-            },
-          ]),
-    ];
-    const shown = path.relative(ctx.cwd, abs) || abs;
-    const out = {
-      v: 1 as const,
-      file: abs,
-      from: recorded.from,
-      replaced: there,
-      steps: written.steps,
-      warnings,
-    };
-    const after = [
-      ...(recorded.left ? [recorded.left] : []),
-      ...warnings.map((w) => warningText(shown, w)),
-      ...(scenario ? [`Run it: rehearse run ${scenario.id}`] : []),
-    ];
-    const text = [`Wrote ${shown}:`, '', written.text.trimEnd(), ...(after.length ? ['', ...after] : [])];
-    return said(out, `${text.join('\n')}\n`);
   },
 };
+
+interface Writing {
+  file: string;
+  abs: string;
+  name: string;
+  force: boolean;
+  there: boolean;
+}
+
+async function writeTheFlow(
+  m: Manifest,
+  ctx: Context,
+  { file, abs, name, force, there }: Writing,
+  recorded: Recorded,
+): Promise<Said> {
+  const written = flowOf({ name, ...recorded.head }, recorded.taken, recorded.notes);
+  if (!written) throw new RehearseError('no_steps', `${recorded.nothing} Rehearse wrote no file.`);
+  mkdirSync(path.dirname(abs), { recursive: true });
+  try {
+    writeFileSync(abs, written.text, { flag: force ? 'w' : 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+      throw new RehearseError(
+        'exists',
+        `${file} appeared while Rehearse recorded. Give --force to replace it.`,
+      );
+    throw error;
+  }
+  const checkout = checkoutOf(m, null, ctx.cwd);
+  const read = await readScenarios(m, checkout, ['flow']);
+  const scenario = read.scenarios.find((s) => path.resolve(s.abs) === abs);
+  const warnings: Warning[] = [
+    ...written.warnings,
+    ...(scenario
+      ? []
+      : [
+          {
+            line: null,
+            step: null,
+            says: `rehearse.yaml's scenarios.flows doesn't list ${path.relative(checkout, abs)}, so \`rehearse run\` won't find it: add a glob that matches it, such as 'flows/*.flow.yaml'.`,
+          },
+        ]),
+  ];
+  const shown = path.relative(ctx.cwd, abs) || abs;
+  const out = {
+    v: 1 as const,
+    file: abs,
+    from: recorded.from,
+    replaced: there,
+    steps: written.steps,
+    warnings,
+  };
+  const after = [
+    ...(recorded.left ? [recorded.left] : []),
+    ...warnings.map((w) => warningText(shown, w)),
+    ...(scenario ? [`Run it: rehearse run ${scenario.id}`] : []),
+  ];
+  const text = [`Wrote ${shown}:`, '', written.text.trimEnd(), ...(after.length ? ['', ...after] : [])];
+  return said(out, `${text.join('\n')}\n`);
+}

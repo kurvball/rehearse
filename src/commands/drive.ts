@@ -263,7 +263,7 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
           driver: 'service',
           ...(JSON.parse(ran.stdout.trim().split('\n').at(-1) ?? '') as object),
         };
-        addToWalk(m.dir, walked(command, (r as DriveResult).ok === true, false));
+        addToWalk(m.dir, walked(command, (r as DriveResult).ok === true, 'unseen'));
         return answer(r as DriveResult);
       } catch {
         return answer(

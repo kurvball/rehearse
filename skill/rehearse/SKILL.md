@@ -202,8 +202,9 @@ rehearse run flows/two-pens.flow.yaml --json
 ```
 
 It keeps each click, fill, type and key that worked, and each `snapshot --name` as a check that the element is there;
-it leaves out failed steps and looks. Read `warnings`: each points to a `line` of the file. A password is written as
-`<password>`: put the real one there. Two elements with one name stop the flow: give each its own name. It refuses
+it leaves out failed steps and looks. Read `warnings`: each points to a `line` of the file. Text that may be a secret
+is written as `<password>`, and text typed where Rehearse couldn't see the field as `<not recorded>`: put the real text
+there. Two elements with one name stop the flow: give each its own name. It refuses
 with code `exists` when the file is there (`--force` replaces it), and `no_steps` when there is nothing to keep.
 
 ## 7. Show a person

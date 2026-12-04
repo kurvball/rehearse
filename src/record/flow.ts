@@ -1,12 +1,20 @@
 import path from 'node:path';
 import { stringify } from 'yaml';
 import type { Step } from '../drive/index.ts';
-import { readYaml } from '../manifest/index.ts';
+import { placeholdersIn, readYaml } from '../manifest/index.ts';
 import { validate } from '../schema.ts';
 
 export const PASSWORD = '<password>';
 
-export const PASSWORD_NOTE = `Rehearse never records what is typed in a password field: write the password this flow signs in with in place of ${PASSWORD}.`;
+export const PASSWORD_NOTE = `Rehearse never records what is typed in a password field, or in one that may hold a secret: write what this flow types there in place of ${PASSWORD}.`;
+
+export const UNSEEN = '<not recorded>';
+
+export const UNSEEN_NOTE = `Rehearse couldn’t see the field this was typed into, such as one inside a closed shadow root, so it didn’t record the text: write what the flow types in place of ${UNSEEN}.`;
+
+export const DRIVER_NOTE = `Rehearse can’t see the field a service’s own driver types into, so it didn’t record the text: write what the flow types in place of ${UNSEEN}.`;
+
+export const TOKEN_NOTE = `The text held a person’s token that the flow can’t fill in here, so Rehearse didn’t record it: write what the flow types in place of ${UNSEEN}.`;
 
 export const MOST_STEPS = 60;
 
@@ -24,6 +32,7 @@ export interface FlowHead {
 export interface Taken {
   step: Step;
   note: string | null;
+  fillsIn?: boolean;
 }
 
 export interface Warning {
@@ -54,9 +63,15 @@ const fits = (t: Taken): boolean => wordsOf(t.step).length <= MOST_WORDS;
 
 const typesSomething = (t: Taken): boolean => t.step.type !== '';
 
-function ordered(step: Step): Step {
-  const { role, with: text, ...verb } = step;
-  return { ...verb, ...(role !== undefined && { role }), ...(text !== undefined && { with: text }) };
+function ordered({ step, fillsIn }: Taken): Step {
+  const { role, with: text, literal: _given, ...verb } = step;
+  const literal = text !== undefined && !fillsIn && placeholdersIn(text).length > 0;
+  return {
+    ...verb,
+    ...(role !== undefined && { role }),
+    ...(text !== undefined && { with: text }),
+    ...(literal && { literal: true }),
+  };
 }
 
 export function flowOf(head: FlowHead, taken: readonly Taken[], notes: readonly string[]): Written | null {
@@ -64,7 +79,7 @@ export function flowOf(head: FlowHead, taken: readonly Taken[], notes: readonly 
   const fitting = typing.filter(fits);
   const kept = fitting.slice(0, MOST_STEPS);
   if (kept.length === 0) return null;
-  const steps = kept.map((t) => ordered(t.step));
+  const steps = kept.map(ordered);
   const flow = {
     name: head.name,
     ...(head.piece ? { piece: head.piece } : head.service ? { service: head.service } : {}),

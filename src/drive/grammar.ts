@@ -115,6 +115,7 @@ export interface Step {
   snapshot?: string;
   fill?: string;
   with?: string;
+  literal?: boolean;
   role?: string;
 }
 
@@ -206,12 +207,14 @@ export function stepOf(v: unknown, n: number): Step {
   if (typeof s[verb] !== 'string' || s[verb] === '') throw new Error(`Step ${n}'s ${verb} needs words.`);
   if (s.role !== undefined && !isRole(s.role))
     throw new Error(`Step ${n} names a role Rehearse doesn't know: ${String(s.role)}.`);
+  if (s.literal !== undefined && (verb !== 'fill' || typeof s.literal !== 'boolean'))
+    throw new Error(`Step ${n}'s literal is true or false, on a fill step.`);
   if (verb === 'key' && !isKey(s.key))
     throw new Error(
       `Step ${n} presses a key Rehearse doesn't know: name it as Playwright does, such as Enter or Meta+k.`,
     );
   const extra = Object.keys(s).filter(
-    (k) => k !== verb && k !== 'role' && !(verb === 'fill' && k === 'with'),
+    (k) => k !== verb && k !== 'role' && !(verb === 'fill' && (k === 'with' || k === 'literal')),
   );
   if (extra.length) throw new Error(`Step ${n} has more than its ${verb}: ${extra.join(', ')}.`);
   return s as Step;

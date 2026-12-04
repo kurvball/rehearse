@@ -192,9 +192,20 @@ When both apply, announced wins: the why is what a reviewer wants to read. The l
 `4 changed and said so (3 announced, 1 edited)`. See [announcing what a change changes](/guides/announce/).
 
 A file scenario marked `contract: true`, such as a command's JSON, is the exception: an edit to it doesn't count. Only
-an announcement says its output changed on purpose, so a change that edits the scenario and its output together, with
-nothing announcing it, is **changed without saying so**, with `— its definition was edited too, but it is a contract:
-announce what changed`. It counts as a contract when either side says so, so taking the flag away doesn't dodge it.
+an announcement says its output changed on purpose. It counts as a contract when either side says so, so taking the
+flag away doesn't dodge it. Without an announcement, each of these is **changed without saying so**, and the
+comparison isn't ok:
+
+- its output changes and its definition is edited with it (`— its definition was edited too, but it is a contract:
+announce what changed`);
+- its definition is edited and its output doesn't change, as when a new `setAside` rule blanks the output or `run`
+  points somewhere else (a difference at `its definition`);
+- the manifest's `setAside` rules change on the head (a difference at `set-aside rules in rehearse.yaml`);
+- it is gone from the head: renamed, split, deleted, or no longer readable (`gone`, marked `contract: true`). Announce
+  its old id to say so.
+
+One change still passes unseen: a head whose manifest no longer reads the contract's file at all (its `scenarios`
+globs changed), since the head's manifest reads both sides.
 
 "Edited" is decided per scenario, never per file. Rehearse hashes each scenario's own parsed definition:
 

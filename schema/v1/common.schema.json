@@ -54,6 +54,10 @@
         "definition": {
           "description": "A hash of the scenario's parsed definition. It changes when the scenario itself is edited.",
           "type": "string"
+        },
+        "contract": {
+          "description": "True for a file scenario marked contract: true. A contract gone from the head needs an announcement.",
+          "const": true
         }
       }
     },

@@ -53,7 +53,14 @@ export function comparisonText(c: Comparison): string {
     for (const b of c.byChange)
       lines.push(`  ${b.path} — in ${b.scenarios.length} scenario${b.scenarios.length === 1 ? '' : 's'}`);
   }
-  if (c.gone.length) lines.push('', 'gone from the head:', ...c.gone.map((g) => `  ${g.name}  (${g.file})`));
+  if (c.gone.length)
+    lines.push(
+      '',
+      'gone from the head:',
+      ...c.gone.map(
+        (g) => `  ${g.name}  (${g.file})${g.contract ? ' — a contract: announce it if it was meant' : ''}`,
+      ),
+    );
   if (c.notRun.length)
     lines.push(
       '',

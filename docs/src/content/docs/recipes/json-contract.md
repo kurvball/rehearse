@@ -34,7 +34,9 @@ setAside:
   scenario when they change.
 - `contract: true` keeps an edit to the scenario from counting as a statement of intent. Without it, a change that
   alters the output and edits the scenario in the same pull request is "changed and said so" by the edit alone. With
-  it, the change still needs a `rehearse:` line in its changeset.
+  it, the change still needs a `rehearse:` line in its changeset, and so does an edit that blanks the output, a new
+  `setAside` rule in `rehearse.yaml`, or renaming or deleting the scenario. See
+  [Comparing](/concepts/comparing/).
 - A command that needs a git repository gets one built in `{{output}}`, with fixed author, committer and dates, so its
   commits have the same hash on every run. Rehearse's
   [`scenarios/shop-repository.mjs`](https://github.com/kurvball/rehearse/blob/main/scenarios/shop-repository.mjs)

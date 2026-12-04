@@ -61,3 +61,73 @@ describe('a contract scenario', () => {
     expect(edited.entry).toMatchObject({ verdict: 'said', said: 'edited' });
   });
 });
+
+function changed(base: Record<string, string>, onHead: (dir: string) => void) {
+  const dir = scratch({ '.gitignore': '.rehearse\n', ...base });
+  gitIn(dir, 'init', '-q', '-b', 'main');
+  gitIn(dir, 'add', '-A');
+  gitIn(dir, 'commit', '-qm', 'The base');
+  gitIn(dir, 'checkout', '-qb', 'change');
+  onHead(dir);
+  gitIn(dir, 'add', '-A');
+  gitIn(dir, 'commit', '-qm', 'The change');
+  return dir;
+}
+
+const MANIFEST = "checkout: .\nscenarios:\n  files: ['*.rehearse.yaml']\n";
+
+describe('a contract’s protection, moved out of the way', () => {
+  it('counts an edit that blanks the output as a change to announce', async () => {
+    const dir = changed({ 'rehearse.yaml': MANIFEST, 'status.rehearse.yaml': scenario(1, true) }, (d) =>
+      writeFileSync(path.join(d, 'status.rehearse.yaml'), `${scenario(2, true)}setAside:\n  keys: ['.*']\n`),
+    );
+    const quiet = await compared(dir);
+    expect(quiet.code).toBe(1);
+    expect(quiet.entry).toMatchObject({ verdict: 'unsaid', edited: true });
+    expect(quiet.entry.differences).toEqual([
+      { path: 'its definition', base: 'as on the base', head: 'edited', count: 1 },
+    ]);
+    expect((await compared(dir, '--said', 'status.rehearse.yaml')).code).toBe(0);
+  });
+
+  it('counts new set-aside rules in rehearse.yaml as a change to every contract, and to nothing else', async () => {
+    const plain = scenario(1, false).replace('The status', 'The plain status');
+    const dir = changed(
+      { 'rehearse.yaml': MANIFEST, 'status.rehearse.yaml': scenario(1, true), 'plain.rehearse.yaml': plain },
+      (d) => writeFileSync(path.join(d, 'rehearse.yaml'), `${MANIFEST}setAside:\n  keys: ['^count$']\n`),
+    );
+    const out = await cli(dir, 'compare', '--base', 'main', '--json');
+    meets('comparison', out.json);
+    const byId = Object.fromEntries((out.json as Comparison).scenarios.map((s) => [s.scenario.id, s]));
+    expect(out.code).toBe(1);
+    expect(byId['status.rehearse.yaml']).toMatchObject({ verdict: 'unsaid' });
+    expect(byId['status.rehearse.yaml']!.differences[0]!.path).toBe('set-aside rules in rehearse.yaml');
+    expect(byId['plain.rehearse.yaml']).toMatchObject({ verdict: 'same' });
+  });
+
+  it('needs an announcement for a contract that is gone from the head, as a rename leaves it', async () => {
+    const dir = changed({ 'rehearse.yaml': MANIFEST, 'status.rehearse.yaml': scenario(1, true) }, (d) => {
+      gitIn(d, 'mv', 'status.rehearse.yaml', 'renamed.rehearse.yaml');
+      writeFileSync(path.join(d, 'renamed.rehearse.yaml'), scenario(2, true));
+    });
+    const quiet = await cli(dir, 'compare', '--base', 'main', '--json');
+    meets('comparison', quiet.json);
+    expect(quiet.code).toBe(1);
+    expect((quiet.json as Comparison).gone).toEqual([
+      expect.objectContaining({ id: 'status.rehearse.yaml', contract: true }),
+    ]);
+    expect((await cli(dir, 'compare', '--base', 'main')).text).toContain(
+      'a contract: announce it if it was meant',
+    );
+    expect(
+      (await cli(dir, 'compare', '--base', 'main', '--said', 'status.rehearse.yaml', '--json')).code,
+    ).toBe(0);
+  });
+
+  it('leaves a rename of an ordinary scenario as it was', async () => {
+    const dir = changed({ 'rehearse.yaml': MANIFEST, 'status.rehearse.yaml': scenario(1, false) }, (d) =>
+      gitIn(d, 'mv', 'status.rehearse.yaml', 'renamed.rehearse.yaml'),
+    );
+    expect((await cli(dir, 'compare', '--base', 'main', '--json')).code).toBe(0);
+  });
+});

@@ -67,8 +67,9 @@ The job's summary holds the same report as the comment.
 | `comment`           | `true`                      | `false` leaves the report in the job summary only                                               |
 | `preview`           | `true`                      | `false` writes no static copy of the stage                                                      |
 | `preview-url`       | none                        | Where a later step publishes the static copy, linked as the stage preview; `{number}` is the PR |
+| `name`              | `rehearse`                  | Tells this run's comment and artifact (`<name>-stage`) apart, such as a matrix leg's            |
 | `working-directory` | `.`                         | The folder Rehearse runs in                                                                     |
-| `rehearse`          | `npx --no-install rehearse` | The command that runs Rehearse                                                                  |
+| `rehearse`          | `npx --no-install rehearse` | The command line that runs Rehearse, split on spaces                                            |
 | `github-token`      | the job's token             | The token that comments                                                                         |
 
 Its outputs are `ok` (`true` or `false`), `answer`, the file holding the
@@ -92,7 +93,8 @@ comment and the gate answer link it first.
 ## A pull request from a fork
 
 A pull request from a fork runs with a read-only token, so the Action can't comment. It says so in the log, and the
-job summary and the line annotations still carry the report.
+job summary and the line annotations still carry the report. The Action only ever updates a comment that a bot, or
+the token's own account, wrote, so a comment that copies its marker is never taken over.
 
 ## Without the Action
 

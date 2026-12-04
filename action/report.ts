@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export interface Annotation {
@@ -26,6 +26,9 @@ export interface Answer {
 }
 
 export const MARKER = '<!-- rehearse:report -->';
+
+export const markerOf = (name: string) =>
+  name === '' || name === 'rehearse' ? MARKER : `<!-- rehearse:report:${name.replace(/[^\w.-]/g, '-')} -->`;
 const ANNOTATIONS_GITHUB_SHOWS = 10;
 
 const escapeData = (text: string) => text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
@@ -48,11 +51,12 @@ export function annotationCommands(answer: Answer): string[] {
 }
 
 export function reportOf(answer: Answer | null, o: { code: string; stageArtifact: string | null }): string {
-  if (!answer)
+  if (!answer || (o.code !== '0' && o.code !== '1'))
     return [
       '### Rehearse',
       '',
       `Rehearse couldn't compare this change (exit ${o.code || 'none'}): the run's log says why.`,
+      ...(answer ? ['', answer.details?.trim() || answer.summary] : []),
     ].join('\n');
   const links = [
     ...(answer.links ?? []),
@@ -71,7 +75,14 @@ interface Asked {
   repository: string;
   number: number;
   token: string;
+  marker?: string;
   fetch: typeof fetch;
+}
+
+interface Comment {
+  id: number;
+  body?: string;
+  user?: { login?: string; type?: string } | null;
 }
 
 async function call(a: Asked, method: string, path: string, body?: unknown): Promise<Response> {
@@ -87,8 +98,35 @@ async function call(a: Asked, method: string, path: string, body?: unknown): Pro
   });
 }
 
+async function tokenLogin(a: Asked): Promise<string | null> {
+  try {
+    const me = await call(a, 'GET', '/user');
+    return me.ok ? (((await me.json()) as { login?: string }).login ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+const refusedBecause = (status: number) =>
+  status === 403
+    ? 'the token may not write here, as on a pull request from a fork. The job summary has the report.'
+    : 'the job summary has the report.';
+
 export async function postReport(a: Asked, report: string): Promise<'created' | 'updated' | string> {
-  const body = `${MARKER}\n${report}`;
+  try {
+    return await upsert(a, report);
+  } catch (error) {
+    return `Rehearse can't reach GitHub to comment (${error instanceof Error ? error.message : String(error)}): the job summary has the report.`;
+  }
+}
+
+async function upsert(a: Asked, report: string): Promise<'created' | 'updated' | string> {
+  const marker = a.marker ?? MARKER;
+  const body = `${marker}\n${report}`;
+  const login = await tokenLogin(a);
+  const ours = (c: Comment) =>
+    c.body?.startsWith(`${marker}\n`) === true &&
+    (c.user?.type === 'Bot' || (login !== null && c.user?.login === login));
   for (let page = 1; page <= 20; page += 1) {
     const listed = await call(
       a,
@@ -96,18 +134,20 @@ export async function postReport(a: Asked, report: string): Promise<'created' | 
       `/repos/${a.repository}/issues/${a.number}/comments?per_page=100&page=${page}`,
     );
     if (!listed.ok) return `Rehearse can't read the pull request's comments (${listed.status}).`;
-    const comments = (await listed.json()) as { id: number; body?: string }[];
-    const ours = comments.find((c) => c.body?.startsWith(MARKER));
-    if (ours) {
-      const updated = await call(a, 'PATCH', `/repos/${a.repository}/issues/comments/${ours.id}`, { body });
-      return updated.ok ? 'updated' : `Rehearse can't update its comment (${updated.status}).`;
+    const comments = (await listed.json()) as Comment[];
+    const found = comments.find(ours);
+    if (found) {
+      const updated = await call(a, 'PATCH', `/repos/${a.repository}/issues/comments/${found.id}`, { body });
+      return updated.ok
+        ? 'updated'
+        : `Rehearse can't update its comment (${updated.status}): ${refusedBecause(updated.status)}`;
     }
     if (comments.length < 100) break;
   }
   const created = await call(a, 'POST', `/repos/${a.repository}/issues/${a.number}/comments`, { body });
   return created.ok
     ? 'created'
-    : `Rehearse can't comment (${created.status}): a pull request from a fork gets a read-only token. The job summary has the report.`;
+    : `Rehearse can't comment (${created.status}): ${refusedBecause(created.status)}`;
 }
 
 function answerIn(file: string): Answer | null {
@@ -139,6 +179,7 @@ async function main(env: NodeJS.ProcessEnv): Promise<void> {
       repository: env.GITHUB_REPOSITORY,
       number,
       token: env.GITHUB_TOKEN,
+      marker: markerOf(env.REHEARSE_NAME ?? ''),
       fetch,
     },
     report,
@@ -150,4 +191,12 @@ async function main(env: NodeJS.ProcessEnv): Promise<void> {
   );
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main(process.env);
+const run = (at: string | undefined) => {
+  try {
+    return at !== undefined && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(at);
+  } catch {
+    return false;
+  }
+};
+
+if (run(process.argv[1])) await main(process.env);

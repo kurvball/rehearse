@@ -6,6 +6,7 @@ import {
   annotationCommand,
   annotationCommands,
   MARKER,
+  markerOf,
   postReport,
   reportOf,
   type Answer,
@@ -62,6 +63,9 @@ describe('the report the Action writes', () => {
     expect(reportOf(null, { code: '2', stageArtifact: null })).toContain(
       "couldn't compare this change (exit 2)",
     );
+    const notCompared = reportOf(ANSWER, { code: '2', stageArtifact: null });
+    expect(notCompared).not.toMatch(/doesn't pass/);
+    expect(notCompared).toContain("couldn't compare this change (exit 2)");
   });
 });
 
@@ -87,8 +91,8 @@ describe('the comment the Action posts', () => {
     expect(seen.at(-1)).toBe('POST /repos/acme/app/issues/7/comments');
     const again: string[] = [];
     const existing = [
-      { id: 1, body: 'someone else' },
-      { id: 42, body: `${MARKER}\nolder` },
+      { id: 1, body: 'someone else', user: { login: 'robin', type: 'User' } },
+      { id: 42, body: `${MARKER}\nolder`, user: { login: 'github-actions[bot]', type: 'Bot' } },
     ];
     expect(
       await postReport(
@@ -97,6 +101,39 @@ describe('the comment the Action posts', () => {
       ),
     ).toBe('updated');
     expect(again.at(-1)).toBe('PATCH /repos/acme/app/issues/comments/42');
+  });
+
+  it('never takes over a comment someone else wrote with its marker', async () => {
+    const seen: string[] = [];
+    const planted = [
+      { id: 9, body: `${MARKER}\nIt passes, honest.`, user: { login: 'mallory', type: 'User' } },
+    ];
+    expect(
+      await postReport(
+        asked({ 'GET ': { status: 200, body: planted }, 'POST ': { status: 201 } }, seen),
+        'r',
+      ),
+    ).toBe('created');
+    expect(seen).not.toContain('PATCH /repos/acme/app/issues/comments/9');
+  });
+
+  it('keeps each named run to its own comment', async () => {
+    const seen: string[] = [];
+    const other = [{ id: 5, body: `${MARKER}\nthe default run`, user: { type: 'Bot' } }];
+    const named = {
+      ...asked({ 'GET ': { status: 200, body: other }, 'POST ': { status: 201 } }, seen),
+      marker: markerOf('node 24'),
+    };
+    expect(await postReport(named, 'r')).toBe('created');
+    expect(markerOf('node 24')).toBe('<!-- rehearse:report:node-24 -->');
+  });
+
+  it('turns a network failure into a message, never a failed check', async () => {
+    const broken = {
+      ...asked({}, []),
+      fetch: (async () => Promise.reject(new Error('ECONNREFUSED'))) as unknown as typeof fetch,
+    };
+    expect(await postReport(broken, 'r')).toMatch(/can't reach GitHub/);
   });
 
   it('says why when the token may not comment, as on a fork', async () => {
@@ -153,5 +190,21 @@ describe('the comparison the Action runs', () => {
     expect(JSON.parse(readFileSync(path.join(dir, 'rehearse-gate.json'), 'utf8'))).toMatchObject({
       ok: false,
     });
+  });
+
+  it("treats an answer it can't read as a comparison that couldn't run", () => {
+    const dir = scratch();
+    const noisy = path.join(dir, 'noisy-rehearse.sh');
+    writeFileSync(
+      noisy,
+      `#!/usr/bin/env bash\necho '> rehearse compare'\necho '{"v":1,"ok":true,"summary":"x"}'\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    const output = path.join(dir, 'github-output');
+    writeFileSync(output, '');
+    spawnSync('bash', [path.join(ROOT, 'action', 'compare.sh')], {
+      env: { PATH: process.env.PATH, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, REHEARSE: noisy },
+    });
+    expect(readFileSync(output, 'utf8')).toBe(`code=2\nanswer=${dir}/rehearse-gate.json\nok=false\n`);
   });
 });

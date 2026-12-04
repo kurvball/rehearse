@@ -27,7 +27,7 @@ inputs:
     required: false
     default: 'true'
   preview:
-    description: true writes a static copy of the stage and uploads it as the artifact rehearse-stage.
+    description: true writes a static copy of the stage and uploads it as the artifact <name>-stage, rehearse-stage by default.
     required: false
     default: 'true'
   preview-url:
@@ -38,8 +38,12 @@ inputs:
     description: The folder Rehearse runs in.
     required: false
     default: '.'
+  name:
+    description: Tells this run's comment and artifact apart from another's in the same pull request, such as a matrix leg's.
+    required: false
+    default: rehearse
   rehearse:
-    description: The command that runs Rehearse.
+    description: The command line that runs Rehearse, split on spaces; a path with a space needs a wrapper script.
     required: false
     default: npx --no-install rehearse
   github-token:
@@ -79,22 +83,27 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         REHEARSE: ${{ inputs.rehearse }}
-      run: $REHEARSE down --all || true
+      run: |
+        set -f
+        $REHEARSE down --all || true
     - id: preview
       if: inputs.preview == 'true' && steps.compare.outputs.code != '2'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
         REHEARSE: ${{ inputs.rehearse }}
+        REHEARSE_NAME: ${{ inputs.name }}
       run: |
-        dir="$RUNNER_TEMP/rehearse-stage"
+        set -f
+        dir="$RUNNER_TEMP/rehearse-stage-$REHEARSE_NAME"
         rm -rf "$dir"
         if $REHEARSE stage --static "$dir"; then echo "dir=$dir" >> "$GITHUB_OUTPUT"; fi
     - id: upload
       if: steps.preview.outputs.dir != ''
+      continue-on-error: true
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: rehearse-stage
+        name: ${{ inputs.name }}-stage
         path: ${{ steps.preview.outputs.dir }}
         if-no-files-found: ignore
     - id: report
@@ -106,6 +115,7 @@ runs:
         REHEARSE_COMMENT: ${{ inputs.comment }}
         REHEARSE_STAGE_ARTIFACT: ${{ steps.upload.outputs.artifact-url }}
         REHEARSE_PULL_REQUEST: ${{ github.event.pull_request.number }}
+        REHEARSE_NAME: ${{ inputs.name }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
       run: node "$GITHUB_ACTION_PATH/action/report.ts"
     - if: always()

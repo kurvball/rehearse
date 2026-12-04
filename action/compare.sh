@@ -19,6 +19,12 @@ $REHEARSE "${args[@]}" > "$answer"
 code=$?
 set +f
 
+valid='const a = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.exit(a && a.v === 1 && typeof a.ok === "boolean" && typeof a.summary === "string" ? 0 : 1)'
+if { [ "$code" -eq 0 ] || [ "$code" -eq 1 ]; } && ! node -e "$valid" "$answer" 2> /dev/null; then
+  echo "::error::Rehearse answered with something other than one gate answer on stdout: a wrapper that prints more can't be read."
+  code=2
+fi
+
 {
   echo "code=$code"
   echo "answer=$answer"

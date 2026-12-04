@@ -35,7 +35,7 @@ import { validate } from '../../schema.ts';
 import { broken, registerRunner, type Ran, type RunContext } from '../kind.ts';
 import type { PieceSpec } from '../piece/kind.ts';
 import { startPieceServer } from '../piece/server.ts';
-import { restart, restartable, type Running } from '../../services/index.ts';
+import { restart, restartable, stateDir, type Running } from '../../services/index.ts';
 import { applyWorld } from '../../worlds/index.ts';
 import { defaultExportOf, LiteralError } from './literal.ts';
 
@@ -413,6 +413,7 @@ registerRunner({
           try {
             server = await startPieceServer({
               dir: pspec.packageDir,
+              state: stateDir(ctx.manifest.dir),
               config: ctx.manifest.scenarios.pieces.config ?? null,
               styles: ctx.manifest.scenarios.pieces.styles ?? null,
               preview: ctx.manifest.scenarios.pieces.preview ?? null,

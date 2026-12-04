@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PIECE_FILE } from './csf.ts';
 
@@ -19,12 +18,8 @@ export const CONFIG_CONVENTIONS: readonly string[] = ['vite', 'vitest'].flatMap(
 
 export const STYLES_CONVENTIONS: readonly string[] = ['src/styles.css', 'src/index.css'];
 
-export const cacheDirOf = (dir: string, under: string = tmpdir()): string =>
-  path.join(
-    under,
-    'rehearse-pieces',
-    createHash('sha256').update(path.resolve(dir)).digest('hex').slice(0, 16),
-  );
+export const cacheDirOf = (dir: string, state: string): string =>
+  path.join(state, 'pieces', createHash('sha256').update(path.resolve(dir)).digest('hex').slice(0, 16));
 
 export const SKIPPED_FOLDERS: ReadonlySet<string> = new Set(['node_modules', 'dist', 'out']);
 

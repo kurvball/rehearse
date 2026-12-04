@@ -149,6 +149,7 @@ async function warm(vite: ViteDevServer, urls: readonly string[]): Promise<void>
 
 export interface PieceServerOptions {
   dir: string;
+  state: string;
   config?: string | null;
   styles?: string | null;
   preview?: string | null;
@@ -210,7 +211,7 @@ export async function startPieceServer(o: PieceServerOptions): Promise<PieceServ
   const inline: InlineConfig = {
     configFile: config?.file ?? false,
     root: dir,
-    cacheDir: cacheDirOf(dir),
+    cacheDir: cacheDirOf(dir, o.state),
     base: '/',
     mode: 'development',
     clearScreen: false,

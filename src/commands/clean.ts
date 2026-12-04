@@ -10,7 +10,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const clean: Command = {
   name: 'clean',
   summary:
-    'Removes base checkouts beyond the budget, and runs and comparisons older than a week. Keeps the cache.',
+    "Removes base checkouts beyond the budget, and runs, comparisons and pieces' Vite caches older than a week. Keeps the cache.",
   usage: 'rehearse clean [--all] [--json]\n\n--all also removes every base checkout and the baseline cache.',
   spec: { valued: [], bare: ['all'] },
   async run(args, ctx) {
@@ -20,7 +20,7 @@ export const clean: Command = {
     const removed: string[] = all
       ? evict({ ...m, budget: { ...m.budget, checkouts: 0 } }, repo)
       : evict(m, repo);
-    for (const folder of ['runs', 'compare', ...(all ? ['cache'] : [])]) {
+    for (const folder of ['runs', 'compare', 'pieces', ...(all ? ['cache'] : [])]) {
       const dir = path.join(stateDir(m.dir), folder);
       if (!existsSync(dir)) continue;
       for (const entry of readdirSync(dir)) {

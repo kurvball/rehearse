@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Comparison } from '../src/compare/index.ts';
@@ -63,6 +63,7 @@ describe('pieces', () => {
       base: '"- status \\"Low stock (warning)\\": ⚠ Low stock"',
       head: '"- status \\"Low stock (warning)\\": \\"! Low stock\\""',
     });
+    expect(readdirSync(path.join(dir, '.rehearse', 'pieces'))).not.toHaveLength(0);
   });
 });
 
@@ -232,7 +233,7 @@ describe('what the phase 3 review found', () => {
   it('observes a piece the same way twice, whatever else holds a port', async () => {
     const ui = path.join(FIXTURES, 'ui');
     const { startPieceServer } = await import('../src/kinds/index.ts');
-    const other = await startPieceServer({ dir: ui, pieces: [] });
+    const other = await startPieceServer({ dir: ui, state: scratch(), pieces: [] });
     try {
       const a = (await cli(ui, 'run', 'src/Badge.stories.tsx#Dated', '--json')).json as Piece;
       const b = (await cli(ui, 'run', 'src/Badge.stories.tsx#Dated', '--json')).json as Piece;

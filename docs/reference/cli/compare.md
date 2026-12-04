@@ -51,7 +51,7 @@ flags:
   gate:
     added: unreleased
     default: off
-    says: Prints the gate answer instead of the comparison, one JSON object a pull request report reads. It exits 0 when ok, 1 when not, and 2 when it can't compare: a refusal, or a base that doesn't come up. See [Use Rehearse at a gate](/guides/gates/#answer-a-pull-request-report).
+    says: "Prints the gate answer instead of the comparison, one JSON object a pull request report reads. It exits 0 when ok, 1 when not, and 2 when it can't compare: a refusal, or a base that doesn't come up. See [Use Rehearse at a gate](/guides/gates/#answer-a-pull-request-report)."
   preview:
     added: unreleased
     says: With `--gate`, the address of the stage preview, linked first in the answer.

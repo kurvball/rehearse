@@ -95,6 +95,13 @@
             "type": "string"
           }
         },
+        "keys": {
+          "description": "Regular expressions over the keys of a JSON output, whose values are set aside, such as ^ms$ or ^version$.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "values": {
           "type": "array",
           "items": {

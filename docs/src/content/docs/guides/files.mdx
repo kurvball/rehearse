@@ -130,6 +130,7 @@ A file scenario's `setAside` names what never counts as a difference.
 ```yaml title="packages/report/weekly.rehearse.yaml"
 setAside:
   columns: [generated_at, batch_id] # never compared
+  keys: ['^ms$'] # a JSON output's values under these keys
   values: ['RUN-[0-9]+'] # set aside wherever they appear
   keep: [sku] # never set aside
 ```

@@ -51,7 +51,7 @@ export interface FileSpec {
   env?: Record<string, string | number | boolean>;
   timeout?: number;
   output: OutputSpec | OutputSpec[];
-  setAside?: { columns?: string[]; values?: string[]; keep?: string[] };
+  setAside?: { columns?: string[]; keys?: string[]; values?: string[]; keep?: string[] };
 }
 
 export interface Output {
@@ -267,6 +267,7 @@ async function runOne(
 
 const rulesFor = (rules: Rules, spec: FileSpec, o: Output, outputs: OutputSpec[]): Rules => ({
   ...rules,
+  keys: [...rules.keys, ...(spec.setAside?.keys ?? []).map((k) => new RegExp(k))],
   values: [...rules.values, ...(spec.setAside?.values ?? []).map((v) => new RegExp(v))],
   keep: [...rules.keep, ...(spec.setAside?.keep ?? [])],
   unordered: rules.unordered || (outputs.find((x) => x.file === o.file)?.unordered ?? false),

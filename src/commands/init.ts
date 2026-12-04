@@ -2,7 +2,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Command } from './command.ts';
 import { columns, said } from './command.ts';
-import { detect, type Detected, type Finding } from '../detect/index.ts';
+import { detect, printable, type Detected, type Finding } from '../detect/index.ts';
 import { MANIFEST_FILE, manifestFrom, STARTER } from '../manifest/index.ts';
 import { RehearseError } from '../errors.ts';
 
@@ -17,7 +17,7 @@ const NEXT_SAYS = [
 function detectedText(file: string, d: Detected): string {
   const written = d.findings.filter((f) => f.written);
   const left = d.findings.filter((f) => !f.written);
-  const nextOf = (f: Finding): [string, string][] => (f.next ? [['', f.next]] : []);
+  const nextOf = (f: Finding): [string, string][] => (f.next ? [['', printable(f.next)]] : []);
   return [
     `Wrote ${file} from what the repository has.`,
     '',
@@ -25,7 +25,10 @@ function detectedText(file: string, d: Detected): string {
       ? [
           'Found and written:',
           columns(
-            written.flatMap((f) => [[label(f), `${f.why}  (${f.from})`] as [string, string], ...nextOf(f)]),
+            written.flatMap((f) => [
+              [label(f), printable(`${f.why}  (${f.from})`)] as [string, string],
+              ...nextOf(f),
+            ]),
           ),
         ]
       : ['It found nothing to fill in, so every block is commented: keep the ones this repository has.']),
@@ -33,7 +36,12 @@ function detectedText(file: string, d: Detected): string {
       ? [
           '',
           'Found, not written:',
-          columns(left.flatMap((f) => [[label(f), `${f.from}: ${f.why}`] as [string, string], ...nextOf(f)])),
+          columns(
+            left.flatMap((f) => [
+              [label(f), printable(`${f.from}: ${f.why}`)] as [string, string],
+              ...nextOf(f),
+            ]),
+          ),
         ]
       : []),
     '',

@@ -18,6 +18,9 @@ export const NEVER_WALKED = new Set([
 ]);
 
 const escape = (c: string) => c.replace(/[.+^$()|\\]/g, '\\$&');
+const literal = (c: string) => c.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+export const escapeGlob = (text: string): string => text.replace(/[*?[\]{}\\]/g, '\\$&');
 
 export function globToRegExp(glob: string): RegExp {
   let out = '';
@@ -25,6 +28,11 @@ export function globToRegExp(glob: string): RegExp {
   let braces = 0;
   while (i < glob.length) {
     const c = glob[i]!;
+    if (c === '\\' && i + 1 < glob.length) {
+      out += literal(glob[i + 1]!);
+      i += 2;
+      continue;
+    }
     if (c === '*') {
       if (glob[i + 1] === '*') {
         const slashAfter = glob[i + 2] === '/';
@@ -54,15 +62,15 @@ export function globToRegExp(glob: string): RegExp {
     } else out += escape(c);
     i += 1;
   }
-  return new RegExp(`^${out}$`);
+  return new RegExp(`^${out}$`, 's');
 }
 
 export function globRoot(glob: string): string {
   const parts = glob.split('/');
   const fixed: string[] = [];
   for (const part of parts.slice(0, -1)) {
-    if (/[*?{[]/.test(part)) break;
-    fixed.push(part);
+    if (/[*?{[]/.test(part.replace(/\\[\s\S]/g, ''))) break;
+    fixed.push(part.replace(/\\([\s\S])/g, '$1'));
   }
   return fixed.join('/');
 }

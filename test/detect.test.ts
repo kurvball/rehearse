@@ -4,45 +4,8 @@ import path from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import type { Comparison } from '../src/compare/index.ts';
-import type { Finding } from '../src/detect/index.ts';
+import { app, committed, detectIn, json, kinds } from './detecting.ts';
 import { cli, gitIn, meets, scratch, shop } from './helpers.ts';
-
-interface Detected {
-  v: 1;
-  file: string;
-  replaced: boolean;
-  detected: { base: string; findings: Finding[]; next: string[] };
-}
-
-const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
-
-function committed(dir: string): string {
-  gitIn(dir, 'init', '-q', '-b', 'main');
-  gitIn(dir, 'add', '-A');
-  gitIn(dir, 'commit', '-qm', 'As it is');
-  return dir;
-}
-
-async function detectIn(dir: string, ...more: string[]) {
-  const out = await cli(dir, 'init', '--detect', '--json', ...more);
-  expect(out.code, out.text).toBe(0);
-  meets('init', out.json);
-  const validated = await cli(dir, 'validate', 'manifest', 'rehearse.yaml', '--json');
-  expect(validated.json).toMatchObject({ ok: true });
-  const checked = await cli(dir, 'check', '--json');
-  expect(checked.code, checked.text).toBe(0);
-  meets('check', checked.json);
-  const text = readFileSync(path.join(dir, 'rehearse.yaml'), 'utf8');
-  return {
-    out: out.json as Detected,
-    text,
-    manifest: parse(text) as Record<string, unknown>,
-    checked: checked.json as { scenarios: Record<string, number>; services: number },
-  };
-}
-
-const kinds = (findings: readonly Finding[], written: boolean) =>
-  findings.filter((f) => f.written === written).map((f) => (f.name ? `${f.kind} ${f.name}` : f.kind));
 
 const VITE_APP = {
   'package.json': json({
@@ -204,7 +167,7 @@ const MONOREPO = {
   'apps/web/package.json': json({
     name: '@acme/web',
     private: true,
-    scripts: { dev: 'vite --port 5173', build: 'vite build' },
+    scripts: { dev: 'vite', build: 'vite build' },
     dependencies: { '@acme/ui': 'workspace:*', react: '^19.0.0', 'react-dom': '^19.0.0' },
     devDependencies: { vite: '^8.0.0' },
   }),
@@ -252,7 +215,7 @@ describe('rehearse init --detect, in a pnpm monorepo', () => {
           env: { PORT: '{{port}}' },
         },
         web: {
-          up: 'pnpm exec vite --port {{port}} --strictPort --host 127.0.0.1',
+          up: 'pnpm run dev --port {{port}} --strictPort --host 127.0.0.1',
           cwd: 'apps/web',
           port: 'auto',
           ready: 'http://127.0.0.1:{{port}}/',
@@ -370,25 +333,20 @@ describe('rehearse init --detect, where there is little to find', () => {
   });
 });
 
-const app = (scripts: Record<string, string>, more: Record<string, string> = {}) => ({
-  'package.json': json({ name: 'app', private: true, scripts }),
-  ...more,
-});
-
 describe('rehearse init --detect, reading a dev script', () => {
   it.each([
     ['Next, with npm', app({ dev: 'next dev --turbopack' }), 'web', 'npm run dev -- -p {{port}}'],
     [
-      'Vite that names its own port, with Yarn',
-      app({ dev: 'cross-env NODE_ENV=development vite --port 3000' }, { 'yarn.lock': '__metadata:\n' }),
+      'Vite with its own variables, with Yarn',
+      app({ dev: 'cross-env NODE_ENV=development vite' }, { 'yarn.lock': '__metadata:\n' }),
       'web',
-      'NODE_ENV=development yarn vite --port {{port}} --strictPort --host 127.0.0.1',
+      'yarn run dev --port {{port}} --strictPort --host 127.0.0.1',
     ],
     [
       'Astro behind another script, with pnpm',
       app({ dev: 'pnpm run serve', serve: 'astro dev' }, { 'pnpm-lock.yaml': "lockfileVersion: '9.0'\n" }),
       'web',
-      'pnpm run serve --port {{port}} --host 127.0.0.1',
+      'pnpm run dev --port {{port}} --host 127.0.0.1',
     ],
     [
       'a Node server through nodemon, with Bun',

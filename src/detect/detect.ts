@@ -2,6 +2,7 @@ import type { Detected, Finding } from './finding.ts';
 import { buildsOf, prepareOf } from './prepare.ts';
 import { defaultBranch, readRepository } from './repository.ts';
 import { scenariosOf } from './scenarios.ts';
+import { quoted } from './scripts.ts';
 import { servicesOf } from './services.ts';
 import { manifestText } from './write.ts';
 
@@ -20,7 +21,7 @@ export function detect(root: string): Detection {
     ...(branch
       ? [{ kind: 'base', from: branch.from, written: true, why: `${branch.branch}, the default branch` }]
       : []),
-    ...(prepare?.findings ?? []),
+    ...prepare.findings,
     ...found.findings,
     ...scenarios.findings,
     ...(repo.git && !repo.ignored('.rehearse/runs')
@@ -40,7 +41,7 @@ export function detect(root: string): Detection {
   return {
     text: manifestText({
       base: branch,
-      prepare,
+      prepare: prepare.command === null ? null : { command: prepare.command, from: prepare.from },
       services: found.services,
       blocks: scenarios.blocks,
       prefix: repo.prefix,
@@ -48,7 +49,7 @@ export function detect(root: string): Detection {
     detected: {
       base,
       findings,
-      next: ['rehearse check', 'rehearse list', `rehearse compare --base ${against}`],
+      next: ['rehearse check', 'rehearse list', `rehearse compare --base ${quoted(against)}`],
     },
   };
 }

@@ -10,7 +10,7 @@ export interface Build {
 }
 
 export interface Prepare {
-  command: string;
+  command: string | null;
   from: string[];
   findings: Finding[];
 }
@@ -68,17 +68,30 @@ export function buildsOf(
 const inside = (dir: string, command: string): string =>
   dir ? `(cd ${quoted(dir)} && ${command})` : command;
 
-export function prepareOf(repo: Repository, builds: readonly Build[]): Prepare | null {
+export function prepareOf(repo: Repository, builds: readonly Build[]): Prepare {
   const steps: string[] = [];
   const findings: Finding[] = [];
   for (const lock of repo.lockfiles) {
     steps.push(inside(joined(repo.prefix, lock.dir), lock.install));
     findings.push({ kind: 'prepare', from: lock.file, written: true, why: lock.install });
   }
+  findings.push(...repo.locking);
+  const installs = repo.lockfiles.length > 0 || repo.locking.length === 0;
   for (const build of builds) {
     const run = `${repo.managerOf(build.pkg.dir)} run build`;
-    steps.push(inside(joined(repo.prefix, build.pkg.dir), run));
-    findings.push({ kind: 'build', from: build.pkg.file, written: true, why: `${run}: ${build.why}` });
+    if (installs) steps.push(inside(joined(repo.prefix, build.pkg.dir), run));
+    findings.push({
+      kind: 'build',
+      from: build.pkg.file,
+      written: installs,
+      why: installs
+        ? `${run}: ${build.why}`
+        : `${build.why}, but it waits for an install prepare can't write.`,
+    });
   }
-  return steps.length ? { command: steps.join(' && '), from: findings.map((f) => f.from), findings } : null;
+  return {
+    command: steps.length ? steps.join(' && ') : null,
+    from: findings.filter((f) => f.written).map((f) => f.from),
+    findings,
+  };
 }

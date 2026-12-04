@@ -9,7 +9,7 @@ import {
   type Package,
   type Repository,
 } from './repository.ts';
-import { FILE_LIKE, givesAPort, quoted, readScript, withPort, type Framework, type Read } from './scripts.ts';
+import { FILE_LIKE, quoted, readScript, type Framework, type Read } from './scripts.ts';
 
 export interface Service {
   name: string;
@@ -26,17 +26,10 @@ type Seen = { service: Omit<Service, 'name'>; what: string } | { why: string; ne
 const SCRIPTS = ['dev', 'start', 'serve', 'develop'];
 
 const RUN: Readonly<Record<Manager, (script: string, args: string) => string>> = {
-  pnpm: (s, a) => `pnpm run ${s}${a ? ` ${a}` : ''}`,
-  npm: (s, a) => `npm run ${s}${a ? ` -- ${a}` : ''}`,
-  yarn: (s, a) => `yarn run ${s}${a ? ` ${a}` : ''}`,
-  bun: (s, a) => `bun run ${s}${a ? ` ${a}` : ''}`,
-};
-
-const EXEC: Readonly<Record<Manager, string>> = {
-  pnpm: 'pnpm exec',
-  npm: 'npx --no',
-  yarn: 'yarn',
-  bun: 'bunx',
+  pnpm: (s, a) => `pnpm run ${quoted(s)}${a ? ` ${a}` : ''}`,
+  npm: (s, a) => `npm run ${quoted(s)}${a ? ` -- ${a}` : ''}`,
+  yarn: (s, a) => `yarn run ${quoted(s)}${a ? ` ${a}` : ''}`,
+  bun: (s, a) => `bun run ${quoted(s)}${a ? ` ${a}` : ''}`,
 };
 
 const NAMES: Readonly<Record<Framework, string>> = { vite: 'Vite', next: 'Next', astro: 'Astro' };
@@ -115,13 +108,8 @@ function nodeServer(repo: Repository, pkg: Package, read: Extract<Read, { as: 'n
   };
 }
 
-const assignment = (word: string): string => {
-  const at = word.indexOf('=');
-  return `${word.slice(0, at)}=${quoted(word.slice(at + 1))}`;
-};
-
 function frameworkServer(repo: Repository, pkg: Package, read: Extract<Read, { as: 'framework' }>): Seen {
-  const { framework, script, words, env } = read;
+  const { framework, script, words } = read;
   const manager = repo.managerOf(pkg.dir);
   const more = [
     ...(framework === 'vite' && !words.includes('--strictPort') ? ['--strictPort'] : []),
@@ -129,39 +117,54 @@ function frameworkServer(repo: Repository, pkg: Package, read: Extract<Read, { a
       ? ['--host', '127.0.0.1']
       : []),
   ];
-  const own = [...withPort(framework, words), ...more].map(quoted);
-  const up = givesAPort(framework, words)
-    ? [...env.map(assignment), EXEC[manager], ...own].join(' ')
-    : RUN[manager](script, [framework === 'next' ? '-p' : '--port', '{{port}}', ...more].join(' '));
+  const up = RUN[manager](script, [framework === 'next' ? '-p' : '--port', '{{port}}', ...more].join(' '));
   return {
     service: { pkg, server: framework, up, env: {}, ready: 'http://127.0.0.1:{{port}}/', built: null },
     what: `${NAMES[framework]}'s dev server, on a free port`,
   };
 }
 
+function left(read: Exclude<Read, { as: 'framework' | 'node' | 'tool' }>): Seen {
+  const its = `its ${read.script} script`;
+  switch (read.as) {
+    case 'others':
+      return {
+        why: `${its} runs ${read.tool}, which starts other packages' scripts; Rehearse brings each app up as a service of its own.`,
+      };
+    case 'unknown':
+      return {
+        why: `${its} runs ${read.tool}, and Rehearse can't tell how that takes a port.`,
+        next: BY_HAND,
+      };
+    case 'fixed':
+      return {
+        why: `${its} fixes its port (${read.port}), so Rehearse can't give it a free one without running something else.`,
+        next: 'Take the port out of the script, since Rehearse gives it one, or write its service by hand.',
+      };
+    case 'together':
+      return {
+        why:
+          read.how === '&'
+            ? `${its} runs commands side by side (&), and a service is one server Rehearse gives one port.`
+            : `${its} pipes the server's output into another command (|), so the port Rehearse adds wouldn't reach the server.`,
+        next: BY_HAND,
+      };
+    case 'handover':
+      return {
+        why: `${its} hands over to ${read.via}, which doesn't pass on the port Rehearse adds.`,
+        next: `End that call with --, as in ${read.via} --, or write its service by hand.`,
+      };
+  }
+}
+
 function seen(repo: Repository, pkg: Package): Seen | null {
-  let skipped: Seen | null = null;
   for (const script of SCRIPTS.filter((s) => s in pkg.scripts)) {
     const read = readScript(pkg.scripts, script);
-    const now =
-      read.as === 'framework'
-        ? frameworkServer(repo, pkg, read)
-        : read.as === 'node'
-          ? nodeServer(repo, pkg, read)
-          : read.as === 'others'
-            ? {
-                why: `its ${read.script} script runs ${read.tool}, which starts other packages' scripts; Rehearse brings each app up as a service of its own.`,
-              }
-            : read.as === 'unknown'
-              ? {
-                  why: `its ${read.script} script runs ${read.tool}, and Rehearse can't tell how that takes a port.`,
-                  next: BY_HAND,
-                }
-              : null;
-    if (now && 'service' in now) return now;
-    skipped ??= now;
+    if (read.as === 'framework') return frameworkServer(repo, pkg, read);
+    if (read.as === 'node') return nodeServer(repo, pkg, read);
+    if (read.as !== 'tool') return left(read);
   }
-  return skipped;
+  return null;
 }
 
 const safe = (word: string | null): string =>

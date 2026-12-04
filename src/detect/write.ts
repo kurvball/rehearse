@@ -1,5 +1,6 @@
 import { STARTER_BLOCKS } from '../manifest/index.ts';
-import { counted } from './finding.ts';
+import { escapeGlob } from '../scenarios/index.ts';
+import { counted, hasControl, printable } from './finding.ts';
 import { joined } from './repository.ts';
 import type { Blocks } from './scenarios.ts';
 import type { Service } from './services.ts';
@@ -29,7 +30,14 @@ const SPECIAL = /^(?:true|false|yes|no|on|off|y|n|null|~)$/i;
 const NUMBER =
   /^[-+]?(?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$|^0x[\da-f]+$|^0o[0-7]+$|^[-+]?\.(?:inf|nan)$/i;
 
+const doubleQuoted = (value: string): string =>
+  JSON.stringify(value).replace(/[\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16)}`);
+
+const singleQuoted = (value: string): string =>
+  hasControl(value) ? doubleQuoted(value) : `'${value.replace(/'/g, "''")}'`;
+
 export function scalar(value: string): string {
+  if (hasControl(value)) return doubleQuoted(value);
   const plain =
     /^[A-Za-z0-9_./(]/.test(value) &&
     !/[\n\t]|: | #|:$|\s$/.test(value) &&
@@ -38,8 +46,7 @@ export function scalar(value: string): string {
   return plain ? value : `'${value.replace(/'/g, "''")}'`;
 }
 
-const list = (values: readonly string[]): string =>
-  `[${values.map((v) => `'${v.replace(/'/g, "''")}'`).join(', ')}]`;
+const list = (values: readonly string[]): string => `[${values.map(singleQuoted).join(', ')}]`;
 
 const and = (items: readonly string[]): string =>
   items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
@@ -57,12 +64,12 @@ export const commented = (block: string): string => block.split('\n').map(commen
 
 function base(plan: Plan): string {
   if (!plan.base) return STARTER_BLOCKS.base;
-  return `${explanation(STARTER_BLOCKS.base)}\n# Detected from ${plan.base.from}.\nbase: ${scalar(plan.base.branch)}\n`;
+  return `${explanation(STARTER_BLOCKS.base)}\n# Detected from ${printable(plan.base.from)}.\nbase: ${scalar(plan.base.branch)}\n`;
 }
 
 function prepare(plan: Plan): string {
   if (!plan.prepare) return STARTER_BLOCKS.prepare;
-  return `${explanation(STARTER_BLOCKS.prepare)}\n# Detected from ${and(plan.prepare.from)}.\nprepare: ${scalar(plan.prepare.command)}\n`;
+  return `${explanation(STARTER_BLOCKS.prepare)}\n# Detected from ${printable(and(plan.prepare.from))}.\nprepare: ${scalar(plan.prepare.command)}\n`;
 }
 
 function services(plan: Plan): string {
@@ -72,7 +79,7 @@ function services(plan: Plan): string {
     const cwd = joined(plan.prefix, s.pkg.dir);
     const env = Object.entries(s.env);
     lines.push(
-      `  # Detected from ${s.pkg.file}: ${WHAT[s.server]}${s.built ? ', built first' : ''}.`,
+      `  # Detected from ${printable(s.pkg.file)}: ${WHAT[s.server]}${s.built ? ', built first' : ''}.`,
       `  ${s.name}:`,
       `    up: ${scalar(s.up)}`,
       ...(cwd ? [`    cwd: ${scalar(cwd)}`] : []),
@@ -101,9 +108,9 @@ function scenarios(plan: Plan): string {
     settings: [string, string | null][],
   ) => {
     const set = settings.filter((s): s is [string, string] => s[1] !== null);
-    const globs = list(paths.map((p) => joined(plan.prefix, p)));
+    const globs = list(paths.map((p) => joined(escapeGlob(plan.prefix), p)));
     return [
-      `  # Detected from ${from}.`,
+      `  # Detected from ${printable(from)}.`,
       ...(set.length
         ? [`  ${kind}:`, `    paths: ${globs}`, ...set.map(([k, v]) => `    ${k}: ${scalar(v)}`)]
         : [`  ${kind}: ${globs}`]),

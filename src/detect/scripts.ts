@@ -1,13 +1,14 @@
 export type Framework = 'vite' | 'next' | 'astro';
 
 export type Read =
-  | { as: 'framework'; framework: Framework; script: string; words: string[]; env: string[] }
+  | { as: 'framework'; framework: Framework; script: string; words: string[] }
   | { as: 'node'; script: string; entry: string | null; tool: string }
   | { as: 'tool' }
   | { as: 'others'; script: string; tool: string }
-  | { as: 'unknown'; script: string; tool: string };
-
-const SEGMENTS = /\s*(?:&&|\|\||;|&|\|)\s*/;
+  | { as: 'unknown'; script: string; tool: string }
+  | { as: 'fixed'; script: string; port: string }
+  | { as: 'together'; script: string; how: '&' | '|' }
+  | { as: 'handover'; script: string; via: string };
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
 const RUNS_OTHERS = new Set([
@@ -134,39 +135,43 @@ function entryOf(tool: string, rest: readonly string[]): string | null {
   return null;
 }
 
-export function readScript(scripts: Readonly<Record<string, string>>, script: string, depth = 0): Read {
-  const segments = (scripts[script] ?? '').split(SEGMENTS).filter(Boolean);
-  const { words, env } = unwrap(wordsOf(segments.at(-1) ?? ''));
-  const [tool = '', ...rest] = words;
-  const first = rest[0];
-  if (MANAGERS.has(tool)) {
-    if (rest.some((w) => WORKSPACE_FLAGS.test(w)) || first === 'workspaces' || first === 'workspace')
-      return { as: 'others', script, tool: words.join(' ') };
-    const [named, after] = rest.filter((w) => !w.startsWith('-'));
-    const target = named === 'run' || named === 'run-script' ? after : named;
-    if (target && target !== script && target in scripts && depth < 3)
-      return readScript(scripts, target, depth + 1);
-    if (tool === 'bun' && target && FILE_LIKE.test(target))
-      return { as: 'node', script, entry: target, tool };
-    return { as: 'unknown', script, tool: words.join(' ') };
+export function segmentsOf(text: string): { segments: string[]; together: '&' | '|' | null } {
+  const segments: string[] = [];
+  let current = '';
+  let quote: string | null = null;
+  let together: '&' | '|' | null = null;
+  const cut = () => {
+    segments.push(current.trim());
+    current = '';
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i]!;
+    if (c === '\\' && quote !== "'" && i + 1 < text.length) {
+      current += c + text[(i += 1)]!;
+      continue;
+    }
+    if (quote) {
+      if (c === quote) quote = null;
+      current += c;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      quote = c;
+      current += c;
+    } else if (text.startsWith('&&', i) || text.startsWith('||', i)) {
+      cut();
+      i += 1;
+    } else if (c === ';') cut();
+    else if (c === '&' && text[i - 1] !== '>' && text[i + 1] !== '>') {
+      together ??= '&';
+      cut();
+    } else if (c === '|') {
+      together ??= '|';
+      cut();
+    } else current += c;
   }
-  if (RUNS_OTHERS.has(tool)) return { as: 'others', script, tool };
-  if (tool === 'vite') {
-    if (first === 'build' || first === 'optimize') return { as: 'tool' };
-    if (first === 'preview') return { as: 'unknown', script, tool: 'vite preview' };
-    return { as: 'framework', framework: 'vite', script, words, env };
-  }
-  if (tool === 'webpack' && first === 'serve') return { as: 'unknown', script, tool: 'webpack serve' };
-  if (tool === 'next' || tool === 'astro') {
-    const dev = first === 'dev' || (tool === 'next' && (first === undefined || first.startsWith('-')));
-    if (dev) return { as: 'framework', framework: tool, script, words, env };
-    return first === 'build' || first === 'check' || first === 'sync'
-      ? { as: 'tool' }
-      : { as: 'unknown', script, tool: `${tool}${first ? ` ${first}` : ''}` };
-  }
-  if (NODE_RUNNERS.has(tool)) return { as: 'node', script, entry: entryOf(tool, rest), tool };
-  if (NOT_SERVERS.has(tool) || tool === '') return { as: 'tool' };
-  return { as: 'unknown', script, tool };
+  cut();
+  return { segments: segments.filter(Boolean), together };
 }
 
 const PORT_FLAGS: Readonly<Record<Framework, readonly string[]>> = {
@@ -175,22 +180,65 @@ const PORT_FLAGS: Readonly<Record<Framework, readonly string[]>> = {
   next: ['-p', '--port'],
 };
 
-export const givesAPort = (framework: Framework, words: readonly string[]): boolean =>
-  words.some((w) => PORT_FLAGS[framework].some((f) => w === f || w.startsWith(`${f}=`)));
-
-export function withPort(framework: Framework, words: readonly string[]): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < words.length; i += 1) {
-    const word = words[i]!;
-    const flag = PORT_FLAGS[framework].find((f) => word === f || word.startsWith(`${f}=`));
-    if (!flag) out.push(word);
-    else if (word === flag) {
-      out.push(flag, '{{port}}');
-      i += 1;
-    } else out.push(`${flag}={{port}}`);
-  }
-  return out;
+function portIn(framework: Framework, words: readonly string[]): string | null {
+  const at = words.findIndex((w) => PORT_FLAGS[framework].some((f) => w === f || w.startsWith(`${f}=`)));
+  if (at === -1) return null;
+  return words[at]!.includes('=') ? words[at]! : `${words[at]} ${words[at + 1] ?? ''}`.trim();
 }
 
+function readFrom(
+  scripts: Readonly<Record<string, string>>,
+  script: string,
+  top: string,
+  depth: number,
+): Read {
+  const { segments, together } = segmentsOf(scripts[script] ?? '');
+  if (together) return { as: 'together', script: top, how: together };
+  const { words, env } = unwrap(wordsOf(segments.at(-1) ?? ''));
+  const [tool = '', ...rest] = words;
+  const first = rest[0];
+  if (MANAGERS.has(tool)) {
+    if (rest.some((w) => WORKSPACE_FLAGS.test(w)) || first === 'workspaces' || first === 'workspace')
+      return { as: 'others', script: top, tool: words.join(' ') };
+    const [named, after] = rest.filter((w) => !w.startsWith('-'));
+    const target = named === 'run' || named === 'run-script' ? after : named;
+    if (target && target !== script && target in scripts && depth < 3)
+      return tool === 'npm' && !rest.includes('--')
+        ? { as: 'handover', script: top, via: words.join(' ') }
+        : readFrom(scripts, target, top, depth + 1);
+    if (tool === 'bun' && target && FILE_LIKE.test(target))
+      return { as: 'node', script: top, entry: target, tool };
+    return { as: 'unknown', script: top, tool: words.join(' ') };
+  }
+  if (RUNS_OTHERS.has(tool)) return { as: 'others', script: top, tool };
+  const framework: Framework | null =
+    tool === 'vite' && first !== 'build' && first !== 'optimize' && first !== 'preview'
+      ? 'vite'
+      : (tool === 'next' && (first === 'dev' || first === undefined || first.startsWith('-'))) ||
+          (tool === 'astro' && first === 'dev')
+        ? tool
+        : null;
+  if (framework) {
+    const port = portIn(framework, words);
+    return port ? { as: 'fixed', script: top, port } : { as: 'framework', framework, script: top, words };
+  }
+  if (tool === 'vite' && first === 'preview') return { as: 'unknown', script: top, tool: 'vite preview' };
+  if (tool === 'webpack' && first === 'serve') return { as: 'unknown', script: top, tool: 'webpack serve' };
+  if ((tool === 'next' || tool === 'astro') && first !== 'build' && first !== 'check' && first !== 'sync')
+    return { as: 'unknown', script: top, tool: `${tool}${first ? ` ${first}` : ''}` };
+  if (NODE_RUNNERS.has(tool)) {
+    const port = env.find((e) => e.startsWith('PORT='));
+    return port
+      ? { as: 'fixed', script: top, port }
+      : { as: 'node', script: top, entry: entryOf(tool, rest), tool };
+  }
+  if (NOT_SERVERS.has(tool) || tool === '' || tool === 'vite' || tool === 'next' || tool === 'astro')
+    return { as: 'tool' };
+  return { as: 'unknown', script: top, tool };
+}
+
+export const readScript = (scripts: Readonly<Record<string, string>>, script: string): Read =>
+  readFrom(scripts, script, script, 0);
+
 export const quoted = (word: string): string =>
-  /^[\w@%+=:,./{}-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`;
+  /^[\w@%+=:./-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`;

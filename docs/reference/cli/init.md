@@ -45,9 +45,16 @@ fill in stays commented, so you still see every option.
 | Storybook stories in a package with Vite and React, and `.storybook/preview.*`            | `scenarios.pieces`, with `preview`                                                                     |
 | `*.flow.yaml` and reach scripts, `*.hurl`, `*.rehearse.yaml`                              | `scenarios.flows`, `scenarios.calls`, `scenarios.files`                                                |
 
+A service runs the package's own script, as `pnpm run dev --port {{port}}`, so every step of the script runs as it
+does for you. When Rehearse can't run exactly what the script runs, it writes no service and says why instead: a script
+that fixes its own port, runs two commands side by side (`&`) or pipes its output (`|`), or hands over through
+`npm run` without `--`, which doesn't pass the port on. It installs with the manager `packageManager` names; when
+lockfiles disagree and nothing says which one installs, it writes no `prepare`. It writes `preview` only when every
+story package has its preview at the same path, and a flows or files glob only when every file it holds reads.
+
 What it finds and can't write, it names with the next step: an OpenAPI file (Rehearse compares calls written in Hurl,
-see [Calls](/guides/calls/)), Playwright tests (see [Flows](/guides/flows/)), a dev script whose port it can't set, a
-Node server that doesn't read `PORT`, and `.rehearse/` missing from `.gitignore`.
+see [Calls](/guides/calls/)), Playwright tests (see [Flows](/guides/flows/)), a dev script it can't run as it is, a
+Node server that doesn't read `PORT`, lockfiles that disagree, and `.rehearse/` missing from `.gitignore`.
 
 The following runs it in a small API on its `main` branch, shown as `/work/greeter`.
 

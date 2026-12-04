@@ -19,7 +19,7 @@ flags:
     default: '`.rehearse/announce.yaml` beside `rehearse.yaml`, when it is there'
     says: The announcement **Compare** on the stage reads, relative to the current folder, as [`compare`](#compare) reads it. The stage checks it can read it when it starts, and reads it again at each **Compare**, so an edit shows at the next one.
   announce-from:
-    added: unreleased
+    added: 1.4.0
     says: Also reads the announcements in the changesets the change adds at each **Compare**, as [`compare --announce-from changesets`](#compare) does.
   said:
     added: 1.3.0

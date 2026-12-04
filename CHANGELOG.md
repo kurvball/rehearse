@@ -6,6 +6,18 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.4.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- `rehearse compare` and `rehearse stage` take `--announce-from changesets`: the changesets a change adds announce what it means to change, in an `announce` block below their summary, one `rehearse: <scenario>` per line. The release's changelog and notes leave those blocks out.
+
+### Patch Changes
+
+- Pieces keep Vite's cache in the repository's `.rehearse/pieces/` instead of the system's temp folder, and `rehearse clean` removes a cache unused for a week (all of them with `--all`).
+
 ## 1.3.0
 
 _Released 2026-12-04._

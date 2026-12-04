@@ -24,7 +24,7 @@ flags:
     default: '`.rehearse/announce.yaml` beside `rehearse.yaml`, when it is there'
     says: The announcement to read, relative to the current folder.
   announce-from:
-    added: unreleased
+    added: 1.4.0
     says: Also reads the announcements that changesets carry. `changesets` is its one value. Each changeset the change adds names what it announces in an `announce` block, as [The changeset as intent](/reference/changesets/) says.
   said:
     added: 0.2.0

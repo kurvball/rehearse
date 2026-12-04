@@ -170,7 +170,9 @@ On the shop's change it answers as follows, shortened here.
 | `links`       | `--preview` as the stage preview; the CI run, on GitHub Actions; how to announce, when something changed without saying so                              |
 | `tool`        | `rehearse` and its version                                                                                                                              |
 
-It exits 0 when `ok`, 1 when not, and 2 when it can't compare, so a refusal is never read as a verdict.
+It exits 0 when `ok` and 1 when not. It exits 2 when it can't compare, so neither is read as a verdict on the change: a
+refusal, or a base that doesn't come up (the answer still says why). A head that doesn't come up is the change's
+doing, and exits 1.
 
 ## Compare only what the change reaches
 

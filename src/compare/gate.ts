@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ScenarioRef } from '../scenarios/index.ts';
 import type { Compared, Comparison } from './compare.ts';
 import type { Difference } from './diff.ts';
@@ -40,12 +41,32 @@ const VALUE_LIMIT = 80;
 const DIFFERENCES_SHOWN = 3;
 const ANNOUNCE_GUIDE = 'https://rehearse.kurvball.ca/guides/announce/';
 
-const oneLine = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim();
+const ID_LIMIT = 200;
+const MESSAGE_LIMIT = 2_000;
+const WORD_JOINER = '\u2060';
 
-const clipped = (text: string, limit: number) =>
-  text.length <= limit ? text : `${text.slice(0, limit - 1).trimEnd()}…`;
+const oneLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, ' ').trim();
 
-const plain = (text: string) => oneLine(text).replace(/[\\`*_[\]<>#|~]/g, (c) => `\\${c}`);
+function clipped(text: string, limit: number): string {
+  const points = Array.from(text);
+  return points.length <= limit
+    ? text
+    : `${points
+        .slice(0, limit - 1)
+        .join('')
+        .trimEnd()}…`;
+}
+
+const noMention = (text: string) => text.replace(/@(?=[A-Za-z0-9])/g, `@${WORD_JOINER}`);
+
+const plain = (text: string) => noMention(oneLine(text).replace(/[\\`*_[\]<>#|~]/g, (c) => `\\${c}`));
+
+function idOf(prefix: string, scenario: string): string {
+  const id = `${prefix}${scenario}`;
+  return id.length <= ID_LIMIT ? id : `${prefix}${createHash('sha256').update(scenario).digest('hex')}`;
+}
+
+const told = (text: string) => clipped(oneLine(text), MESSAGE_LIMIT);
 
 function code(text: string): string {
   const shown = clipped(oneLine(text), VALUE_LIMIT);
@@ -174,7 +195,7 @@ function annotationOf(s: Compared, fileOf: GateOptions['fileOf']): GateAnnotatio
   const file = fileOf(s.scenario);
   if (!file) return null;
   const at = { file, ...(s.scenario.line && { line: s.scenario.line }) };
-  const id = `rehearse:${s.verdict}:${s.scenario.id}`;
+  const id = idOf(`rehearse:${s.verdict}:`, s.scenario.id);
   const name = oneLine(s.scenario.name);
   if (failsOnlyHere(s)) {
     const f = s.failures[0];
@@ -182,7 +203,7 @@ function annotationOf(s: Compared, fileOf: GateOptions['fileOf']): GateAnnotatio
       ...at,
       level: 'error',
       title: 'Fails on the head',
-      message: `${name} fails on the head and not on the base${f ? `: ${oneLine(f.text)}` : ''}.`,
+      message: told(`${name} fails on the head and not on the base${f ? `: ${f.text}` : ''}.`),
       id,
     };
   }
@@ -191,7 +212,9 @@ function annotationOf(s: Compared, fileOf: GateOptions['fileOf']): GateAnnotatio
       ...at,
       level: 'error',
       title: 'Changed without saying so',
-      message: `${name} changed: ${clipped(whatChanged(s.differences[0]!), 300)}${s.differences.length > 1 ? `, and ${s.differences.length - 1} more` : ''}. If it was meant, announce it in the changeset (rehearse: ${s.scenario.id}); if not, fix it.`,
+      message: told(
+        `${name} changed: ${clipped(whatChanged(s.differences[0]!), 300)}${s.differences.length > 1 ? `, and ${s.differences.length - 1} more` : ''}. If it was meant, announce it in the changeset (rehearse: ${s.scenario.id}); if not, fix it.`,
+      ),
       id,
     };
   if (s.verdict === 'fails')
@@ -199,7 +222,7 @@ function annotationOf(s: Compared, fileOf: GateOptions['fileOf']): GateAnnotatio
       ...at,
       level: 'warning',
       title: 'Fails on the base too',
-      message: `${name} fails on both sides: not this change's doing.`,
+      message: told(`${name} fails on both sides: not this change's doing.`),
       id,
     };
   if (s.verdict === 'said')
@@ -207,11 +230,13 @@ function annotationOf(s: Compared, fileOf: GateOptions['fileOf']): GateAnnotatio
       ...at,
       level: 'notice',
       title: 'Changed and said so',
-      message: `${name} changed, as ${s.said === 'announced' && s.why ? `announced: ${oneLine(s.why)}` : 'its definition was edited'}.`,
+      message: told(
+        `${name} changed, as ${s.said === 'announced' && s.why ? `announced: ${s.why}` : 'its definition was edited'}.`,
+      ),
       id,
     };
   if (s.verdict === 'new')
-    return { ...at, level: 'notice', title: 'New', message: `${name} is new on the head.`, id };
+    return { ...at, level: 'notice', title: 'New', message: told(`${name} is new on the head.`), id };
   return null;
 }
 
@@ -236,8 +261,8 @@ function annotationsOf(c: Comparison, fileOf: GateOptions['fileOf']): GateAnnota
         ...(n.scenario.line && { line: n.scenario.line }),
         level: 'error',
         title: 'Not run',
-        message: `${oneLine(n.scenario.name)} didn't run on the ${n.side}, at ${n.step}: ${oneLine(n.says)}`,
-        id: `rehearse:not-run:${n.side}:${n.scenario.id}`,
+        message: told(`${n.scenario.name} didn't run on the ${n.side}, at ${n.step}: ${n.says}`),
+        id: idOf(`rehearse:not-run:${n.side}:`, n.scenario.id),
       },
     ];
   });
@@ -251,7 +276,7 @@ export function gateAnswer(c: Comparison, o: GateOptions): GateAnswer {
   return {
     v: 1,
     ok: c.ok,
-    summary: clipped(oneLine(c.line), SUMMARY_LIMIT),
+    summary: clipped(noMention(oneLine(c.line)), SUMMARY_LIMIT),
     details: detailsOf(c),
     annotations: annotationsOf(c, o.fileOf),
     links: [

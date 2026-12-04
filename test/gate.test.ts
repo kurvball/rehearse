@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
@@ -86,9 +86,38 @@ describe('rehearse compare --gate', () => {
 
   it('exits 2, never 1, when it cannot compare, and takes --preview only with --gate', async () => {
     const dir = shop();
+    expect((await cli(dir, 'compare', '--gate', '--manifest', 'missing.yaml')).code).toBe(2);
+    const noBase = await cli(dir, 'compare', '--gate', '--base', 'nope');
+    expect(noBase.code).toBe(2);
+    meetsTheGateAnswer(noBase.json);
+    expect((noBase.json as GateAnswer).summary).toMatch(/^The base didn't come up/);
+    expect(
+      (await cli(dir, 'compare', '--gate', '--preview', `https://x.example/${'a'.repeat(2_000)}`)).code,
+    ).toBe(2);
     expect((await cli(dir, 'compare', '--gate', '--world', 'nowhere')).code).toBe(2);
     expect((await cli(dir, 'compare', '--preview', 'https://x.example/')).code).toBe(2);
     expect((await cli(dir, 'compare', '--gate', '--preview', 'previews/pr-7')).code).toBe(2);
+  });
+});
+
+describe('annotations for scenarios read beside the manifest', () => {
+  it('land on the same files whichever checkout the head is', async () => {
+    const dir = shop();
+    const manifest = path.join(dir, 'rehearse.yaml');
+    writeFileSync(
+      manifest,
+      readFileSync(manifest, 'utf8').replace(
+        "calls: ['packages/**/*.hurl']",
+        "calls: ['./packages/**/*.hurl']",
+      ),
+    );
+    const files = async (...more: string[]) =>
+      ((await cli(dir, 'compare', '--base', 'main', '--gate', ...more)).json as GateAnswer).annotations.map(
+        (a) => a.file,
+      );
+    const here = await files();
+    expect(here.filter((f) => f === 'packages/api/items.hurl').length).toBeGreaterThan(3);
+    expect(await files('--head', 'HEAD')).toEqual(here);
   });
 });
 
@@ -143,5 +172,41 @@ describe('a gate answer from a large comparison', () => {
       /… and \d+ more: `rehearse announce --draft --format changeset` prints them all\./,
     );
     expect(answer.annotations).toHaveLength(500);
+  });
+
+  it('keeps ids, messages and Markdown within the contract, whatever a scenario is called or says', () => {
+    const side = {
+      checkout: { path: '/repo', ref: null, commit: null, dirty: false },
+      ok: true,
+      step: null,
+      says: null,
+      cached: 0,
+    };
+    const name = `@robin signs in \r===\r ${'very long name '.repeat(20)} 😀`;
+    const failing = {
+      scenario: { id: `api/a.hurl#${name}`, kind: 'call', name, file: 'api/a.hurl', line: 3 },
+      verdict: 'fails',
+      failsOnBase: false,
+      failures: [{ text: `cc @octocat ${'x'.repeat(70_000)}`, expected: null, got: null }],
+      differences: [],
+    };
+    const c = {
+      v: 1,
+      ok: false,
+      base: side,
+      head: side,
+      line: `@team 1 fails on the head ${'·'.repeat(300)}`,
+      scenarios: [failing],
+      notRun: [],
+      gone: [],
+    } as unknown as Comparison;
+    const answer = gateAnswer(c, { fileOf: (s) => s.file, links: [], version: '1.0.0' });
+    meetsTheGateAnswer(answer);
+    expect(answer.annotations[0]!.id.length).toBeLessThanOrEqual(200);
+    expect(answer.details).not.toMatch(/@robin|@octocat|@team/);
+    expect(answer.summary).not.toMatch(/@team/);
+    expect(answer.details).not.toMatch(/\r/);
+    expect(answer.details.isWellFormed()).toBe(true);
+    expect(answer.summary.isWellFormed()).toBe(true);
   });
 });

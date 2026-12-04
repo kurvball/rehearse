@@ -6,6 +6,15 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.13.1
+
+_Released 2026-12-04._
+
+### Patch Changes
+
+- `rehearse record` hides a password typed into one field in the name of the next field typed into, also when the page navigated on its own in between.
+- A step in a flow or in `drive` that names an element now waits up to 5 seconds for it to appear, so a page that shows it only once its data loads no longer fails now and then with `not_found`. A service whose `up` hands over to a daemon a moment after the app is ready now counts as one, so flows through its own driver still bring it up afresh. The flow runner is now `flow/6`, so flow observations cached by an earlier Rehearse are taken again once.
+
 ## 1.13.0
 
 _Released 2026-12-04._

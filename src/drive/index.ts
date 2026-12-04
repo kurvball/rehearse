@@ -39,8 +39,10 @@ export { findNamed, namedIn, pickedIn, type Picked } from './names.ts';
 export { openPage, type OpenedPage, type Opening, type Showing } from './open.ts';
 export {
   HIDDEN_VALUE,
+  hiddenInWords,
   secretsHidden,
   secretsHiddenInWords,
+  secretValuesNow,
   TREE_WITHHELD,
   withValuesHidden,
 } from './secrets.ts';

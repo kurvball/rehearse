@@ -1,7 +1,9 @@
+import type { Page } from 'playwright-core';
 import {
   calm,
   HIDDEN_VALUE,
-  secretsHiddenInWords,
+  hiddenInWords,
+  secretValuesNow,
   TREE_WITHHELD,
   keptText,
   openPage,
@@ -63,7 +65,7 @@ const isIdentities = (v: unknown): v is string[] => Array.isArray(v) && v.every(
 
 function roleAndName(s: Record<string, unknown>): { role: string; name: string } | null {
   if (!words(s.role) || !isText(s.name)) return null;
-  return { role: s.role, name: s.name.slice(0, LONGER_THAN_A_NAME) };
+  return { role: s.role, name: s.name.slice(0, MOST_TEXT_SEEN) };
 }
 
 function seenOf(v: unknown): Seen | null {
@@ -75,7 +77,7 @@ function seenOf(v: unknown): Seen | null {
       ? { kind: 'secret', key: s.key, identities: s.identities }
       : null;
   if (s.kind === 'frame')
-    return isText(s.name) ? { kind: 'frame', name: s.name.slice(0, LONGER_THAN_A_NAME) } : null;
+    return isText(s.name) ? { kind: 'frame', name: s.name.slice(0, MOST_TEXT_SEEN) } : null;
   if (s.kind === 'key')
     return words(s.key) &&
       words(s.code) &&
@@ -142,11 +144,14 @@ const toldWords = (s: Step): string => {
     : said;
 };
 
-async function namedSafely(seen: Seen, hidden: Promise<string> | null): Promise<Seen> {
-  if (!hidden || !('name' in seen)) return seen;
-  const name = await hidden;
-  if (name === TREE_WITHHELD) return { ...seen, nameNote: NAME_UNCHECKED_NOTE } as Seen;
-  return name === seen.name ? seen : ({ ...seen, name, nameNote: NAME_HELD_NOTE } as Seen);
+async function namedSafely(seen: Seen, hidden: Promise<string | null> | null): Promise<Seen> {
+  if (!('name' in seen)) return seen;
+  const cut = (name: string) => name.slice(0, LONGER_THAN_A_NAME);
+  const name = hidden ? await hidden : seen.name;
+  if (name === null || name === TREE_WITHHELD)
+    return { ...seen, name: cut(seen.name), nameNote: NAME_UNCHECKED_NOTE } as Seen;
+  if (name === seen.name) return { ...seen, name: cut(name) } as Seen;
+  return { ...seen, name: cut(name), nameNote: NAME_HELD_NOTE } as Seen;
 }
 
 export function interruptsUntilWritten(): Interrupts {
@@ -225,6 +230,14 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
     (named, role) => (opened ? picks(opened.page, named, role) : Promise.resolve('none')),
     (step) => w.progress(`  ${toldWords(step)}`),
   );
+  const knownSecrets = new Set<string>();
+  const namesHidden = async (from: Page, seen: Seen): Promise<string | null> => {
+    if (!('name' in seen)) return null;
+    const now = await secretValuesNow(from);
+    if (now === null) return null;
+    if (seen.kind !== 'text') for (const value of now) knownSecrets.add(value);
+    return hiddenInWords(seen.name, [...knownSecrets, ...now]);
+  };
   const beforeNow = (): PickerBefore => {
     const tree = before;
     return (named, role) => (tree === null ? null : pickedIn(tree, named, role));
@@ -257,7 +270,7 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
             return;
           }
           const asItWas = beforeNow();
-          const hidden = 'name' in seen && seen.name ? secretsHiddenInWords(source.page, seen.name) : null;
+          const hidden = 'name' in seen && seen.name ? namesHidden(source.page, seen) : null;
           waiting += 1;
           queue = queue
             .then(async () => taking.take(await namedSafely(seen, hidden), asItWas))

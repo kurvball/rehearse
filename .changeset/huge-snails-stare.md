@@ -6,6 +6,8 @@ New `rehearse record <file>` writes a flow from a click-through, every step by a
 
 The flow runner is now `flow/5`, so flow observations cached by an earlier Rehearse are taken again once.
 
+Trees and recorded names no longer hide pieces of a secret typed key by key: Rehearse remembers a secret field's whole value, not each prefix of it, so a button named "Run tests" stays as it is after a password `testpass9` is typed.
+
 ```announce
 rehearse: scenarios/help.rehearse.yaml — rehearse --help lists the new record command, rehearse record --help says how to use it, and rehearse validate --help lists the record schema.
 ```

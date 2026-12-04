@@ -33,38 +33,48 @@ const WORDS_APART = '(?:\\s|\\\\n|\\\\t|\\\\r)+';
 interface PageMemory {
   rehearseWasSecret?: WeakSet<Element>;
   rehearseSecretValues?: Set<string>;
+  rehearseLatestSecretValues?: Map<Element, string>;
 }
 
 const remembered = new WeakMap<Page, Set<string>>();
 
 export const rememberSecretFields = async (context: BrowserContext): Promise<void> => {
-  await context.addInitScript(() => {
+  await context.addInitScript((secretTokens: readonly string[]) => {
     const memory = window as unknown as PageMemory;
     const seen = new WeakSet<Element>();
     const values = new Set<string>();
+    const latest = new Map<Element, string>();
     memory.rehearseWasSecret = seen;
     memory.rehearseSecretValues = values;
+    memory.rehearseLatestSecretValues = latest;
     const isPassword = (el: unknown): el is HTMLInputElement =>
       el instanceof HTMLInputElement && el.type === 'password';
-    const secretTokens = [
-      'current-password',
-      'new-password',
-      'one-time-code',
-      'cc-number',
-      'cc-csc',
-      'cc-exp',
-      'cc-exp-month',
-      'cc-exp-year',
-    ];
-    const keep = (event: Event) => {
+    const secretField = (event: Event): HTMLInputElement | HTMLTextAreaElement | null => {
       const target = event.composedPath()[0];
-      if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) || !target.value)
-        return;
+      if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return null;
       const tokens = (target.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/);
-      if (isPassword(target) || tokens.some((t) => secretTokens.includes(t))) values.add(target.value);
+      return isPassword(target) || tokens.some((t) => secretTokens.includes(t)) ? target : null;
     };
-    document.addEventListener('input', keep, true);
-    document.addEventListener('change', keep, true);
+    document.addEventListener(
+      'input',
+      (event) => {
+        const field = secretField(event);
+        if (!field) return;
+        if (field.value) latest.set(field, field.value);
+        else latest.delete(field);
+      },
+      true,
+    );
+    document.addEventListener(
+      'change',
+      (event) => {
+        const field = secretField(event);
+        if (!field?.value) return;
+        values.add(field.value);
+        latest.set(field, field.value);
+      },
+      true,
+    );
     new MutationObserver((records) => {
       for (const r of records)
         if (r.type === 'attributes' && (r.oldValue ?? '').toLowerCase() === 'password') {
@@ -78,7 +88,7 @@ export const rememberSecretFields = async (context: BrowserContext): Promise<voi
       attributeFilter: ['type'],
       attributeOldValue: true,
     });
-  });
+  }, SECRET_AUTOCOMPLETE);
 };
 
 async function secretValuesOn(page: Page): Promise<string[] | null> {
@@ -93,7 +103,10 @@ async function secretValuesOn(page: Page): Promise<string[] | null> {
         }
       };
       visit(document);
-      const values: string[] = [...(memory.rehearseSecretValues ?? [])];
+      const values: string[] = [
+        ...(memory.rehearseSecretValues ?? []),
+        ...(memory.rehearseLatestSecretValues?.values() ?? []),
+      ];
       for (const el of fields) {
         const style = getComputedStyle(el) as CSSStyleDeclaration & { webkitTextSecurity?: string };
         const tokens = (el.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/);
@@ -210,6 +223,11 @@ export async function secretsHidden<T extends string | null>(
 export async function noteSecretsOn(page: Page): Promise<void> {
   await valuesKnownOn(page);
 }
+
+export const secretValuesNow = (page: Page): Promise<string[] | null> => secretValuesOn(page);
+
+export const hiddenInWords = (words: string, values: readonly string[]): string =>
+  values.some(holdsControl) ? TREE_WITHHELD : hiddenIn(words, patternsOf(values));
 
 export async function secretsHiddenInWords(page: Page, words: string): Promise<string> {
   const values = await valuesKnownOn(page);

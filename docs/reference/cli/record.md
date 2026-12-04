@@ -92,10 +92,12 @@ Any other text gets a placeholder, and a warning at its line, so you fill it in:
   `contenteditable`, a closed shadow root, keys typed with nothing focused, text longer than 100,000 characters, and
   text holding a token the flow can't fill in.
 
-A flow file gets committed, so it never carries a secret value, even in a name. When the name of an element you used
+A flow file gets committed, so Rehearse keeps secret values out of names too. When the name of an element you used
 holds the value of a secret field, such as a button named "Copy hunter2" beside a password field holding `hunter2`,
 Rehearse writes `‹secret›` in its place (`click: Copy ‹secret›`) and says so at its line and as it records. That step
-won't match until you edit its name, which is the safe way for it to fail.
+won't match until you edit its name, which is the safe way for it to fail. It looks for whole values, so a name that
+holds only a piece of one, as "Run tests" holds the start of a password `testpass9`, stays as it is. When Rehearse
+can't read the page's secret values, it keeps the name as it is and warns you to check it before you commit the flow.
 
 A warning never quotes what was typed: for a field with no name, it says how many characters. Named keys, such as
 Enter, Escape, Tab, the arrows and shortcuts with Control or Meta, are kept as `key` steps wherever they are pressed.

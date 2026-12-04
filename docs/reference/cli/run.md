@@ -26,7 +26,7 @@ flags:
     default: off
     says: Leaves the services it brought up running. Stop them with `rehearse down`.
   parallel:
-    added: unreleased
+    added: 1.3.0
     default: 1
     says: Runs up to this many groups of scenarios at once, as [`compare --parallel`](#compare) does. `run` runs one scenario, one group, so it takes the flag for scripts that pass the same flags to both; with `--keep`, it does one thing at a time.
 ---

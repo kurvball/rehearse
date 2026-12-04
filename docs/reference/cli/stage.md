@@ -15,11 +15,11 @@ flags:
     default: 4400, or a free port when 4400 is taken
     says: The port, from 1 to 65535. A port given that is taken is refused.
   announce:
-    added: unreleased
+    added: 1.3.0
     default: '`.rehearse/announce.yaml` beside `rehearse.yaml`, when it is there'
     says: The announcement **Compare** on the stage reads, relative to the current folder, as [`compare`](#compare) reads it. The stage checks it can read it when it starts, and reads it again at each **Compare**, so an edit shows at the next one.
   said:
-    added: unreleased
+    added: 1.3.0
     says: Counts a scenario (an id or a glob) as announced at each **Compare**, with the line “Said on the command line.”
 ---
 

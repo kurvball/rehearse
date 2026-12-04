@@ -1,37 +1,37 @@
 ---
-added: unreleased
+added: 1.13.0
 json: record
 words:
   file:
-    added: unreleased
+    added: 1.13.0
     says: The flow file to write, relative to the current folder, ending in `.flow.yaml` (or `.yaml`, `.yml`). Its folders are made when they aren't there.
 flags:
   from-drive:
-    added: unreleased
+    added: 1.13.0
     default: off
     says: Writes the steps the current or latest [`drive`](#drive) took, instead of opening a browser.
   service:
-    added: unreleased
+    added: 1.13.0
     default: '`scenarios.flows.service`, else the default service'
     says: The service to open and record, brought up as `drive start` brings it up.
   world:
-    added: unreleased
+    added: 1.13.0
     default: '`defaults.world`'
     says: The world to build when it brings the service up.
   as:
-    added: unreleased
+    added: 1.13.0
     default: '`defaults.person`'
     says: The person to sign in as.
   start:
-    added: unreleased
+    added: 1.13.0
     default: '`/`'
     says: The path it opens.
   name:
-    added: unreleased
+    added: 1.13.0
     default: the file's name in words
     says: "The flow's `name`, up to 120 characters: what it tries, in plain words."
   force:
-    added: unreleased
+    added: 1.13.0
     default: off
     says: Replaces a file that is already there.
 ---

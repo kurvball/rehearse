@@ -13,7 +13,7 @@ import {
   type Verb,
 } from './grammar.ts';
 import { ambiguousWords, findNamed, namedIn, notFoundWords, sameWords, type Named } from './names.ts';
-import { rememberSecretFields, secretsHidden, secretsHiddenInWords } from './secrets.ts';
+import { noteSecretsOn, rememberSecretFields, secretsHidden, secretsHiddenInWords } from './secrets.ts';
 
 export const ACT_MS = 5_000;
 const CALM_MS = 120;
@@ -130,6 +130,15 @@ export const failed = (
 });
 
 export async function act(page: Page, command: Command, at: number = Date.now()): Promise<DriveResult> {
+  await noteSecretsOn(page);
+  try {
+    return await acted(page, command, at);
+  } finally {
+    await noteSecretsOn(page);
+  }
+}
+
+async function acted(page: Page, command: Command, at: number): Promise<DriveResult> {
   try {
     switch (command.command) {
       case 'click': {

@@ -194,3 +194,62 @@ describe('a secret whose shape Playwright changes', () => {
     expect(seen).toContain('heading "Keys" [level=1]');
   });
 });
+
+const LATE_SERVER = `import { createServer } from 'node:http';
+const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
+createServer((req, res) => {
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+  res.end(\`<!doctype html><html lang="en"><head><title>Keys</title></head><body><main>
+<h1>Keys</h1>
+<key-field></key-field>
+<table><tr><th>Key: one</th><td><label>Quoted <input type="password" name="quoted"></label></td></tr></table>
+<button type="button" onclick="document.querySelector('[name=quoted]').type = 'text'">Show quoted</button>
+<div id="otp"><label>Code <input autocomplete="one-time-code" name="code" oninput="if (this.value.length === 6) document.getElementById('otp').textContent = 'Code ' + this.value + ' accepted'"></label></div>
+<script>
+customElements.define('key-field', class extends HTMLElement {
+  connectedCallback() {
+    const root = this.attachShadow({ mode: 'open' });
+    root.innerHTML = '<label>Api key <input type=password value="prefilled-shadow-7"></label><button type=button>Reveal key</button>';
+    root.querySelector('button').addEventListener('click', () => { root.querySelector('input').type = 'text'; });
+  }
+});
+</script>
+</main></body></html>\`);
+}).listen(port, '127.0.0.1');
+`;
+
+describe('a secret Rehearse must notice between snapshots', () => {
+  it('is hidden in drive when a shadow field set by the page is revealed before any snapshot', async () => {
+    const dir = scratch({ 'server.mjs': LATE_SERVER, 'rehearse.yaml': MANIFEST });
+    expect((await cli(dir, 'drive', 'start', '--service', 'app', '--json')).json).toMatchObject({ ok: true });
+    try {
+      await cli(dir, 'drive', 'click', '--name', 'Reveal key', '--json');
+      const tree = ((await cli(dir, 'drive', 'snapshot', '--json')).json as { tree: string }).tree;
+      expect(tree).not.toContain('prefilled-shadow-7');
+    } finally {
+      await cli(dir, 'drive', 'stop', '--json');
+    }
+  });
+
+  it('is hidden with both kinds of quote in a quoted key, and when a one-time code replaces its own field', async () => {
+    const flow = `name: Quotes and codes stay hidden
+service: app
+steps:
+  - fill: Quoted
+    role: textbox
+    with: "q\\"u'o{te9"
+  - click: Show quoted
+  - fill: Code
+    with: "918273"
+`;
+    const dir = scratch({ 'server.mjs': LATE_SERVER, 'rehearse.yaml': MANIFEST, 'late.flow.yaml': flow });
+    const run = (await cli(dir, 'run', 'late.flow.yaml', '--json')).json as {
+      ok: boolean;
+      observed: { steps: { tree: string | null }[] };
+    };
+    expect(run.ok).toBe(true);
+    const seen = run.observed.steps.map((s) => s.tree ?? '').join('\n');
+    expect(seen).not.toContain('o{te9');
+    expect(seen).not.toContain('918273');
+  });
+});

@@ -16,7 +16,7 @@ const SECRET_AUTOCOMPLETE = [
 ];
 
 const SHORT = 4;
-const ZERO_WIDTH = /[​-‍⁠﻿]/g;
+const DROPPED_BY_THE_TREE = /[\u200b\u00ad]/g;
 const TAB = 9;
 const NEW_LINE = 10;
 const RETURN = 13;
@@ -46,9 +46,22 @@ export const rememberSecretFields = async (context: BrowserContext): Promise<voi
     memory.rehearseSecretValues = values;
     const isPassword = (el: unknown): el is HTMLInputElement =>
       el instanceof HTMLInputElement && el.type === 'password';
+    const secretTokens = [
+      'current-password',
+      'new-password',
+      'one-time-code',
+      'cc-number',
+      'cc-csc',
+      'cc-exp',
+      'cc-exp-month',
+      'cc-exp-year',
+    ];
     const keep = (event: Event) => {
       const target = event.composedPath()[0];
-      if (isPassword(target) && target.value) values.add(target.value);
+      if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) || !target.value)
+        return;
+      const tokens = (target.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/);
+      if (isPassword(target) || tokens.some((t) => secretTokens.includes(t))) values.add(target.value);
     };
     document.addEventListener('input', keep, true);
     document.addEventListener('change', keep, true);
@@ -106,13 +119,17 @@ async function secretValuesOn(page: Page): Promise<string[] | null> {
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function patternOf(value: string): RegExp | null {
-  const words = value
-    .replace(ZERO_WIDTH, '')
-    .split(/[\s ]+/)
-    .filter(Boolean);
+  const words = value.split(/[\s ]+/).filter(Boolean);
   if (words.length === 0) return null;
   const forms = (word: string) =>
-    `(?:${[...new Set([word, JSON.stringify(word).slice(1, -1), word.replace(/'/g, "''")])]
+    `(?:${[
+      ...new Set([
+        word,
+        JSON.stringify(word).slice(1, -1),
+        word.replace(/'/g, "''"),
+        JSON.stringify(word).slice(1, -1).replace(/'/g, "''"),
+      ]),
+    ]
       .map(escaped)
       .join('|')})`;
   const body = words.map(forms).join(WORDS_APART);
@@ -120,7 +137,9 @@ function patternOf(value: string): RegExp | null {
 }
 
 const patternsOf = (values: readonly string[]): RegExp[] =>
-  [...new Set(values)].sort((a, b) => b.length - a.length).flatMap((v) => patternOf(v) ?? []);
+  [...new Set(values.flatMap((v) => [v, v.replace(DROPPED_BY_THE_TREE, '')]))]
+    .sort((a, b) => b.length - a.length)
+    .flatMap((v) => patternOf(v) ?? []);
 
 const hiddenIn = (text: string, patterns: readonly RegExp[]): string =>
   patterns.reduce((out, p) => out.replace(p, HIDDEN_VALUE), text);
@@ -186,6 +205,10 @@ export async function secretsHidden<T extends string | null>(
   const values = [...before, ...after];
   if (values.some(holdsControl)) return TREE_WITHHELD as T;
   return withValuesHidden(tree, values) as T;
+}
+
+export async function noteSecretsOn(page: Page): Promise<void> {
+  await valuesKnownOn(page);
 }
 
 export async function secretsHiddenInWords(page: Page, words: string): Promise<string> {

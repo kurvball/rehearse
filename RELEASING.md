@@ -16,7 +16,8 @@ lines.
 - **A GitHub Release** for the tag, its notes the version's section of `CHANGELOG.md`, with the package's
   tarball (`kurvball-rehearse-X.Y.Z.tgz`, what `pnpm pack` makes) attached.
 - **The docs** on GitHub Pages, at https://rehearse.kurvball.ca, built from the release's tag.
-- **npm**: written, switched off; see [Switches](#switches).
+- **npm**, as `@kurvball/rehearse` with provenance, through trusted publishing: written, switched off until the
+  package is linked; see [Switches](#switches).
 
 The private docs package, `rehearse-docs`, is never versioned or tagged (`ignore` in `.changeset/config.json`).
 
@@ -185,20 +186,30 @@ public means flipping them, nothing more.
 
 ### npm
 
-The name `rehearse` is taken on npm (and on PyPI) by unrelated projects, so Rehearse needs another name before it
-can be published, such as a scope (`@<owner>/rehearse`).
+Rehearse publishes to npm as `@kurvball/rehearse` through npm's
+[trusted publishing](https://docs.npmjs.com/trusted-publishers): the Release workflow proves who it is to npm with a
+short-lived OpenID Connect token, so no npm token is stored anywhere, and every version carries a provenance statement
+that ties it to the commit and the workflow run that built it. `scripts/release.ts` runs
+`npm publish <tarball> --tag <dist-tag> --access public --provenance`; the release job has `id-token: write` and npm
+11.5.1 or later. Publishing stays off until the repository variable `NPM_PUBLISH` is `true`.
 
-1. Choose the name and make sure it is free: `npm view <name>` answers 404. Set it as `name` in `package.json`.
-2. Take `"private": true` out of `package.json` (both in a pull request with a changeset).
-3. Add the repository secret `NPM_TOKEN`: an npm granular access token that may publish that name, for the
-   account that will own it. (npm's trusted publishing through OIDC needs no token: then add
-   `id-token: write` to the release job and drop the secret.)
-4. Add the repository variable `NPM_PUBLISH` = `true`.
+To switch it on, the package's owner on npmjs.com:
 
-The next release publishes the tarball with `npm publish <tarball> --tag latest --access public`, or
-`--tag release-<major>.x` from a `release/*` branch. For npm provenance, which needs a public repository, add
-`--provenance` to that command in `scripts/release.ts`, and `id-token: write` to the release job's
-permissions.
+1. **Links the package to this workflow.** On npmjs.com, the package `@kurvball/rehearse`, then **Settings › Trusted
+   publishing**: add a GitHub Actions publisher with the organization `kurvball`, the repository `rehearse`, the
+   workflow `release.yml`, and no environment.
+2. **If npm only links a package that already exists**, publishes the first version once with a token: create a
+   granular access token that may publish `@kurvball/rehearse` in the `@kurvball` scope, add it as the repository secret
+   `NPM_TOKEN`, set `NPM_PUBLISH` = `true`, and re-run the Release workflow on the latest Version Packages merge (it
+   publishes that version, with provenance). Then link the package as in step 1, and delete both the secret and the
+   token: from then on, trusted publishing needs neither.
+3. **Sets the repository variable `NPM_PUBLISH` = `true`,** if it isn't already, and re-runs the Release workflow on
+   the latest Version Packages merge to publish the version that is out but not yet on npm. Each later release
+   publishes on its own.
+
+A release from `main` publishes under the dist-tag `latest`; one from a `release/*` branch under `release-<major>.x`.
+A user then installs it with `pnpm add -D @kurvball/rehearse`, pins a version with `@kurvball/rehearse@1.2.1`, or a
+line with `@kurvball/rehearse@^1`, and can check where it came from with `npm audit signatures`.
 
 ### The docs on GitHub Pages
 

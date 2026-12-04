@@ -76,7 +76,7 @@ export async function checkoutFor(
     git(repo, ['worktree', 'add', '--detach', dir, commit]);
   }
   if (m.prepare && !existsSync(preparedMark(dir))) {
-    const seeded = seedDependencies(dir, progress);
+    const seeded = m.seed ? seedDependencies(dir, progress) : [];
     progress(`Preparing ${dir}: ${m.prepare}`);
     let ran = await sh(m.prepare, { cwd: dir, timeoutMs: 30 * 60_000 });
     if (ran.code !== 0 && seeded.length > 0) {

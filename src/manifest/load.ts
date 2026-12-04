@@ -242,6 +242,7 @@ export function manifestFrom(text: string, file: string): Manifest {
     base: raw.base ?? 'main',
     checkout: raw.checkout ? path.resolve(dir, raw.checkout) : null,
     prepare: raw.prepare ?? null,
+    seed: raw.seed ?? true,
     overlay: (raw.overlay ?? []).map((o) => ({ from: path.resolve(dir, o.from), to: o.to })),
     services,
     signIn,

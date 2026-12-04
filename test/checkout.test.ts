@@ -77,6 +77,16 @@ describe('preparing a base checkout', () => {
     expect(existsSync(path.join(next.path, 'node_modules', '.vite'))).toBe(false);
   });
 
+  it('prepares from nothing when the manifest turns seeding off', async () => {
+    const { repo, commit, m } = repoWithALockfile();
+    const said: string[] = [];
+    await checkoutFor(m, repo, 'main', () => undefined);
+    const moved = commit('README.md', 'A change that keeps the lockfile.\n', 'Two');
+    const next = await checkoutFor({ ...m, seed: false }, repo, moved, (line) => said.push(line));
+    expect(said.some((l) => l.startsWith('Seeded'))).toBe(false);
+    expect(readFileSync(path.join(next.path, 'installed.txt'), 'utf8')).toBe('installed');
+  });
+
   it('prepares from nothing when the lockfile changed', async () => {
     const { repo, commit, m } = repoWithALockfile();
     const said: string[] = [];

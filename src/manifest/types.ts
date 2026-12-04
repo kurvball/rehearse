@@ -3,6 +3,7 @@ export interface RawManifest {
   base?: string;
   checkout?: string;
   prepare?: string;
+  seed?: boolean;
   overlay?: { from: string; to: string }[];
   services?: Record<string, RawService>;
   signIn?: string | { command: string; service?: string; cwd?: string };
@@ -181,6 +182,7 @@ export interface Manifest {
   base: string;
   checkout: string | null;
   prepare: string | null;
+  seed: boolean;
   overlay: { from: string; to: string }[];
   services: Record<string, Service>;
   signIn: { command: string; service: string | null; cwd: string | null } | null;

@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.12.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- A file scenario takes `contract: true`, for a command's JSON and other contracts: only an announcement says its output changed on purpose. Without one, each of these is changed without saying so: its output changing while its definition is edited, its definition edited while its output stays the same (a new `setAside` rule, a `run` pointed elsewhere), new `setAside` rules in `rehearse.yaml`, and the contract gone from the head (renamed, split, deleted or unreadable; announce its old id). It counts as a contract when either side says so. Gone scenarios in the comparison's JSON carry `contract: true`.
+
 ## 1.11.0
 
 _Released 2026-12-04._

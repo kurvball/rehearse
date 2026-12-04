@@ -567,6 +567,7 @@ affected:
 | Field   | What it is                                                                                        |
 | ------- | ------------------------------------------------------------------------------------------------- |
 | `graph` | A command that prints the dependents of the files appended to it. Default Ashlar's, when present. |
+| `inert` | Globs over files whose change reaches no scenario on its own. Default: the list below.            |
 
 Rehearse appends each changed file, quoted, then `--json`, and runs the command in the checkout with up to 2 minutes.
 It must exit 0 and print one object as [`dependents`](../json/#dependents) describes. Otherwise Rehearse falls back to
@@ -574,6 +575,25 @@ packages and says why.
 
 Without `graph`, Rehearse uses Ashlar when the checkout has an `ashlar.config.ts`, `.mts`, `.js`, `.mjs` or `.json`,
 and Ashlar is installed in `node_modules/.bin` or on `PATH`: it runs `ashlar dependents`. Neither is required.
+
+A touched file that `inert` names reaches no scenario on its own, so a pull request that adds a changeset doesn't
+compare everything. A scenario still reaches an inert file it `covers`, or that is its own file. The default is the
+following list. Giving `inert` replaces it, and `inert: []` makes every file count.
+
+```yaml title="rehearse.yaml"
+affected:
+  inert:
+    - '.changeset/**'
+    - '.github/**'
+    - '.vscode/**'
+    - '.idea/**'
+    - '*.md'
+    - '**/CHANGELOG.md'
+    - 'LICENSE'
+    - 'LICENSE.*'
+    - '.editorconfig'
+    - '.prettierignore'
+```
 
 ## budget
 

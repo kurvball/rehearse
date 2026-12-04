@@ -133,6 +133,24 @@ A file in the root package, beside the root `package.json`, counts as outside ev
 that holds the file, the graph says what it reaches instead: in a repository that is one package, every file is
 outside every package, and the graph is what keeps a change from reaching everything.
 
+## Files that change no behaviour
+
+Some files change nothing a scenario tries: a changeset, a CI workflow, the README. Without a rule, each would sit
+outside every package and reach every scenario, and nearly every pull request carries a changeset. So a touched file
+that `affected.inert` names reaches no scenario on its own, and the list says so.
+
+```text title="Terminal"
+$ rehearse list --affected .changeset/two-decimals.md README.md
+0 of 8 scenarios are reached by 2 files.
+2 files (.changeset/two-decimals.md, README.md) reach no scenario on their own (affected.inert).
+```
+
+A scenario still reaches an inert file it covers, or that is its own file. By default the inert files are changesets
+(`.changeset/**`), CI and editor folders (`.github/**`, `.vscode/**`, `.idea/**`), markdown at the repository's root
+(`*.md`), changelogs anywhere (`**/CHANGELOG.md`), the licence, `.editorconfig` and `.prettierignore`. Markdown
+inside a package isn't, since a docs site's pages are its behaviour. See
+[affected](/reference/manifest/#affected) to change the list.
+
 ## Scenarios beside the manifest
 
 A scenario read beside the manifest (a path starting with `./`) sits in no package of the product. Without `covers`,

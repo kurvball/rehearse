@@ -21,6 +21,13 @@
         "type": "string"
       }
     },
+    "inert": {
+      "description": "With --affected, the touched files that reach no scenario on their own (affected.inert in rehearse.yaml), such as a changeset. Left out when there are none.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "said": {
       "description": "Anything the reader should know, such as why Ashlar wasn't used.",
       "type": ["string", "null"]

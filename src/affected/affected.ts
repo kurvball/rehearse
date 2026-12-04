@@ -75,6 +75,7 @@ export interface Affected {
   by: 'all' | 'graph' | 'packages';
   graph: string | null;
   files: string[];
+  inert: string[];
   said: string | null;
   reached: Reached[];
 }
@@ -136,12 +137,14 @@ export async function affected(
   const files = [
     ...new Set(given.map((f) => toPosix(path.relative(checkout, path.resolve(checkout, f))))),
   ].sort();
+  const inert = files.filter((f) => matches(f, m.affected.inert));
+  const live = files.filter((f) => !inert.includes(f));
   const pkgs = workspaceOf(checkout);
-  const graph = graphCommand(m, checkout);
+  const graph = live.length ? graphCommand(m, checkout) : null;
   let said: string | null = null;
   let graphRead: GraphRead | null = null;
   if (graph) {
-    const read = await dependentsFromGraph(graph, checkout, files);
+    const read = await dependentsFromGraph(graph, checkout, live);
     if (typeof read === 'string')
       said = `${read}, so Rehearse took the touched packages and the packages that depend on them.`;
     else graphRead = read;
@@ -195,7 +198,11 @@ export async function affected(
           why.add(`${label} in ${mine.name}, which depends on ${p.name}`);
       }
     };
-    for (const f of files) {
+    for (const f of inert) {
+      if (s.from === 'checkout' && f === s.file) why.add('its own file changed');
+      if (s.covers.length && matches(f, s.covers)) why.add(`it covers ${f}`);
+    }
+    for (const f of live) {
       if (graphRead && !graphRead.unknown.includes(f) && f in graphRead.dependents) {
         applyCoveringRule(f, null, false, true);
         for (const r of graphRead.dependents[f] ?? []) applyCoveringRule(r, f, false, true);
@@ -204,15 +211,22 @@ export async function affected(
     if (why.size) reached.push({ scenario: s, reachedBy: [...why] });
   }
   const unknown = graphRead?.unknown.filter((f) => files.includes(f)) ?? [];
+  const howItReached = graphRead
+    ? unknown.length
+      ? `The graph doesn't hold ${unknown.join(', ')}: for ${unknown.length === 1 ? 'it' : 'those'}, Rehearse took the package and the packages that depend on it.`
+      : null
+    : live.length
+      ? [said, jsOnly].filter(Boolean).join(' ') || null
+      : null;
+  const inertSaid = inert.length
+    ? `${inert.length === 1 ? `${inert[0]} reaches` : `${inert.length} files (${inert.join(', ')}) reach`} no scenario on ${inert.length === 1 ? 'its' : 'their'} own (affected.inert).`
+    : null;
   return {
     by: graphRead ? 'graph' : 'packages',
     graph: graphRead ? graph : null,
     files,
-    said: graphRead
-      ? unknown.length
-        ? `The graph doesn't hold ${unknown.join(', ')}: for ${unknown.length === 1 ? 'it' : 'those'}, Rehearse took the package and the packages that depend on it.`
-        : null
-      : [said, jsOnly].filter(Boolean).join(' ') || null,
+    inert,
+    said: [howItReached, inertSaid].filter(Boolean).join(' ') || null,
     reached,
   };
 }

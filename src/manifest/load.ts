@@ -20,6 +20,19 @@ import type {
 } from './types.ts';
 import { readYaml } from './yaml.ts';
 
+export const INERT_BY_DEFAULT: readonly string[] = [
+  '.changeset/**',
+  '.github/**',
+  '.vscode/**',
+  '.idea/**',
+  '*.md',
+  '**/CHANGELOG.md',
+  'LICENSE',
+  'LICENSE.*',
+  '.editorconfig',
+  '.prettierignore',
+];
+
 export const MANIFEST_FILE = 'rehearse.yaml';
 export const MANIFEST_VARIABLE = 'REHEARSE_MANIFEST';
 
@@ -260,7 +273,7 @@ export function manifestFrom(text: string, file: string): Manifest {
       values: raw.setAside?.values ?? [],
       keep: raw.setAside?.keep ?? [],
     },
-    affected: { graph: raw.affected?.graph ?? null },
+    affected: { graph: raw.affected?.graph ?? null, inert: raw.affected?.inert ?? [...INERT_BY_DEFAULT] },
     budget: { services: raw.budget?.services ?? 1, checkouts: raw.budget?.checkouts ?? 3 },
     lineOf: (at, key) => read.lineOf(at, key),
   };

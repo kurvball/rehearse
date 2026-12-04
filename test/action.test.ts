@@ -186,7 +186,9 @@ describe('the comparison the Action runs', () => {
       'api/*.hurl',
       'report/**',
     ]);
-    expect(readFileSync(output, 'utf8')).toBe(`code=1\nanswer=${dir}/rehearse-gate.json\nok=false\n`);
+    expect(readFileSync(output, 'utf8')).toBe(
+      `code=1\nbase=origin/main\nanswer=${dir}/rehearse-gate.json\nok=false\n`,
+    );
     expect(JSON.parse(readFileSync(path.join(dir, 'rehearse-gate.json'), 'utf8'))).toMatchObject({
       ok: false,
     });
@@ -205,6 +207,8 @@ describe('the comparison the Action runs', () => {
     spawnSync('bash', [path.join(ROOT, 'action', 'compare.sh')], {
       env: { PATH: process.env.PATH, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, REHEARSE: noisy },
     });
-    expect(readFileSync(output, 'utf8')).toBe(`code=2\nanswer=${dir}/rehearse-gate.json\nok=false\n`);
+    expect(readFileSync(output, 'utf8')).toBe(
+      `code=2\nbase=origin/main\nanswer=${dir}/rehearse-gate.json\nok=false\n`,
+    );
   });
 });

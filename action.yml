@@ -93,11 +93,12 @@ runs:
       env:
         REHEARSE: ${{ inputs.rehearse }}
         REHEARSE_NAME: ${{ inputs.name }}
+        REHEARSE_BASE: ${{ steps.compare.outputs.base }}
       run: |
         set -f
         dir="$RUNNER_TEMP/rehearse-stage-$REHEARSE_NAME"
         rm -rf "$dir"
-        if $REHEARSE stage --static "$dir"; then echo "dir=$dir" >> "$GITHUB_OUTPUT"; fi
+        if $REHEARSE stage --static "$dir" --base "$REHEARSE_BASE"; then echo "dir=$dir" >> "$GITHUB_OUTPUT"; fi
     - id: upload
       if: steps.preview.outputs.dir != ''
       continue-on-error: true

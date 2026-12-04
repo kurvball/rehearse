@@ -27,6 +27,7 @@ fi
 
 {
   echo "code=$code"
+  echo "base=$base"
   echo "answer=$answer"
   if [ "$code" -eq 0 ]; then echo "ok=true"; else echo "ok=false"; fi
 } >> "${GITHUB_OUTPUT:-/dev/null}"

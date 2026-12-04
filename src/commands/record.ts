@@ -59,7 +59,7 @@ function fromTheDrive(m: Manifest): Recorded {
     from: 'drive',
     head: from.head,
     taken: from.taken,
-    notes: [],
+    notes: from.notes,
     left: left.length ? `Left out ${left.join(' and ')}.` : null,
     nothing: `The latest drive, begun ${walk.began.since}, took no step a flow keeps: a click, fill, type, key, or a snapshot of a named element that worked.`,
   };

@@ -4,7 +4,9 @@ import {
   openPage,
   pickedIn,
   picks,
+  recheckNow,
   SECRETS,
+  startWithoutTokens,
   stepWords,
   treeOf,
   type OpenedPage,
@@ -13,7 +15,7 @@ import {
 import { RehearseError, usage } from '../errors.ts';
 import type { Manifest } from '../manifest/index.ts';
 import { scrubDeep } from '../people/index.ts';
-import { TOKEN_NOTE, UNSEEN, type FlowHead, type Taken } from './flow.ts';
+import { TOKEN_NOTE, TRIMMED_NOTE, UNSEEN, type FlowHead, type Taken } from './flow.ts';
 import { BINDING, listenAsThePersonActs, SHOWS_ITS_ACCESSIBILITY_TREE, type Seen } from './page.ts';
 import { Taking, type PickerBefore } from './taking.ts';
 
@@ -45,7 +47,8 @@ const LONGER_THAN_A_NAME = 121;
 const isText = (v: unknown): v is string => typeof v === 'string';
 const words = (v: unknown): v is string => isText(v) && v.length <= MOST_WORDS_SEEN;
 const yesOrNo = (v: unknown): v is boolean => typeof v === 'boolean';
-const isField = (v: unknown): v is number => Number.isInteger(v);
+const isField = (v: unknown): v is string => isText(v) && v.length <= MOST_WORDS_SEEN;
+const isIdentities = (v: unknown): v is string[] => Array.isArray(v) && v.every(words);
 
 function roleAndName(s: Record<string, unknown>): { role: string; name: string } | null {
   if (!words(s.role) || !isText(s.name)) return null;
@@ -56,6 +59,10 @@ function seenOf(v: unknown): Seen | null {
   const s = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
   if (!s) return null;
   if (s.kind === 'unseen') return { kind: 'unseen' };
+  if (s.kind === 'secret')
+    return isField(s.key) && isIdentities(s.identities)
+      ? { kind: 'secret', key: s.key, identities: s.identities }
+      : null;
   if (s.kind === 'frame')
     return isText(s.name) ? { kind: 'frame', name: s.name.slice(0, LONGER_THAN_A_NAME) } : null;
   if (s.kind === 'key')
@@ -76,15 +83,24 @@ function seenOf(v: unknown): Seen | null {
       repeated: s.repeated,
       several: s.several,
     };
-  if (s.kind !== 'text' || !isField(s.field) || !yesOrNo(s.secret) || (s.value !== null && !isText(s.value)))
+  if (
+    s.kind !== 'text' ||
+    !isField(s.field) ||
+    !isIdentities(s.identities) ||
+    !yesOrNo(s.secret) ||
+    !yesOrNo(s.plain) ||
+    (s.value !== null && !isText(s.value))
+  )
     return null;
   const long = isText(s.value) && s.value.length > MOST_TEXT_SEEN;
   return {
     kind: 'text',
     field: s.field,
     ...it,
+    identities: s.identities,
+    plain: s.plain && !s.secret,
     secret: s.secret,
-    value: long ? null : s.value,
+    value: long || s.secret || !s.plain ? null : s.value,
     ...(long && { long: true }),
   };
 }
@@ -196,6 +212,10 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
       prepare: async (context) => {
         await context.exposeBinding(BINDING, (source, given: unknown) => {
           const seen = seenOf(given);
+          if (seen?.kind === 'secret') {
+            queue = queue.then(() => taking.take(seen)).catch(() => undefined);
+            return;
+          }
           if (!recording || !seen) return;
           if (source.page !== opened?.page) {
             elsewhere = true;
@@ -237,15 +257,22 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
     await untilClosedOrInterrupted(opened, w.interrupts.hold());
     recording = false;
     await queue;
+    for (const became of page.isClosed() ? [] : await recheckNow(page, taking.fieldKeys()))
+      taking.becameSecret(became.key, became.identities);
+    taking.becameSecret(null, []);
   } finally {
     await opened.close();
   }
+  const start = w.start === null ? null : startWithoutTokens(w.start, opened.tokens);
   return {
-    head: { service: svc.name, piece: null, start: w.start, world, person },
+    head: { service: svc.name, piece: null, start: start?.start ?? null, world, person },
     taken: scrubDeep(
       taking.taken.map((t) => kept(t, opened.tokens, person)),
       opened.tokens,
     ),
-    notes: scrubDeep([...taking.notes, ...(elsewhere ? [ANOTHER_PAGE] : [])], opened.tokens),
+    notes: scrubDeep(
+      [...taking.notes, ...(elsewhere ? [ANOTHER_PAGE] : []), ...(start?.trimmed ? [TRIMMED_NOTE] : [])],
+      opened.tokens,
+    ),
   };
 }

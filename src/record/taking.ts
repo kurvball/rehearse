@@ -1,5 +1,5 @@
 import { isRole, type Picked, type Step } from '../drive/index.ts';
-import { PASSWORD, PASSWORD_NOTE, UNSEEN, UNSEEN_NOTE, type Taken } from './flow.ts';
+import { NOT_PLAIN_NOTE, PASSWORD, PASSWORD_NOTE, UNSEEN, UNSEEN_NOTE, type Taken } from './flow.ts';
 import { keyOf } from './keys.ts';
 import type { Seen } from './page.ts';
 
@@ -10,19 +10,35 @@ export type PickerBefore = (name: string, role: string | null) => Picked | null;
 const either = (now: Picked, before: Picked | null): Picked =>
   now === 'many' || before === 'many' ? 'many' : now === 'one' || before === 'one' ? 'one' : 'none';
 
-const MOST_SHOWN = 60;
+interface Field {
+  field: string;
+  identities: string[];
+  same: string | null;
+  secret: boolean;
+  plain: boolean;
+  long: boolean;
+}
 
 interface Folding {
   field: string;
   taken: Taken | null;
-  same: string | null;
-  note: number | null;
+  nameless: number | null;
+}
+
+interface FieldTaken {
+  taken: Taken;
+  about: Field;
+}
+
+interface NamelessNote {
+  note: number;
+  after: number;
+  chars: number | null;
+  field: string;
+  identities: string[];
 }
 
 const after = (n: number): string => (n === 0 ? 'Before the first step' : `After step ${n}`);
-
-const shown = (text: string): string =>
-  `“${text.length > MOST_SHOWN ? `${text.slice(0, MOST_SHOWN)}…` : text}”`;
 
 export const sameNameWords = (role: string, name: string): string =>
   `More than one ${role} is named “${name}”, so the flow can’t tell them apart and stops here: give each its own name, then run it.`;
@@ -33,8 +49,8 @@ export const namelessWords = (n: number): string =>
 export const unknownKeyWords = (n: number, key: string): string =>
   `${after(n)}, the key ${key} was left out: a flow presses keys as Playwright names them, and this isn't one.`;
 
-export const namelessFieldWords = (n: number, text: string | null): string =>
-  `${after(n)}, ${text === null ? 'text' : shown(text)} was typed into a field with no name, and left out: give the field a label, and record again.`;
+export const namelessFieldWords = (n: number, chars: number | null): string =>
+  `${after(n)}, ${chars === null ? 'text was' : `${chars} character${chars === 1 ? ' was' : 's were'}`} typed into a field with no name, and left out: give the field a label, and record again.`;
 
 export const frameWords = (n: number, name: string): string =>
   `${after(n)}, you used ${name ? `the frame “${name}”` : 'a frame'}: Rehearse can’t see inside a frame, so what you did there was left out.`;
@@ -50,11 +66,27 @@ export const severalWords = (field: string, label: string): string =>
 const joined = (...notes: (string | null | false)[]): string | null =>
   [...new Set(notes.filter((n): n is string => Boolean(n)))].join(' ') || null;
 
+const textFor = (f: Field, value: string | null): string =>
+  f.secret ? PASSWORD : !f.plain || f.long || value === null ? UNSEEN : value;
+
+const notesFor = (f: Field): string | null =>
+  joined(
+    f.same,
+    f.secret && PASSWORD_NOTE,
+    !f.secret && !f.plain && NOT_PLAIN_NOTE,
+    !f.secret && f.long && LONG_NOTE,
+  );
+
 export class Taking {
   readonly taken: Taken[] = [];
   readonly notes: string[] = [];
   private folding: Folding | null = null;
-  private readonly fields = new Map<string, Set<number>>();
+  private readonly fields = new Map<string, Set<string>>();
+  private readonly texts: FieldTaken[] = [];
+  private readonly nameless: NamelessNote[] = [];
+  private readonly secretIdentities = new Set<string>();
+  private readonly secretFields = new Set<string>();
+  private readonly sameNameOf = new WeakMap<Taken, string | null>();
   private readonly pick: Picker;
   private readonly told: (step: Step) => void;
 
@@ -67,6 +99,10 @@ export class Taking {
     this.taken.push(taken);
     this.folding = folding && { ...folding, taken };
     this.told(taken.step);
+  }
+
+  private known(field: string, identities: readonly string[]): boolean {
+    return this.secretFields.has(field) || identities.some((i) => this.secretIdentities.has(i));
   }
 
   private async named(
@@ -82,49 +118,113 @@ export class Taking {
     return { role: known, note: narrowed === 'many' ? sameNameWords(known, name) : null };
   }
 
-  private sharesItsName(role: string, name: string, field: number): string | null {
+  private sharesItsName(role: string, name: string, field: string): string | null {
     const key = `${role}\0${name}`;
-    const all = this.fields.get(key) ?? new Set<number>();
+    const all = this.fields.get(key) ?? new Set<string>();
     all.add(field);
     this.fields.set(key, all);
     return all.size > 1 ? sameNameWords(isRole(role) ? role : 'element', name) : null;
   }
 
-  private async field(seen: Extract<Seen, { kind: 'text' | 'choice' }>, before: PickerBefore): Promise<void> {
-    const key = `field ${seen.field}`;
-    const text = seen.kind === 'text';
-    const secret = text && seen.secret;
-    const long = text && seen.long === true;
-    const value = secret ? PASSWORD : long ? UNSEEN : (seen.value ?? '');
-    const notes = (same: string | null) =>
-      joined(
-        same,
-        secret && PASSWORD_NOTE,
-        long && LONG_NOTE,
-        !text && seen.repeated && repeatedWords(seen.name, value),
-        !text && seen.several && severalWords(seen.name, value),
-      );
-    const now = this.folding?.field === key ? this.folding : null;
-    if (!seen.name) {
-      const words = namelessFieldWords(this.taken.length, secret || long ? null : value);
-      if (now?.note !== null && now?.note !== undefined) this.notes[now.note] = words;
-      else {
-        this.notes.push(words);
-        this.folding = { field: key, taken: null, same: null, note: this.notes.length - 1 };
+  fieldKeys(): string[] {
+    return [...this.texts.map((t) => t.about.field), ...this.nameless.map((n) => n.field)];
+  }
+
+  becameSecret(field: string | null, identities: readonly string[]): void {
+    if (field) this.secretFields.add(field);
+    for (const i of identities) this.secretIdentities.add(i);
+    for (const t of this.texts)
+      if (!t.about.secret && this.known(t.about.field, t.about.identities)) {
+        t.about.secret = true;
+        t.taken.step.with = PASSWORD;
+        t.taken.note = notesFor(t.about);
       }
+    for (const n of this.nameless)
+      if (n.chars !== null && this.known(n.field, n.identities)) {
+        n.chars = null;
+        this.notes[n.note] = namelessFieldWords(n.after, null);
+      }
+  }
+
+  private text(seen: Extract<Seen, { kind: 'text' }>, before: PickerBefore): Promise<void> | void {
+    const key = `field ${seen.field}`;
+    const now = this.folding?.field === key ? this.folding : null;
+    const secret = seen.secret || this.known(seen.field, seen.identities);
+    if (secret) this.becameSecret(seen.field, seen.identities);
+    const about = { secret, plain: seen.plain, long: seen.long === true };
+    const chars = secret || !seen.plain || seen.value === null ? null : seen.value.length;
+    if (!seen.name) {
+      if (now?.nameless !== null && now?.nameless !== undefined) {
+        const n = this.nameless[now.nameless]!;
+        n.chars = chars;
+        this.notes[n.note] = namelessFieldWords(n.after, chars);
+        return;
+      }
+      this.notes.push(namelessFieldWords(this.taken.length, chars));
+      this.nameless.push({
+        note: this.notes.length - 1,
+        after: this.taken.length,
+        chars,
+        field: seen.field,
+        identities: seen.identities,
+      });
+      this.folding = { field: key, taken: null, nameless: this.nameless.length - 1 };
       return;
     }
-    if (now?.taken) {
-      now.taken.step.with = value;
-      now.taken.note = notes(now.same);
+    const folded = now?.taken ? this.texts.find((t) => t.taken === now.taken) : undefined;
+    if (folded) {
+      Object.assign(folded.about, about, { secret: folded.about.secret || secret });
+      folded.taken.step.with = textFor(folded.about, seen.value);
+      folded.taken.note = notesFor(folded.about);
+      return;
+    }
+    return this.newText(seen, before, about);
+  }
+
+  private async newText(
+    seen: Extract<Seen, { kind: 'text' }>,
+    before: PickerBefore,
+    about: Pick<Field, 'secret' | 'plain' | 'long'>,
+  ): Promise<void> {
+    const { role, note } = await this.named(seen.role, seen.name, before);
+    const field: Field = {
+      field: seen.field,
+      identities: seen.identities,
+      same: joined(note, this.sharesItsName(seen.role, seen.name, seen.field)),
+      ...about,
+    };
+    const taken: Taken = {
+      step: { fill: seen.name, ...(role && { role }), with: textFor(field, seen.value) },
+      note: notesFor(field),
+    };
+    this.texts.push({ taken, about: field });
+    this.push(taken, { field: `field ${seen.field}`, nameless: null });
+  }
+
+  private async choice(seen: Extract<Seen, { kind: 'choice' }>, before: PickerBefore): Promise<void> {
+    const key = `field ${seen.field}`;
+    const notes = joined(
+      seen.repeated && repeatedWords(seen.name, seen.value),
+      seen.several && severalWords(seen.name, seen.value),
+    );
+    const folded = this.folding?.field === key ? this.folding.taken : null;
+    if (folded) {
+      folded.step.with = seen.value;
+      folded.note = joined(this.sameNameOf.get(folded) ?? null, notes);
       return;
     }
     const { role, note } = await this.named(seen.role, seen.name, before);
-    const same = joined(note, this.sharesItsName(seen.role, seen.name, seen.field));
-    this.push(
-      { step: { fill: seen.name, ...(role && { role }), with: value }, note: notes(same) },
-      { field: key, same, note: null },
-    );
+    const taken = {
+      step: { fill: seen.name, ...(role && { role }), with: seen.value },
+      note: joined(note, notes),
+    };
+    this.sameNameOf.set(taken, note);
+    this.push(taken, { field: key, nameless: null });
+  }
+
+  private unseen(): void {
+    if (this.folding?.field !== 'unseen')
+      this.push({ step: { type: UNSEEN }, note: UNSEEN_NOTE }, { field: 'unseen', nameless: null });
   }
 
   async take(seen: Seen, before: PickerBefore = () => null): Promise<void> {
@@ -140,14 +240,14 @@ export class Taking {
         return;
       }
       case 'text':
+        return this.text(seen, before);
       case 'choice':
-        return this.field(seen, before);
+        return this.choice(seen, before);
+      case 'secret':
+        this.becameSecret(seen.key, seen.identities);
+        return;
       case 'unseen':
-        if (this.folding?.field !== 'unseen')
-          this.push(
-            { step: { type: UNSEEN }, note: UNSEEN_NOTE },
-            { field: 'unseen', same: null, note: null },
-          );
+        this.unseen();
         return;
       case 'frame':
         this.folding = null;
@@ -162,9 +262,7 @@ export class Taking {
           return;
         }
         if (key.as === 'text') {
-          const step = this.folding?.field === 'keys' ? this.folding.taken?.step : undefined;
-          if (step) step.type = `${step.type ?? ''}${key.text}`;
-          else this.push({ step: { type: key.text }, note: null }, { field: 'keys', same: null, note: null });
+          this.unseen();
           return;
         }
         this.push({ step: { key: key.key }, note: null }, null);

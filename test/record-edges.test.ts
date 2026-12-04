@@ -89,7 +89,7 @@ describe('a person whose secrets Rehearse can’t see or can’t trust', () => {
 
   it('writes a placeholder for what was typed where it can’t see the field', () => {
     expect(recorded.steps[5]).toEqual({ type: '<not recorded>' });
-    expect(warningAt(recorded, 6)).toContain('couldn’t see the field');
+    expect(warningAt(recorded, 6)).toContain('plain fields it can see');
     expect(everything(dir, 'flows/secrets.flow.yaml', out)).not.toContain('s3cr3t');
   });
 
@@ -133,10 +133,10 @@ describe('a person whose steps are easy to take wrong', () => {
     expect(warningAt(recorded, 2)).toContain('More than one textbox is named “Nickname”');
   });
 
-  it('leaves out what was typed in a field with no name, and says what it was', () => {
+  it('leaves out what was typed in a field with no name, and says how much', () => {
     expect(recorded.steps.some((s) => s.type !== undefined)).toBe(false);
     expect(recorded.warnings.find((w) => w.step === null)?.says).toMatch(
-      /After step 2, “hello there” was typed into a field with no name/,
+      /After step 2, 11 characters were typed into a field with no name/,
     );
   });
 

@@ -56,9 +56,9 @@ selector:
 - **A click** is a `click` step with the role and name of what you clicked, or of the button, link or other control
   around it. `role:` is written only when the name alone doesn't pick one element. A click on a field is left out:
   filling it says enough. So is a click on a plain table cell, one that can't take focus and doesn't look clickable.
-- **Typing** in a field becomes one `fill` step with what the field holds when you leave it, however many keys you
-  pressed, whatever its length. Keys pressed outside a field become one `type` step. A character made with Alt, AltGr
-  or Option is typing, not a shortcut.
+- **Typing** in a plain field becomes one `fill` step with what the field holds when you leave it, however many keys
+  you pressed. Characters typed anywhere else are never kept: see below. A character made with Alt, AltGr or Option
+  is typing, not a shortcut.
 - **Choosing an option** in a select is a `fill` step with the option's label. When two options share that label, or
   more than one option was chosen, a warning says which one the flow chooses.
 - **A key** that does something, such as Enter, Escape, Tab or a shortcut like `Meta+k`, is a `key` step. A key that
@@ -70,28 +70,44 @@ selector:
   field with no name, which the warning quotes unless it may be a secret.
 - **A frame** is out of sight: what you do in one is left out, and a warning names the frame.
 
-Text Rehearse can't tell is safe is never recorded. It writes a placeholder instead, and a warning at its line, so you
-fill it in:
+Rehearse keeps typed text only for plain fields it can see. A plain field is a native `<input>` of type text, email,
+search, url, tel or number, or a `<textarea>`, in the page itself, an open shadow root or a same-origin frame, and
+not secret. Rehearse checks again when it writes the step, so a field masked after you typed in it is caught too. A
+field is secret when any of these holds:
 
-- `<password>` for a field that may hold a secret: one that is, or ever was, of type password (a "show password"
-  button doesn't change that), one whose `autocomplete` is `current-password`, `new-password` or `one-time-code`,
-  and one whose name, id or label says pass, secret, token, otp or pin.
-- `<not recorded>` for text typed where Rehearse can't see the field, such as inside a closed shadow root; for text
-  longer than 100,000 characters; and for text holding a token it can't fill in.
+- it is, or ever was, of type password, or another field with its name, id or accessible name was;
+- its `autocomplete` is `current-password`, `new-password`, `one-time-code`, `cc-number` or `cc-csc`;
+- CSS masks it, with `-webkit-text-security`;
+- its accessible name, `aria-labelledby`, placeholder, title, name, id or label says pass, pwd, secret or token, or
+  has the word otp, pin, key, cvv, cvc or ssn, or says security code or verification code.
+
+Any other text gets a placeholder, and a warning at its line, so you fill it in:
+
+- `<password>` for a secret field;
+- `<not recorded>` for everything else: a custom element, an element with `role="textbox"` that isn't an input,
+  `contenteditable`, a closed shadow root, keys typed with nothing focused, text longer than 100,000 characters, and
+  text holding a token the flow can't fill in.
+
+A warning never quotes what was typed: for a field with no name, it says how many characters. Named keys, such as
+Enter, Escape, Tab, the arrows and shortcuts with Control or Meta, are kept as `key` steps wherever they are pressed.
 
 Recorded text replays as it was typed: when it holds `{{`, the step gets `literal: true`, so `run` types it as
 written. When you type the signed-in person's own token into a field, the flow writes `{{token}}`, which `run` fills
-in. Another person's token is never written.
+in. A token written any other way, in another case, URL-encoded, in base64 or in part, and another person's token,
+are never written. Neither is a token in `--start`: the flow's `start` leaves out the query and fragment that held
+it, with a warning.
 
 It records the top page only, and up to 60 steps. A service with its own [`drive:`](/reference/manifest/#services) has
 no browser to record: drive it step by step, then use `--from-drive`. Ctrl-C ends the recording, and Rehearse ignores
 any more Ctrl-C until it has written the file and stopped what it brought up.
 
 The steps a drive takes are kept in `.rehearse/drive-steps.jsonl`, which only you can read, from one `drive start` to
-the next, so `--from-drive` writes the latest drive after it stopped too. The same rule holds there: a step whose text
-may be a secret, or was typed where Rehearse can't see the field, is kept without its text, and so is a step that
-failed. A service's own driver types where Rehearse can't see, so the text of each `type` through it is kept out and
-written as `<not recorded>`, with a warning. `drive record <file.webm>` is something else: a step that records video
+the next, so `--from-drive` writes the latest drive after it stopped too. The same rule holds there. A `fill` keeps its
+text only when the field it named is plain and is the one that took the text; a `type` only when focus was on a plain
+field before and after it. Rehearse looks again before each later step and at `stop`, and takes the text back out of
+the log when the field has since become secret. A step that failed keeps no text, and neither does a `type` through a
+service's own driver, which Rehearse can't see: it is written as `<not recorded>`, with a warning. A token in the start
+path is left out with the path's query and fragment. `drive record <file.webm>` is something else: a step that records video
 through a service's own driver.
 
 When `$REHEARSE_RECORD_CDP_PORT` names a port, the browser runs headless and listens for the Chrome DevTools Protocol

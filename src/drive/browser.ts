@@ -22,7 +22,7 @@ import {
   type Picked,
 } from './names.ts';
 import { noteSecretsOn, rememberSecretFields, secretsHidden, secretsHiddenInWords } from './secrets.ts';
-import { SECRETS, type SecretsInPage, type Typed } from './watcher.ts';
+import { SECRETS, type BecameSecret, type Looked, type SecretsInPage } from './watcher.ts';
 
 export const ACT_MS = 5_000;
 const CALM_MS = 120;
@@ -139,25 +139,43 @@ export async function picks(page: Page, name: string, role: string | null): Prom
 
 type InPage = Record<symbol, SecretsInPage | undefined>;
 
-export async function typedHow(page: Page, command: Command): Promise<Typed> {
+const NOTHING_SEEN: Looked = { key: null, typed: 'unseen', identities: [], choice: false };
+
+export async function focusedNow(page: Page): Promise<Looked> {
   try {
-    if (command.command === 'type')
-      return await page.evaluate(
-        (key) => (window as unknown as InPage)[Symbol.for(key)]?.focused() ?? 'unseen',
-        SECRETS,
-      );
-    if (command.command === 'fill') {
-      const { at } = await theOne(page, command.name, command.role);
-      return await at.evaluate((el, key) => {
-        const secrets = (window as unknown as InPage)[Symbol.for(key)];
-        if (!secrets) return 'unseen';
-        return secrets.isSecret(el) ? 'password' : 'shown';
-      }, SECRETS);
-    }
+    const looked = await page.evaluate(
+      (key) => (window as unknown as InPage)[Symbol.for(key)]?.focused() ?? null,
+      SECRETS,
+    );
+    return looked ?? NOTHING_SEEN;
   } catch {
-    return 'unseen';
+    return NOTHING_SEEN;
   }
-  return 'shown';
+}
+
+export async function fieldNow(page: Page, name: string, role: string | null): Promise<Looked> {
+  try {
+    const { at } = await theOne(page, name, role);
+    const looked = await at.evaluate(
+      (el, key) => (window as unknown as InPage)[Symbol.for(key)]?.lookAt(el) ?? null,
+      SECRETS,
+    );
+    return looked ?? NOTHING_SEEN;
+  } catch {
+    return NOTHING_SEEN;
+  }
+}
+
+export async function recheckNow(page: Page, keys: readonly string[]): Promise<BecameSecret[]> {
+  if (keys.length === 0) return [];
+  try {
+    return await page.evaluate(
+      ({ key, wanted }) => (window as unknown as InPage)[Symbol.for(key)]?.recheck(wanted) ?? [],
+      { key: SECRETS, wanted: [...keys] },
+    );
+  } catch {
+    return [];
+  }
 }
 
 const timedOut = (error: unknown): boolean => error instanceof Error && error.name === 'TimeoutError';

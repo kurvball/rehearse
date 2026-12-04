@@ -177,15 +177,6 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
           failed('start', at, 'crashed', `The browser didn't start${said2 ? `: ${said2}` : '.'}`),
         );
       }
-      beginWalk(m.dir, {
-        driver: 'browser',
-        service: options.piece ? null : (name ?? null),
-        piece: options.piece ?? null,
-        world: options.world ?? m.defaults.world,
-        person: options.as ?? m.defaults.person,
-        start: options.start ?? null,
-        since: new Date().toISOString(),
-      });
       return answer({
         v: 1,
         ok: true,

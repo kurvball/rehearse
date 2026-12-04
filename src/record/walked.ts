@@ -4,6 +4,7 @@ import {
   PASSWORD,
   PASSWORD_NOTE,
   TOKEN_NOTE,
+  TRIMMED_NOTE,
   UNSEEN,
   UNSEEN_NOTE,
   type FlowHead,
@@ -13,6 +14,7 @@ import {
 export interface FromTheWalk {
   head: Omit<FlowHead, 'name'>;
   taken: Taken[];
+  notes: string[];
   failed: number;
   looks: number;
 }
@@ -62,6 +64,7 @@ export function fromTheWalk(walk: Walk): FromTheWalk {
       person: walk.began.person,
     },
     taken: [],
+    notes: walk.began.trimmed ? [TRIMMED_NOTE] : [],
     failed: 0,
     looks: 0,
   };

@@ -5,11 +5,13 @@ import { errorText } from '../errors.ts';
 import { loadManifest } from '../manifest/index.ts';
 import { scrubDeep } from '../people/index.ts';
 import { freePort } from '../services/index.ts';
-import { act, failed, typedHow } from './browser.ts';
+import { act, failed, fieldNow, focusedNow, recheckNow } from './browser.ts';
 import { driveArgv, parseDrive, type Command, type DriveResult } from './grammar.ts';
+import { StepLog } from './log.ts';
 import { openPage, type OpenedPage } from './open.ts';
+import { SECRETS, type BecameSecret, type SecretsInPage } from './watcher.ts';
 import { forgetDriving, writeDriving } from './state.ts';
-import { addToWalk, walked } from './walk.ts';
+import { beginWalk, startWithoutTokens } from './walk.ts';
 
 const { values } = parseArgs({
   options: {
@@ -28,9 +30,45 @@ const { values } = parseArgs({
 const m = loadManifest(values.manifest!);
 const checkout = values.on!;
 const secret = randomBytes(24).toString('hex');
+const person = values.as ?? m.defaults.person;
+const SAID_SECRET = '__rehearseSaidSecret';
 let opened: OpenedPage | null = null;
+let log: StepLog | null = null;
+const toldBeforeTheLog: BecameSecret[] = [];
+
+interface Telling {
+  binding: string;
+  secrets: string;
+}
+
+function tellWhenSecret({ binding, secrets }: Telling): void {
+  const api = (window as unknown as Record<symbol, SecretsInPage | undefined>)[Symbol.for(secrets)];
+  api?.onSecret((became) => {
+    const call = (window as unknown as Record<string, ((b: BecameSecret) => Promise<void>) | undefined>)[
+      binding
+    ];
+    void call?.(became);
+  });
+}
+
+const isBecameSecret = (v: unknown): v is BecameSecret =>
+  Boolean(v) &&
+  typeof (v as BecameSecret).key === 'string' &&
+  Array.isArray((v as BecameSecret).identities) &&
+  (v as BecameSecret).identities.every((i) => typeof i === 'string');
+
+function heard(became: unknown): void {
+  if (!isBecameSecret(became)) return;
+  if (log) log.became([became]);
+  else toldBeforeTheLog.push(became);
+}
+
+async function lookAgain(now: OpenedPage, steps: StepLog): Promise<void> {
+  steps.became(await recheckNow(now.page, steps.keys()));
+}
 
 async function stop(): Promise<void> {
+  if (opened && log) await lookAgain(opened, log).catch(() => undefined);
   await opened?.close().catch(() => undefined);
   forgetDriving(m.dir);
 }
@@ -41,30 +79,61 @@ function onlyWhatTheGrammarAllows(given: Command): Command {
   return readAgainAsWords.command;
 }
 
-async function step(now: OpenedPage, command: Command, at: number): Promise<DriveResult> {
+async function step(now: OpenedPage, steps: StepLog, command: Command, at: number): Promise<DriveResult> {
+  await lookAgain(now, steps);
   if (command.command === 'stop')
     return { v: 1, ok: true, command: 'stop', ms: 0, file: null, tree: null, driver: 'browser' };
-  const typed = await typedHow(now.page, command);
+  const before =
+    command.command === 'fill'
+      ? await fieldNow(now.page, command.name, command.role)
+      : command.command === 'type'
+        ? await focusedNow(now.page)
+        : null;
   const result = await act(now.page, command, at).catch((e: unknown) =>
     failed(command.command, at, 'crashed', errorText(e)),
   );
-  const person = values.as ?? m.defaults.person;
-  addToWalk(m.dir, scrubDeep(walked(command, result.ok, typed, now.tokens, person), now.tokens));
+  const after = before ? await focusedNow(now.page) : null;
+  steps.took(command, result.ok, before && after ? steps.typedOf(command, before, after) : 'shown', before);
   return result;
 }
 
 async function main(): Promise<void> {
   let now: OpenedPage;
+  let steps: StepLog;
   try {
-    now = await openPage(m, checkout, {
-      service: values.service,
-      piece: values.piece,
-      world: values.world ?? m.defaults.world,
-      as: values.as,
-      start: values.start,
-      scheme: values.scheme,
-    });
+    now = await openPage(
+      m,
+      checkout,
+      {
+        service: values.service,
+        piece: values.piece,
+        world: values.world ?? m.defaults.world,
+        as: values.as,
+        start: values.start,
+        scheme: values.scheme,
+      },
+      {
+        prepare: async (context) => {
+          await context.exposeBinding(SAID_SECRET, (_source, became: unknown) => heard(became));
+          await context.addInitScript(tellWhenSecret, { binding: SAID_SECRET, secrets: SECRETS });
+        },
+      },
+    );
     opened = now;
+    steps = new StepLog(m.dir, now.tokens, person);
+    log = steps;
+    steps.became(toldBeforeTheLog.splice(0));
+    const start = values.start ? startWithoutTokens(values.start, now.tokens) : null;
+    beginWalk(m.dir, {
+      driver: 'browser',
+      service: values.piece ? null : now.service,
+      piece: values.piece ?? null,
+      world: values.world ?? m.defaults.world,
+      person,
+      start: start?.start ?? null,
+      since: new Date().toISOString(),
+      ...(start?.trimmed && { trimmed: true as const }),
+    });
   } catch (error) {
     process.stderr.write(`${errorText(error)}\n`);
     await stop();
@@ -90,7 +159,7 @@ async function main(): Promise<void> {
           return;
         }
         const seen = now.errors.length;
-        const result = await step(now, command, at);
+        const result = await step(now, steps, command, at);
         const fresh = now.errors.slice(seen);
         const answer = scrubDeep(
           result.ok && fresh.length ? { ...result, errors: fresh } : result,

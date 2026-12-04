@@ -10,7 +10,12 @@ export const PASSWORD_NOTE = `Rehearse never records what is typed in a password
 
 export const UNSEEN = '<not recorded>';
 
-export const UNSEEN_NOTE = `Rehearse couldn’t see the field this was typed into, such as one inside a closed shadow root, so it didn’t record the text: write what the flow types in place of ${UNSEEN}.`;
+export const UNSEEN_NOTE = `Rehearse keeps typed text only for plain fields it can see, and this was typed elsewhere, such as into a closed shadow root, an editor that isn't a native field, or with nothing focused: write what the flow types in place of ${UNSEEN}.`;
+
+export const NOT_PLAIN_NOTE = `Rehearse keeps typed text only for plain fields it can see, and this field isn't one: write what the flow types in place of ${UNSEEN}.`;
+
+export const TRIMMED_NOTE =
+  'The start path held a token, so Rehearse left out its query and fragment: put back what the flow needs, without the token.';
 
 export const DRIVER_NOTE = `Rehearse can’t see the field a service’s own driver types into, so it didn’t record the text: write what the flow types in place of ${UNSEEN}.`;
 

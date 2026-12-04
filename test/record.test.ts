@@ -57,14 +57,16 @@ describe('keys a person presses', () => {
 describe('what a person does, taken as steps', () => {
   const text = (field: number, name: string, value: string | null, secret = false): Seen => ({
     kind: 'text',
-    field,
+    field: `d:${field}`,
     role: 'textbox',
     name,
+    identities: [`name:${name.toLowerCase()}`],
+    plain: !secret,
     value,
     secret,
   });
 
-  it('folds keystrokes into one fill or type, keeps a password out, and names a role only when it must', async () => {
+  it('folds keystrokes into one fill, keeps a password and stray keys out, and names a role only when it must', async () => {
     const taking = new Taking(async (name, role) => (name === 'Save' && role === null ? 'many' : 'one'));
     for (const value of ['a', 'ad', 'ada']) await taking.take(text(1, 'Name', value));
     await taking.take({ kind: 'key', ...pressed('Tab', { inField: true }) });
@@ -82,7 +84,7 @@ describe('what a person does, taken as steps', () => {
       { fill: 'Password', with: '<password>' },
       { click: 'Save', role: 'button' },
       { click: 'Remove', role: 'button' },
-      { type: 'gg' },
+      { type: '<not recorded>' },
     ]);
     expect(taking.taken.map((t) => t.note)).toEqual([
       null,
@@ -90,7 +92,7 @@ describe('what a person does, taken as steps', () => {
       expect.stringMatching(/^Rehearse never records what is typed in a password field/),
       null,
       expect.stringMatching(/^More than one button is named “Remove”/),
-      null,
+      expect.stringMatching(/^Rehearse keeps typed text only for plain fields it can see/),
     ]);
     expect(taking.notes).toEqual([expect.stringMatching(/^After step 6, a click on something with no role/)]);
   });

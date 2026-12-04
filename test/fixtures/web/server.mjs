@@ -18,6 +18,46 @@ createServer((req, res) => {
 </main></body></html>`);
     return;
   }
+  if (req.url === '/vault') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><html lang="en"><head><title>Vault</title></head><body><main>
+<h1>Vault</h1>
+<div role="textbox" tabindex="0" aria-label="Memo" id="memo" style="min-height: 2em"></div>
+<secure-box role="textbox" aria-label="Secure"></secure-box>
+<label>Answer <input name="answer" id="answer"></label>
+<span id="vault-field"><input type="password" name="vault" aria-label="Vault"></span>
+<button type="button" id="show-vault">Show vault</button>
+<span id="api-label">API key</span> <input aria-labelledby="api-label">
+<input aria-label="Card" placeholder="Security code">
+<input aria-label="Extra" title="Verification code">
+<input aria-label="Masked" style="-webkit-text-security: disc">
+<input aria-label="Number" autocomplete="cc-number">
+<label><span role="textbox" aria-label="Nick name">Nick</span> <input type="password" name="nick"></label>
+<input aria-label="First digit" maxlength="1" id="first"> <input type="password" aria-label="Second digit" id="second">
+<input aria-label="Note">
+<button type="button">Done</button>
+</main>
+<script>
+document.getElementById('memo').addEventListener('keydown', (event) => {
+  if (event.key.length === 1) event.currentTarget.textContent += event.key;
+});
+customElements.define('secure-box', class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'closed' }).innerHTML = '<input type="password">';
+  }
+});
+document.getElementById('answer').addEventListener('blur', (event) => {
+  event.currentTarget.type = 'password';
+});
+document.getElementById('show-vault').addEventListener('click', () => {
+  document.getElementById('vault-field').innerHTML = '<input type="text" name="vault" aria-label="Vault">';
+});
+document.getElementById('first').addEventListener('input', () => document.getElementById('second').focus());
+</script>
+</body></html>`);
+    return;
+  }
   if (req.url === '/profile') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><html lang="en"><head><title>Profile</title></head><body><main>

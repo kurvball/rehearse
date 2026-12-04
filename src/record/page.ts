@@ -1,4 +1,4 @@
-import type { SecretsInPage } from '../drive/index.ts';
+import type { BecameSecret, SecretsInPage } from '../drive/index.ts';
 import type { KeySeen } from './keys.ts';
 
 export const BINDING = '__rehearseRecorded';
@@ -9,22 +9,25 @@ export type Seen =
   | { kind: 'click'; role: string; name: string }
   | {
       kind: 'text';
-      field: number;
+      field: string;
       role: string;
       name: string;
-      value: string | null;
+      identities: string[];
+      plain: boolean;
       secret: boolean;
+      value: string | null;
       long?: boolean;
     }
   | {
       kind: 'choice';
-      field: number;
+      field: string;
       role: string;
       name: string;
       value: string;
       repeated: boolean;
       several: boolean;
     }
+  | ({ kind: 'secret' } & BecameSecret)
   | { kind: 'unseen' }
   | { kind: 'frame'; name: string }
   | ({ kind: 'key' } & KeySeen);
@@ -61,7 +64,7 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
     'slider',
   ]);
   const CELLS = new Set(['cell', 'gridcell', 'row', 'columnheader', 'rowheader']);
-  const CONTROLS = new Set(['BUTTON', 'A', 'SELECT', 'SUMMARY', 'INPUT']);
+  const CONTROLS = new Set(['BUTTON', 'A', 'SELECT', 'SUMMARY']);
   const NAMELESS = new Set(['', 'generic', 'none', 'presentation']);
   const NOT_TEXT = new Set([
     'checkbox',
@@ -75,34 +78,24 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
     'range',
     'hidden',
   ]);
-  const ids = new WeakMap<Element, number>();
-  let lastId = 0;
-  const idOf = (el: Element): number => {
-    const known = ids.get(el);
-    if (known !== undefined) return known;
-    lastId += 1;
-    ids.set(el, lastId);
-    return lastId;
-  };
   const roleOf = (el: Element): string => {
     const role = (el as Accessible).computedRole ?? '';
     return role === 'image' ? 'img' : role;
   };
   const nameOf = (el: Element): string => ((el as Accessible).computedName ?? '').replace(/\s+/g, ' ').trim();
   const said = (el: Element) => ({ role: roleOf(el), name: nameOf(el) });
-  const takesText = (el: Element | null): el is HTMLElement =>
-    el instanceof HTMLTextAreaElement ||
-    (el instanceof HTMLInputElement && !NOT_TEXT.has(el.type)) ||
-    (el instanceof HTMLElement && el.isContentEditable);
-  const isSecret = (el: Element): boolean =>
-    secrets ? secrets.isSecret(el) : el instanceof HTMLInputElement && el.type === 'password';
+  const nativeText = (el: Element | null): el is HTMLInputElement | HTMLTextAreaElement =>
+    el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !NOT_TEXT.has(el.type));
+  const editable = (el: Element | null): boolean =>
+    nativeText(el) ||
+    (el instanceof HTMLElement && el.isContentEditable) ||
+    ['textbox', 'searchbox', 'combobox', 'spinbutton'].includes(el?.getAttribute('role') ?? '');
   const acts = (el: Element): boolean => {
     const role = roleOf(el);
     return ACTS.has(role) || (CELLS.has(role) && el.hasAttribute('tabindex'));
   };
-  const plainPage = (el: Element | null): boolean =>
-    !el || el === document.body || el === document.documentElement;
-  const aControl = (el: Element): boolean => CONTROLS.has(el.tagName) || acts(el);
+  const aControl = (el: Element): boolean =>
+    CONTROLS.has(el.tagName) || (el instanceof HTMLInputElement && NOT_TEXT.has(el.type)) || acts(el);
   const targetOf = (event: Event): Element | null => {
     const first = event.composedPath()[0];
     return first instanceof Element ? first : null;
@@ -114,6 +107,7 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
   };
   const typesACharacter = (event: KeyboardEvent): boolean =>
     event.key.length === 1 && !event.metaKey && (!event.ctrlKey || event.altKey);
+  secrets?.onSecret((became) => send({ kind: 'secret', ...became }));
   let forwardedTo: Element | null = null;
   window.addEventListener(
     'click',
@@ -128,10 +122,10 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
       const control = label?.control ?? null;
       const el = control && control !== target ? control : target;
       if (el !== target) forwardedTo = el;
-      if (takesText(el) || el instanceof HTMLSelectElement) return;
+      if (nativeText(el) || el instanceof HTMLSelectElement) return;
       for (let at: Element | null = el; at && at !== document.body; at = up(at))
         if (acts(at)) {
-          if (!takesText(at) && !(at instanceof HTMLSelectElement)) send({ kind: 'click', ...said(at) });
+          if (!nativeText(at) && !(at instanceof HTMLSelectElement)) send({ kind: 'click', ...said(at) });
           return;
         }
       if (getComputedStyle(el).cursor !== 'pointer') return;
@@ -150,14 +144,23 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
     'input',
     (event) => {
       const el = targetOf(event);
-      if (!takesText(el)) {
-        if (!(el instanceof HTMLInputElement) && !(el instanceof HTMLSelectElement)) send({ kind: 'unseen' });
+      if (el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && NOT_TEXT.has(el.type)))
+        return;
+      if (!nativeText(el) || !secrets) {
+        send({ kind: 'unseen' });
         return;
       }
-      const secret = isSecret(el);
-      const value =
-        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : el.innerText;
-      send({ kind: 'text', field: idOf(el), ...said(el), secret, value: secret ? null : value });
+      const looked = secrets.lookAt(el);
+      const plain = looked.typed === 'shown';
+      send({
+        kind: 'text',
+        field: looked.key ?? '',
+        ...said(el),
+        identities: looked.identities,
+        plain,
+        secret: looked.typed === 'password',
+        value: plain ? el.value : null,
+      });
     },
     true,
   );
@@ -169,7 +172,7 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
       const chosen = el.selectedOptions[0];
       send({
         kind: 'choice',
-        field: idOf(el),
+        field: secrets?.keyOf(el) ?? '',
         ...said(el),
         value: chosen?.label ?? '',
         repeated: chosen ? [...el.options].filter((o) => o.label === chosen.label).length > 1 : false,
@@ -183,10 +186,9 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
     (event) => {
       if (!event.isTrusted || event.repeat || event.isComposing) return;
       const el = targetOf(event);
-      const inField = takesText(el);
-      if (inField && isSecret(el) && event.key.length === 1) return;
-      if (!inField && !plainPage(el) && el && !aControl(el) && typesACharacter(event)) {
-        send({ kind: 'unseen' });
+      const spaceOnAControl = event.key === ' ' && el !== null && aControl(el);
+      if (typesACharacter(event) && !spaceOnAControl) {
+        if (!nativeText(el)) send({ kind: 'unseen' });
         return;
       }
       send({
@@ -197,7 +199,7 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
         alt: event.altKey,
         shift: event.shiftKey,
         meta: event.metaKey,
-        inField,
+        inField: editable(el),
         multiline: el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable),
         choosing: el instanceof HTMLSelectElement,
       });

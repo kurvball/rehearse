@@ -10,8 +10,10 @@ export {
   seenTree,
   signInBySteps,
   signInOf,
+  fieldNow,
+  focusedNow,
+  recheckNow,
   treeOf,
-  typedHow,
   type Launching,
   type SignIn,
 } from './browser.ts';
@@ -36,13 +38,24 @@ export {
 export { findNamed, namedIn, pickedIn, type Picked } from './names.ts';
 export { openPage, type OpenedPage, type Opening, type Showing } from './open.ts';
 export { HIDDEN_VALUE, secretsHidden, TREE_WITHHELD, withValuesHidden } from './secrets.ts';
-export { SECRETS, watchForSecrets, type SecretsInPage, type Typed } from './watcher.ts';
+export { StepLog } from './log.ts';
+export {
+  SECRETS,
+  watchForSecrets,
+  type BecameSecret,
+  type Looked,
+  type SecretsInPage,
+  type Typed,
+} from './watcher.ts';
 export { forgetDriving, readDriving, writeDriving } from './state.ts';
 export {
   addToWalk,
   beginWalk,
+  holdsAToken,
   keptText,
   readWalk,
+  rewriteWalk,
+  startWithoutTokens,
   walked,
   walkFileOf,
   type Hidden,

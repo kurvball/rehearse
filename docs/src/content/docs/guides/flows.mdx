@@ -181,13 +181,14 @@ Run it: rehearse run flows/save-account.flow.yaml
 
 Read the warnings before you rely on the flow:
 
-- **A secret** is never recorded: text in a field that is or was a password, or whose `autocomplete`, name or label
-  says it holds a secret. Write what the flow types in place of `<password>`.
-- **Text Rehearse couldn't see typed**, such as in a closed shadow root, is written as `<not recorded>`: write it in.
+- **Rehearse keeps typed text only for plain fields it can see:** native text, email, search, url, tel and number
+  inputs and textareas that aren't secret. A secret field, one that is or was a password or whose `autocomplete`,
+  mask, name or label says it holds a secret, is written as `<password>`. Anything else, such as an editor that
+  isn't a native field, is written as `<not recorded>`. Write in what the flow types.
 - **A name more than one element has** keeps its step, and the flow stops there until you give each its own name.
 - **Something with no role or name** is left out: give it a name a screen reader would say, and record again.
 
-Typing in a field becomes one `fill` with what the field holds when you leave it. Text holding `{{` gets
+Typing in a plain field becomes one `fill` with what the field holds when you leave it. Text holding `{{` gets
 `literal: true`, so it replays as typed. `role:` is written only when the name alone doesn't pick one element. Rehearse adds no check you didn't make: the flow's observation already holds the
 tree after every step. See [`rehearse record`](/reference/cli/#record) for everything it records and leaves out.
 

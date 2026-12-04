@@ -1,6 +1,6 @@
 ---
 name: rehearse
-description: Use in a repository with a rehearse.yaml, or when asked to try, compare, prove or check a change before it ships, write piece/flow/call/file scenarios, or drive a running product step by step. Teaches Rehearse's commands and MCP tools, its scenario formats, how to read a comparison's verdicts, and how to announce what a change meant before pushing it.
+description: Use in a repository with a rehearse.yaml, or when asked to try, compare, prove or check a change before it ships, write piece/flow/call/file scenarios, or drive a running product step by step and save the walk as a flow. Teaches Rehearse's commands and MCP tools, its scenario formats, how to read a comparison's verdicts, and how to announce what a change meant before pushing it.
 ---
 
 # Rehearse
@@ -193,6 +193,18 @@ rehearse drive stop --json
 
 A result is `{ok, command, ms, file, tree}` or `{ok: false, failure, says}`. On `not_found`, `says` lists the names
 close to the one you asked for. Exit 0 done, 1 failed, 2 usage.
+
+When the walk shows something worth keeping, save it as a flow, then run it:
+
+```bash
+rehearse record flows/two-pens.flow.yaml --from-drive --json   # the steps the current or latest drive took
+rehearse run flows/two-pens.flow.yaml --json
+```
+
+It keeps each click, fill, type and key that worked, and each `snapshot --name` as a check that the element is there;
+it leaves out failed steps and looks. Read `warnings`: each points to a `line` of the file. A password is written as
+`<password>`: put the real one there. Two elements with one name stop the flow: give each its own name. It refuses
+with code `exists` when the file is there (`--force` replaces it), and `no_steps` when there is nothing to keep.
 
 ## 7. Show a person
 

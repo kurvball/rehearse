@@ -68,6 +68,7 @@ Scenarios use formats agents already write:
 | `rehearse compare [--base <ref>]`           | Every scenario on the base and the head, compared |
 | `rehearse announce [--draft]`               | What the change announces, or a draft to rewrite  |
 | `rehearse drive <step>`                     | One step for an agent: click, fill, snapshot…     |
+| `rehearse record <file> [--from-drive]`     | Writes a flow from a click-through or a drive     |
 | `rehearse clean`                            | Removes old base checkouts, runs and comparisons  |
 | `rehearse validate <schema> [file]`         | Checks a file or stdin against a schema in v1     |
 | `rehearse mcp`                              | Serves list, compare, drive, announce over MCP    |

@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import type { Command } from './command.ts';
 import { checkoutOf, manifestOf, said } from './command.ts';
 import {
+  addToWalk,
+  beginWalk,
   failed,
   driveArgv,
   exitOf,
@@ -13,6 +15,7 @@ import {
   VERBS,
   forgetDriving,
   readDriving,
+  walked,
   writeDriving,
   type DriveResult,
   type Verb,
@@ -107,12 +110,16 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
           running = [...running, r];
           if (world) await applyWorld(m, world, 'add', checkout, baseVars(m, checkout, running));
         }
-        writeDriving(m.dir, {
+        const since = new Date().toISOString();
+        writeDriving(m.dir, { driver: 'service', service: svc.name, checkout, started: !already, since });
+        beginWalk(m.dir, {
           driver: 'service',
           service: svc.name,
-          checkout,
-          started: !already,
-          since: new Date().toISOString(),
+          piece: null,
+          world,
+          person: null,
+          start: null,
+          since,
         });
         const person = options.as ?? null;
         return answer({
@@ -170,6 +177,15 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
           failed('start', at, 'crashed', `The browser didn't start${said2 ? `: ${said2}` : '.'}`),
         );
       }
+      beginWalk(m.dir, {
+        driver: 'browser',
+        service: options.piece ? null : (name ?? null),
+        piece: options.piece ?? null,
+        world: options.world ?? m.defaults.world,
+        person: options.as ?? m.defaults.person,
+        start: options.start ?? null,
+        since: new Date().toISOString(),
+      });
       return answer({
         v: 1,
         ok: true,
@@ -242,8 +258,13 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
         timeoutMs: 120_000,
       });
       try {
-        const r = JSON.parse(ran.stdout.trim().split('\n').at(-1) ?? '') as object;
-        return answer({ v: 1, driver: 'service', ...r } as DriveResult);
+        const r = {
+          v: 1,
+          driver: 'service',
+          ...(JSON.parse(ran.stdout.trim().split('\n').at(-1) ?? '') as object),
+        };
+        addToWalk(m.dir, walked(command, (r as DriveResult).ok === true, false));
+        return answer(r as DriveResult);
       } catch {
         return answer(
           failed(

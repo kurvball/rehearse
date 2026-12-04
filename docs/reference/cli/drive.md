@@ -16,7 +16,7 @@ steps:
     says: 'Presses one key, named as Playwright names it: `Enter`, `Escape`, `Meta+k`, `ControlOrMeta+j`.'
   fill:
     added: 0.3.0
-    says: "Fills a field by its name. Rehearse's browser only: a service's own driver refuses it."
+    says: "Fills a field by its name; in a select, chooses the option with that label. Rehearse's browser only: a service's own driver refuses it."
   snapshot:
     added: 0.3.0
     says: 'Prints the accessibility tree: of the whole page, or of the one element named.'
@@ -84,7 +84,9 @@ five names close to it. When more than one element matches, give `--role`.
   with the person's [`browser`](/reference/manifest/#people) entry, fixes the clock at 2026-01-15T12:00:00Z, and opens
   `--start`. It waits up to 120 seconds; its log is `.rehearse/logs/drive.log`.
 
-One drive runs at a time per manifest.
+One drive runs at a time per manifest. Each step it takes is kept in `.rehearse/drive-steps.jsonl` until the next
+`start`, without the text of a step typed into a password field, so [`record --from-drive`](#record) can write the walk
+as a flow.
 
 Every step answers in the [`drive`](/reference/json/#drive) shape, even a usage error: `{ok, command, ms, file, tree}`
 or `{ok: false, command, ms, failure, says}`, plus `v` and `driver`. A refusal outside the steps, such as a manifest

@@ -37,7 +37,8 @@ The skill walks an agent through seven steps, each through the MCP tool when the
 5. **Announce** what the change meant to change, before it pushes: `rehearse announce --draft` proposes the entries,
    the agent rewrites each why as the reason, and writes them in the changeset it adds or in
    `.rehearse/announce.yaml`.
-6. **Drive** the product one step at a time with `rehearse drive`.
+6. **Drive** the product one step at a time with `rehearse drive`, and save a walk worth keeping as a flow with
+   `rehearse record --from-drive`.
 7. **Show a person** with `rehearse open`.
 
 It adds three rules: never print a token from `rehearse people --json`; run one comparison at a time; stop what you

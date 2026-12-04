@@ -128,4 +128,5 @@ a change to the checkout.
 | `scratch/`                 | Each running service's scratch folder.                                      |
 | `logs/`                    | Each service's output (`<name>@<hash>.log`), `drive.log`, `stage.log`.      |
 | `stage.json`, `drive.json` | The running stage and the running drive.                                    |
+| `drive-steps.jsonl`        | The steps of the current or latest drive, for `record --from-drive`.        |
 | `tries.jsonl`              | Each Works or Doesn't said on the stage.                                    |

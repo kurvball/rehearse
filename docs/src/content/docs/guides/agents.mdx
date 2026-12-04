@@ -249,6 +249,20 @@ A driver signs in as no one, and takes no `fill`. See
 
 `drive start --piece '<id>'` opens a piece's canvas instead, with no service.
 
+### Save the walk as a flow
+
+A walk that shows something worth keeping becomes a flow with one more command. `rehearse record --from-drive` writes
+the steps the current or latest drive took, and the flow then runs with `rehearse run` and compares like any other.
+
+```text title="Terminal"
+$ rehearse record flows/two-pens.flow.yaml --from-drive --json
+{"v":1,"file":"/work/web/flows/two-pens.flow.yaml","from":"drive","replaced":false,"steps":[{"fill":"Search","with":"pens"},{"click":"Add to basket"},{"click":"Add to basket"},{"snapshot":"Basket","role":"status"}],"warnings":[]}
+```
+
+It keeps each click, fill, type and key that worked, and each `snapshot --name` as a step that checks the element is
+there. It leaves out failed steps and looks. A step typed into a password field is written as `<password>`, with a
+warning at its line: write the password the flow uses there. See [Record a flow](/guides/flows/#record-a-flow).
+
 ## Give the agent the skill
 
 Rehearse ships a skill for agents at `skill/rehearse/SKILL.md`. It teaches each step through the MCP tool or the
@@ -259,7 +273,7 @@ command with `--json`, in order:
 3. writing each kind of scenario, with an example of each;
 4. running one, then comparing, and what to do for each verdict;
 5. announcing what you meant to change, before you push;
-6. driving the product step by step;
+6. driving the product step by step, and saving the walk as a flow (`record --from-drive`);
 7. showing a person (`open`);
 
 and three rules: never print, log or commit a token from `rehearse people --json`; run one comparison at a time;

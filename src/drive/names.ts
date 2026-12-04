@@ -33,6 +33,13 @@ export function namedIn(snapshot: string): Named[] {
   return named;
 }
 
+export type Picked = 'one' | 'none' | 'many';
+
+export function pickedIn(tree: string, name: string, role: string | null): Picked {
+  const { found } = findNamed(namedIn(tree), name, role);
+  return found;
+}
+
 export type Found =
   { found: 'one'; one: Named } | { found: 'none'; near: Named[] } | { found: 'many'; many: Named[] };
 

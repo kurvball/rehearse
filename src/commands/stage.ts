@@ -19,6 +19,7 @@ function staticCopy(dir: string, args: Args, ctx: Context): Said {
   const copy = writeStaticCopy(m, path.resolve(ctx.cwd, dir), {
     head: checkoutOf(m, null, ctx.cwd),
     base: one(args, 'base') ?? m.base,
+    cwd: ctx.cwd,
   });
   return said(
     copy,

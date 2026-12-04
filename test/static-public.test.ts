@@ -20,6 +20,22 @@ const ROOT = path.join(import.meta.dirname, '..');
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const contentHash = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex').slice(0, 16);
 
+const ANYONES_HOME: readonly (readonly [string, string])[] = [
+  ['HOME=/home/alice', 'HOME=~'],
+  ['cd /home/alice && ls', 'cd ~ && ls'],
+  ['-I/home/alice/include', '-I~/include'],
+  ['{"stack":"Error\\n/home/alice/proj/x.js"}', '{"stack":"Error\\n~/proj/x.js"}'],
+  ['C:\\\\Users\\\\alice\\\\proj', '~\\\\proj'],
+  ['c:\\users\\alice', '~'],
+  ['/users/alice/x', '~/x'],
+  ['/root/x and /root', '~/x and ~'],
+  ['/rooted/x and the route /home', '/rooted/x and the route /home'],
+  ['/mnt/c/Users/alice/x and /c/Users/alice/x', '~/x and ~/x'],
+  ['/var/home/alice/x, /export/home/alice and /data/home/alice/x', '~/x, ~ and ~/x'],
+  ['\\/home\\/alice\\/x', '~\\/x'],
+  ['%2Fhome%2Falice%2Fx and %2FUsers%2Falice', '~%2Fx and ~'],
+];
+
 interface Row {
   id: string;
   data: string;
@@ -76,12 +92,18 @@ function observationIn(own: string, name: string, observed: object, artifacts: o
     JSON.stringify({
       v: 1,
       ok: true,
-      failures: [],
-      broke: null,
+      scenario: refOf(name, 'file'),
+      checkout: { path: own, ref: null, commit: null, dirty: false },
       world: null,
       person: null,
+      standins: [],
+      failures: [],
+      broke: null,
       observed,
       artifacts,
+      ms: 1,
+      at: '2026-12-04T00:00:00.000Z',
+      rehearse: '1.6.0',
     }),
   );
   return file;
@@ -89,6 +111,7 @@ function observationIn(own: string, name: string, observed: object, artifacts: o
 
 let own: string;
 let outside: string;
+let knownFolders: (readonly [string, string])[];
 
 beforeAll(() => {
   if (!existsSync(path.join(ROOT, 'dist', 'stage', 'client', 'client', 'static.js')))
@@ -100,8 +123,8 @@ beforeAll(() => {
         'rehearse.yaml': 'base: main\n',
         '.gitignore': '.rehearse\n.env\n',
         '.env': 'TOKEN=never-published\n',
-        'page.html': '<script>alert(1)</script>\n',
-        '.rehearse/runs/r1/step-1.png': PNG.toString('latin1'),
+        'notes.md': 'A placeholder.\n',
+        'staged.md': 'A placeholder.\n',
         '.rehearse/runs/r1/fake.png': '<svg onload="alert(1)"/>',
         '.rehearse/logs/stage.log': 'a log line for no one\n',
       },
@@ -109,11 +132,24 @@ beforeAll(() => {
     ),
   );
   writeFileSync(path.join(own, '.rehearse', 'runs', 'r1', 'step-1.png'), PNG);
+  writeFileSync(
+    path.join(own, 'page.html'),
+    `<script>alert(1)</script>\n<!-- built in /home/alice/site from ${own}/src -->\n`,
+  );
   gitIn(own, 'init', '-q', '-b', 'main');
   gitIn(own, 'add', '-A');
   gitIn(own, 'commit', '-qm', 'A page');
+  writeFileSync(path.join(own, 'notes.md'), 'An unstaged secret.\n');
+  writeFileSync(path.join(own, 'staged.md'), 'A staged secret.\n');
+  gitIn(own, 'add', 'staged.md');
+  knownFolders = [
+    [`${own.replaceAll('/', '\\/')}\\/page.html`, '{{checkout}}\\/page.html'],
+    [encodeURIComponent(`${own}/page.html`), '{{checkout}}%2Fpage.html'],
+    [`${homedir().replaceAll('/', '\\/')}\\/.npmrc`, '~\\/.npmrc'],
+    [`${homedir()}/.npmrc and ${own}/page.html`, '~/.npmrc and {{checkout}}/page.html'],
+  ];
   const runs = path.join(own, '.rehearse', 'runs', 'r1');
-  const flow = observationIn(own, 'buy', { kind: 'flow', steps: [] }, [
+  const flow = observationIn(own, 'buy', { kind: 'flow', driver: 'browser', steps: [] }, [
     { kind: 'screenshot', path: path.join(runs, 'step-1.png'), label: 'step 1' },
     { kind: 'screenshot', path: path.join(runs, 'fake.png'), label: 'step 2' },
     { kind: 'screenshot', path: path.join(own, '.rehearse', 'logs', 'stage.log'), label: 'step 3' },
@@ -125,12 +161,15 @@ beforeAll(() => {
     'report',
     {
       kind: 'file',
-      log: `read ${homedir()}/.npmrc, then /home/someone/app.js and ${own}/page.html, from the route /home`,
+      exit: 0,
+      outputs: [],
+      log: [...ANYONES_HOME, ...knownFolders].map(([said]) => said).join('\n'),
     },
-    [
-      { kind: 'input', path: path.join(own, 'page.html'), label: 'Input' },
-      { kind: 'input', path: path.join(own, '.env'), label: 'Input' },
-    ],
+    ['page.html', '.env', 'notes.md', 'staged.md'].map((f) => ({
+      kind: 'input',
+      path: path.join(own, f),
+      label: 'Input',
+    })),
   );
   writeFileSync(
     path.join(own, '.rehearse', 'compare', 'latest-partial.json'),
@@ -147,62 +186,77 @@ beforeAll(() => {
   );
 });
 
+const copied = async (): Promise<{ into: string; details: Detail[]; line: string }> => {
+  const into = path.join(scratch(), 'copy');
+  const said = await cli(own, 'stage', '--static', into, '--json');
+  expect(said.json, JSON.stringify(said.json)).toMatchObject({ v: 1, dir: into });
+  const index = JSON.parse(readFileSync(path.join(into, 'data', 'index.json'), 'utf8')) as {
+    line: string;
+    scenarios: Row[];
+  };
+  const details = index.scenarios.map(
+    (r) => JSON.parse(readFileSync(path.join(into, r.data), 'utf8')) as Detail,
+  );
+  return { into, details, line: index.line };
+};
+
 describe('what a public static copy holds', () => {
-  it('copies a tracked input as plain text and a real screenshot from a run, and nothing untracked, logged, outside or posing as an image', async () => {
+  it('copies an unchanged tracked input as plain text and a real screenshot from a run, and nothing untracked, changed, logged, outside or posing as an image', async () => {
     const into = path.join(scratch(), 'copy');
     const said = await cli(own, 'stage', '--static', into, '--json');
     meets('static', said.json);
     expect(said.json).toMatchObject({ comparison: 'partial', scenarios: 3, artifacts: 2 });
-    const index = JSON.parse(readFileSync(path.join(into, 'data', 'index.json'), 'utf8')) as {
-      line: string;
-      scenarios: Row[];
-    };
-    const [bought, reported] = index.scenarios.map(
-      (r) => JSON.parse(readFileSync(path.join(into, r.data), 'utf8')) as Detail,
-    );
+    const { details } = await copied();
+    const [bought, reported] = details;
     expect(bought!.head!.artifacts).toEqual([
-      {
-        kind: 'screenshot',
-        path: `data/files/${contentHash(PNG)}/step-1.png`,
-        label: 'step 1',
-      },
+      { kind: 'screenshot', path: `data/files/${contentHash(PNG)}/step-1.png`, label: 'step 1' },
     ]);
-    expect(readFileSync(path.join(into, bought!.head!.artifacts[0]!.path))).toEqual(PNG);
     expect(reported!.head!.artifacts).toEqual([
       {
         kind: 'input',
-        path: `data/files/${contentHash(readFileSync(path.join(own, 'page.html')))}/page.html.txt`,
+        path: expect.stringMatching(/^data\/files\/[0-9a-f]{16}\/page\.html\.txt$/),
         label: 'Input',
         name: 'page.html',
       },
     ]);
-    const published = everyFileIn(path.join(into, 'data', 'files'));
-    expect(published.every((f) => /\.(png|txt)$/.test(f))).toBe(true);
     for (const f of everyFileIn(path.join(into, 'data'))) {
       const text = readFileSync(f, 'utf8');
-      for (const never of ['not for the page', 'never-published', 'a log line for no one', 'onload'])
+      for (const never of [
+        'not for the page',
+        'never-published',
+        'An unstaged secret',
+        'A staged secret',
+        'a log line for no one',
+        'onload',
+      ])
         expect(text, f).not.toContain(never);
     }
   });
 
-  it('turns the home folder, the checkouts and anyone’s home into placeholders, in what ran, in why one didn’t, and in the line', async () => {
-    const into = path.join(scratch(), 'copy');
-    await cli(own, 'stage', '--static', into, '--json');
-    const index = JSON.parse(readFileSync(path.join(into, 'data', 'index.json'), 'utf8')) as {
-      line: string;
-      scenarios: Row[];
-    };
-    const [, reported, notRun] = index.scenarios.map(
-      (r) => JSON.parse(readFileSync(path.join(into, r.data), 'utf8')) as Detail,
+  it('keeps an image as it is, and scrubs a file published as text, naming its folder by what it publishes', async () => {
+    const { into, details } = await copied();
+    const [bought, reported] = details;
+    expect(readFileSync(path.join(into, bought!.head!.artifacts[0]!.path))).toEqual(PNG);
+    const page = path.join(into, reported!.head!.artifacts[0]!.path);
+    expect(readFileSync(page, 'utf8')).toBe(
+      '<script>alert(1)</script>\n<!-- built in ~/site from {{checkout}}/src -->\n',
     );
-    expect(index.line).toBe("The base didn't come up (prepare): ~/.cache/pnpm failed");
-    expect(reported!.head!.observed.log).toBe(
-      'read ~/.npmrc, then ~/app.js and {{checkout}}/page.html, from the route /home',
-    );
-    expect(notRun!.notRun).toEqual([
+    expect(path.basename(path.dirname(page))).toBe(contentHash(readFileSync(page)));
+  });
+
+  it('turns anyone’s home, the home folder and the checkouts, however they are written, into placeholders', async () => {
+    const { details } = await copied();
+    const log = details[1]!.head!.observed.log!.split('\n');
+    expect(log).toEqual([...ANYONES_HOME, ...knownFolders].map(([, shown]) => shown));
+  });
+
+  it('turns paths into placeholders in why a scenario didn’t run and in the line too', async () => {
+    const { into, details, line } = await copied();
+    expect(line).toBe("The base didn't come up (prepare): ~/.cache/pnpm failed");
+    expect(details[2]!.notRun).toEqual([
       { side: 'head', step: 'up', says: "web runs in {{checkout}}/apps/web, which isn't there." },
     ]);
-    for (const f of everyFileIn(path.join(into, 'data')).filter((x) => x.endsWith('.json'))) {
+    for (const f of everyFileIn(path.join(into, 'data'))) {
       const text = readFileSync(f, 'utf8');
       expect(text, f).not.toContain(own);
       expect(text, f).not.toContain(homedir());
@@ -218,14 +272,37 @@ describe('what a public static copy holds', () => {
     expect(existsSync(into)).toBe(false);
   });
 
-  it('leaves an earlier copy as it was when the page isn’t built', async () => {
+  it('refuses an observation of the wrong shape before it touches the folder', async () => {
+    const broken = realpathSync(scratch({ 'rehearse.yaml': 'base: main\n' }));
+    const observation = path.join(broken, '.rehearse', 'compare', 'then', 'head', 'x.json');
+    mkdirSync(path.dirname(observation), { recursive: true });
+    writeFileSync(observation, JSON.stringify({ v: 1, ok: true, artifacts: 5 }));
+    writeFileSync(
+      path.join(broken, '.rehearse', 'compare', 'latest.json'),
+      JSON.stringify(
+        comparisonIn(broken, {
+          scenarios: [{ id: 'x.rehearse.yaml', kind: 'file', head: observation }],
+          notRun: 'It didn’t come up.',
+          line: '1 new',
+        }),
+      ),
+    );
     const into = path.join(scratch(), 'copy');
-    expect((await cli(own, 'stage', '--static', into, '--json')).code).toBe(0);
+    const said = await cli(broken, 'stage', '--static', into, '--json');
+    expect(said.code).toBe(1);
+    expect(said.json).toMatchObject({ error: { code: 'no_comparison' } });
+    expect((said.json as { error: { says: string } }).error.says).toContain(observation);
+    expect(existsSync(into)).toBe(false);
+  });
+
+  it('leaves an earlier copy as it was when the page isn’t built', async () => {
+    const { into } = await copied();
     const before = everyFileIn(into).map((f) => [f, readFileSync(f, 'utf8')]);
     expect(() =>
       writeStaticCopy(loadManifest(path.join(own, 'rehearse.yaml')), into, {
         head: own,
         base: 'main',
+        cwd: own,
         page: scratch(),
       }),
     ).toThrow("The stage's page isn't built");

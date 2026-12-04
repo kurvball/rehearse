@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { Compared, Comparison } from '../compare/index.ts';
+import { locate } from '../git/index.ts';
 
 export interface WholeComparison {
   at: number;
@@ -28,14 +29,31 @@ const modifiedAt = (file: string): number => {
   }
 };
 
-export const ofThisHeadAndBase = (c: Comparison, head: string, baseRef: string): boolean =>
-  path.resolve(c.head.checkout.path) === path.resolve(head) && c.base.checkout.ref === baseRef;
+export interface BaseAsked {
+  ref: string;
+  folder: string | null;
+}
 
-export function lastCompared(compareDir: string, head: string, baseRef: string): LastCompared {
+export function baseAsked(repo: string, ref: string, cwd: string): BaseAsked {
+  try {
+    const found = locate(repo, ref, cwd);
+    return { ref, folder: 'folder' in found ? found.folder : null };
+  } catch {
+    return { ref, folder: null };
+  }
+}
+
+export const ofThisHeadAndBase = (c: Comparison, head: string, base: BaseAsked): boolean =>
+  path.resolve(c.head.checkout.path) === path.resolve(head) &&
+  (base.folder === null
+    ? c.base.checkout.ref === base.ref
+    : c.base.checkout.ref === null && path.resolve(c.base.checkout.path) === path.resolve(base.folder));
+
+export function lastCompared(compareDir: string, head: string, base: BaseAsked): LastCompared {
   const readIfOfThisHeadAndBase = (file: string): Comparison | null => {
     try {
       const c = JSON.parse(readFileSync(file, 'utf8')) as Comparison;
-      return ofThisHeadAndBase(c, head, baseRef) ? c : null;
+      return ofThisHeadAndBase(c, head, base) ? c : null;
     } catch {
       return null;
     }

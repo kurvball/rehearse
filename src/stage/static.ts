@@ -19,9 +19,16 @@ import type { CheckoutInfo, Observation } from '../run/index.ts';
 import type { ScenarioRef } from '../scenarios/index.ts';
 import { validate } from '../schema.ts';
 import { stateDir } from '../services/index.ts';
-import { ofThisHeadAndBase } from './compared.ts';
+import { baseAsked, ofThisHeadAndBase, type BaseAsked } from './compared.ts';
 import { BUILT_PAGE } from './files.ts';
-import { anImage, asPlainText, manifestPlaceholder, placeholdersFor, publishableFrom } from './public.ts';
+import {
+  anImage,
+  asPlainText,
+  manifestPlaceholder,
+  placeholdersFor,
+  publishableFrom,
+  textScrubbed,
+} from './public.ts';
 
 export interface StaticCopy {
   v: 1;
@@ -38,7 +45,13 @@ export interface StaticCopy {
 export interface StaticOptions {
   head: string;
   base: string;
+  cwd: string;
   page?: string;
+}
+
+interface Publish {
+  to: string;
+  bytes: Buffer | null;
 }
 
 interface Chosen {
@@ -64,15 +77,13 @@ const COMPARISONS = [
 const shortHash = (text: string | Buffer): string =>
   createHash('sha256').update(text).digest('hex').slice(0, 16);
 
-const contentHash = (file: string): string => shortHash(readFileSync(file));
-
 export const headWords = (head: CheckoutInfo): string =>
   `${head.commit ? head.commit.slice(0, 8) : (head.ref ?? path.basename(head.path))}${head.dirty ? ' + changes' : ''}`;
 
 export const baseWords = (base: CheckoutInfo): string =>
-  `${base.ref ?? 'the base'}${base.commit ? `@${base.commit.slice(0, 8)}` : ''}`;
+  `${base.ref ?? base.path}${base.commit ? `@${base.commit.slice(0, 8)}` : ''}`;
 
-function chosenComparison(m: Manifest, head: string, base: string): Chosen {
+function chosenComparison(m: Manifest, head: string, base: BaseAsked): Chosen {
   const found: Chosen[] = [];
   let unreadable: string | null = null;
   let ofAnother = false;
@@ -104,7 +115,7 @@ function chosenComparison(m: Manifest, head: string, base: string): Chosen {
     unreadable
       ? `${unreadable}: run rehearse compare again.`
       : ofAnother
-        ? `The latest comparison isn't of this checkout with ${base}: run rehearse compare --base ${base} here, or give --static the --base it compared with.`
+        ? `The latest comparison isn't of this checkout with ${base.ref}: run rehearse compare --base ${base.ref} here, or give --static the --base it compared with.`
         : 'There is no comparison to copy yet: run rehearse compare first, then rehearse stage --static again.',
   );
 }
@@ -142,12 +153,12 @@ function readiedFolder(dir: string): void {
   for (const own of WRITTEN_BY_AN_EARLIER_COPY) rmSync(path.join(dir, own), { recursive: true, force: true });
 }
 
-function artifactsToPublish(m: Manifest, c: Comparison) {
+function artifactsToPublish(m: Manifest, c: Comparison, placed: (text: string) => string) {
   const publishable = publishableFrom({
     state: stateDir(m.dir),
     checkouts: [c.head.checkout.path, c.base.checkout.path],
   });
-  const copies = new Map<string, string>();
+  const copies = new Map<string, Publish>();
   const published = (a: Artifact): Artifact[] => {
     if (!ARTIFACTS_THE_PAGE_SHOWS.has(a.kind)) return [];
     const real = publishable(a.path);
@@ -155,24 +166,36 @@ function artifactsToPublish(m: Manifest, c: Comparison) {
     const name = path.basename(a.path);
     const image = anImage(name, real);
     if (a.kind === 'screenshot' && !image) return [];
-    let at = copies.get(real);
-    if (!at) {
-      at = `data/files/${contentHash(real)}/${image ? name : asPlainText(name)}`;
-      copies.set(real, at);
+    let copy = copies.get(real);
+    if (!copy) {
+      const bytes = image ? null : textScrubbed(readFileSync(real), placed);
+      copy = {
+        to: `data/files/${shortHash(bytes ?? readFileSync(real))}/${image ? name : asPlainText(name)}`,
+        bytes,
+      };
+      copies.set(real, copy);
     }
-    return [{ ...a, path: at, ...(!image && { name }) }];
+    return [{ ...a, path: copy.to, ...(!image && { name }) }];
   };
   return { published, copies };
 }
 
-const readObservation = (file: string | null | undefined): Observation | null => {
-  if (!file) return null;
+function readObservation(file: string | null | undefined): Observation | null {
+  if (!file || !existsSync(file)) return null;
+  let read: unknown;
   try {
-    return JSON.parse(readFileSync(file, 'utf8')) as Observation;
+    read = JSON.parse(readFileSync(file, 'utf8'));
   } catch {
-    return null;
+    throw new RehearseError('no_comparison', `${file} isn't JSON: run rehearse compare again.`);
   }
-};
+  const invalid = validate('observation', read);
+  if (invalid.length > 0)
+    throw new RehearseError(
+      'no_comparison',
+      `${file} isn't an observation Rehearse can read (${invalid[0]!.says}): run rehearse compare again.`,
+    );
+  return read as Observation;
+}
 
 const shownRef = (s: ScenarioRef) => ({
   id: s.id,
@@ -195,7 +218,7 @@ const shownComparison = (e: Compared) => ({
 });
 
 export function writeStaticCopy(m: Manifest, dir: string, o: StaticOptions): StaticCopy {
-  const { kind, at, comparison: c } = chosenComparison(m, o.head, o.base);
+  const { kind, at, comparison: c } = chosenComparison(m, o.head, baseAsked(o.head, o.base, o.cwd));
   const page = o.page ?? BUILT_PAGE;
   const html = builtPage(page);
   const placed = placeholdersFor([
@@ -203,12 +226,12 @@ export function writeStaticCopy(m: Manifest, dir: string, o: StaticOptions): Sta
     [c.base.checkout.path, '{{checkout}}'],
     [c.head.checkout.path, '{{checkout}}'],
   ]);
-  const { published, copies } = artifactsToPublish(m, c);
+  const { published, copies } = artifactsToPublish(m, c, placed);
   const shown = (ob: Observation | null) =>
     ob && {
       ok: ob.ok,
       failures: ob.failures,
-      broke: ob.broke,
+      broke: ob.broke ?? null,
       observed: ob.observed,
       artifacts: (ob.artifacts ?? []).flatMap(published),
     };
@@ -250,7 +273,7 @@ export function writeStaticCopy(m: Manifest, dir: string, o: StaticOptions): Sta
       commit: c.head.checkout.commit,
       dirty: c.head.checkout.dirty,
     },
-    base: { ref: c.base.checkout.ref ?? m.base, commit: c.base.checkout.commit },
+    base: { ref: c.base.checkout.ref, commit: c.base.checkout.commit },
     line: placed(c.line),
     comparedAt: at.toISOString(),
     comparison: kind,
@@ -270,16 +293,17 @@ export function writeStaticCopy(m: Manifest, dir: string, o: StaticOptions): Sta
   mkdirSync(path.join(dir, 'data', 'scenarios'), { recursive: true });
   for (const d of details) writeFileSync(path.join(dir, d.data), `${JSON.stringify(d.detail)}\n`);
   writeFileSync(path.join(dir, 'data', 'index.json'), `${JSON.stringify(index)}\n`);
-  for (const [real, to] of copies) {
-    mkdirSync(path.dirname(path.join(dir, to)), { recursive: true });
-    copyFileSync(real, path.join(dir, to));
+  for (const [real, copy] of copies) {
+    mkdirSync(path.dirname(path.join(dir, copy.to)), { recursive: true });
+    if (copy.bytes) writeFileSync(path.join(dir, copy.to), copy.bytes);
+    else copyFileSync(real, path.join(dir, copy.to));
   }
   return {
     v: 1,
     dir,
     comparison: kind,
     comparedAt: at.toISOString(),
-    base: { ...c.base.checkout, ref: c.base.checkout.ref ?? m.base },
+    base: c.base.checkout,
     head: c.head.checkout,
     line: c.line,
     scenarios: details.length,

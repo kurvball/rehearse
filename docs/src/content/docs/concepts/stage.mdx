@@ -148,8 +148,8 @@ Serve the folder with any static file server; a browser won't run it opened from
 ```
 
 It copies the newer of the comparison of every scenario (`.rehearse/compare/latest.json`) and the comparison of a
-few (`latest-partial.json`), of those that compare this checkout with the base. Give it the `--base` you gave
-`rehearse compare`, when it isn't the manifest's `base`.
+few (`latest-partial.json`), of those that compare this checkout with the base: newer by when the file was written.
+Give it the `--base` you gave `rehearse compare`, a ref or a folder, when it isn't the manifest's `base`.
 
 Every address in it is relative, so it works under any path: GitHub Pages under `/pr-12/`, any static host, or a
 downloaded artifact served by `python3 -m http.server`. A browser won't run it from `file://`.
@@ -171,13 +171,15 @@ It can't do what needs Rehearse behind it:
 A preview a CI job publishes may be public, so the copy holds only what the page shows, and no more:
 
 - no person's token: Rehearse scrubs them from what it observes;
-- no local path: the checkouts become `{{checkout}}`, and a home folder becomes `~`, wherever a run, a failure or a
-  line names them;
-- no file git doesn't track: an input is copied only when git tracks it, and from `.rehearse` only what a run made,
-  never a log;
+- no local path: the checkouts become `{{checkout}}`, and a home folder becomes `~`, however it is written, wherever
+  a run, a failure, a line or a file it publishes as text names them;
+- no file as it isn't committed: an input is copied only when git tracks it and it is unchanged, and from `.rehearse`
+  only what a run made, never a log;
 - nothing that runs: only a PNG, JPEG, WebP or GIF is copied as it is, and any other file as plain text.
 
-Still, a scenario whose observation shouldn't be seen shouldn't be compared where its preview is published.
+A pattern can't catch everything: a home folder whose name has a space in it keeps part of its name. Read a copy made
+on your own machine before you publish it, and don't compare a scenario whose observation shouldn't be seen where its
+preview is published. [The CLI reference](/reference/cli/#a-static-copy) lists what the copy changes.
 
 ## Later kinds
 

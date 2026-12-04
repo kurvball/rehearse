@@ -8,7 +8,7 @@ const line = h('span', { class: 'line', id: 'line' });
 const copyNotice = staticCopy ? h('p', { class: 'copy', role: 'note' }) : null;
 
 const baseWords = (i: Index): string =>
-  `${i.base.ref}${i.base.commit ? `@${i.base.commit.slice(0, 8)}` : ''}`;
+  `${i.base.ref ?? 'a folder'}${i.base.commit ? `@${i.base.commit.slice(0, 8)}` : ''}`;
 const headWords = (i: Index): string =>
   `${i.head.commit ? i.head.commit.slice(0, 8) : (i.head.ref ?? i.head.path)}${i.head.dirty ? ' + changes' : ''}`;
 

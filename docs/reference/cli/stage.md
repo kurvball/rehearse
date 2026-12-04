@@ -84,8 +84,10 @@ Serve the folder with any static file server; a browser won't run it opened from
 
 It copies the newer of `.rehearse/compare/latest.json`, the comparison of every scenario, and `latest-partial.json`,
 the comparison of a few, of those that compare this checkout with the base: `--base`, or the manifest's `base`, as
-`compare` was given it. In CI, give both the same `--base`, such as `origin/main`. Of the live stage's flags it takes
-only `--base`: compare as you want it first. The folder holds:
+`compare` was given it. A ref matches by its name; a folder, such as `--base ../other`, by the folder it names. Newer
+means the file was written later: a comparison doesn't record when it was made. In CI, give both the same `--base`,
+such as `origin/main`. Of the live stage's flags it takes only `--base`: compare as you want it first. The folder
+holds:
 
 | Path                    | What it holds                                                                       |
 | ----------------------- | ----------------------------------------------------------------------------------- |
@@ -98,22 +100,30 @@ only `--base`: compare as you want it first. The folder holds:
 Every address in it is relative. A pull request's preview may be public, so the copy holds only what the page shows.
 Rehearse already scrubs tokens from what it observes, and the copy also:
 
-- turns every path in what ran, in why a scenario didn't run, and in the line into a placeholder: the checkouts and
-  the manifest's folder become `{{checkout}}` or `{{manifest}}`, and the home folder, or any `/home/<name>/`,
-  `/Users/<name>/` or `C:\Users\<name>\`, becomes `~`;
-- copies an input only when git tracks it in the checkout it is in, never an untracked or ignored file such as
-  `.env`, and copies from `.rehearse` only what a run made under `runs/`, never a log;
+- turns every path in what ran, in why a scenario didn't run, in the line and in each file it publishes as text into a
+  placeholder. The checkouts and the manifest's folder become `{{checkout}}` or `{{manifest}}`, and the home folder
+  becomes `~`, however they are written: with `/` or `\`, escaped as in JSON, or percent-encoded. Anyone's home
+  becomes `~` too: `/home/<name>`, `/Users/<name>` (also after `/mnt/c` or `/c`), `/var/home`, `/export/home`
+  and `/data/home`, `/root`, and `C:\Users\<name>`, in any case, with single or doubled backslashes, escaped as in
+  JSON, or percent-encoded;
+- copies an input only when git tracks it in the checkout it is in and it is as committed, with no staged or unstaged
+  change: never an untracked or ignored file such as `.env`, and never a tracked one an overlay or an edit changed.
+  From `.rehearse`, it copies only what a run made under `runs/`, never a log;
 - copies a PNG, JPEG, WebP or GIF as it is, and any other file as plain text, its name ending in `.txt`, so an `.html`
   or an `.svg` never runs at the preview's address. A screenshot that isn't an image is left out.
+
+A pattern can't catch everything. A name with a space in it, such as `/Users/John Smith/`, keeps its second word, and
+a path written another way, such as in a base64 blob, stays as it is. Read a copy made on your own machine before you
+publish it.
 
 Written into a folder an earlier copy wrote, it replaces that copy and keeps any other file there. It reads and checks
 everything it needs first, so a refusal leaves the folder as it was. Write it outside the checkout, or into a folder
 git ignores: Rehearse counts an untracked folder as part of the change.
 
 With `--json`, it prints one [`static`](/reference/json/#static) object instead of `stage`. It exits 1 with the code
-`no_comparison` when there is no comparison of this checkout with the base, or none it can read, `exists` when the
-folder holds files an earlier copy didn't write, and `stage` when Rehearse's page isn't built. It exits 2 when it is
-given a flag only the live stage takes.
+`no_comparison` when there is no comparison of this checkout with the base, or none it can read with its observations,
+`exists` when the folder holds files an earlier copy didn't write, and `stage` when Rehearse's page isn't built. It
+exits 2 when it is given a flag only the live stage takes.
 
 ### The stage's API
 

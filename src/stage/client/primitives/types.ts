@@ -60,7 +60,7 @@ export interface Row {
 
 export interface Index {
   head: { path: string; ref?: string | null; commit: string | null; dirty: boolean };
-  base: { ref: string; commit: string | null };
+  base: { ref: string | null; commit: string | null };
   line: string | null;
   scenarios: Row[];
   people: string[];

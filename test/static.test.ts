@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -171,6 +171,24 @@ describe('rehearse stage --static', () => {
     const live = await cli(repo, 'stage', '--static', out, '--port', '4401', '--json');
     expect(live.code).toBe(2);
     expect(live.json).toMatchObject({ error: { code: 'usage' } });
+  });
+
+  it('copies a comparison whose base is a folder, given to --static as it was to compare', async () => {
+    const again = shop();
+    const base = scratch();
+    cpSync(path.join(ROOT, 'test', 'fixtures', 'shop', 'base'), base, { recursive: true });
+    await cli(again, 'compare', '--base', base, '--json');
+    const said = await cli(
+      again,
+      'stage',
+      '--static',
+      path.join(scratch(), 'copy'),
+      '--base',
+      base,
+      '--json',
+    );
+    meets('static', said.json);
+    expect(said.json).toMatchObject({ comparison: 'whole', base: { path: base, ref: null } });
   });
 
   it('copies the newer of the whole and the partial comparison, only of this checkout and the base it is given', async () => {

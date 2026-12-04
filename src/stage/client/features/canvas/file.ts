@@ -1,4 +1,4 @@
-import { fileUrl } from '../../client/index.ts';
+import { fileUrl, staticCopy } from '../../client/index.ts';
 import { h, type Observation } from '../../primitives/index.ts';
 import type { View } from './context.ts';
 import { differencesOrCompare, failuresOf, markLinesNotIn, pretty, sideObs } from './parts.ts';
@@ -91,7 +91,17 @@ export const fileView: View = (ctx) => {
           'p',
           { class: 'note' },
           'Input: ',
-          h('a', { href: fileUrl(input.path), target: '_blank' }, input.path.split('/').at(-1) ?? input.path),
+          staticCopy
+            ? h(
+                'a',
+                { href: fileUrl(input.path), type: 'text/plain', rel: 'noopener' },
+                input.name ?? input.path.split('/').at(-1) ?? input.path,
+              )
+            : h(
+                'a',
+                { href: fileUrl(input.path), target: '_blank' },
+                input.path.split('/').at(-1) ?? input.path,
+              ),
         )
       : null,
     failuresOf(o),

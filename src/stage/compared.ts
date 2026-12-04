@@ -28,13 +28,14 @@ const modifiedAt = (file: string): number => {
   }
 };
 
+export const ofThisHeadAndBase = (c: Comparison, head: string, baseRef: string): boolean =>
+  path.resolve(c.head.checkout.path) === path.resolve(head) && c.base.checkout.ref === baseRef;
+
 export function lastCompared(compareDir: string, head: string, baseRef: string): LastCompared {
   const readIfOfThisHeadAndBase = (file: string): Comparison | null => {
     try {
       const c = JSON.parse(readFileSync(file, 'utf8')) as Comparison;
-      return path.resolve(c.head.checkout.path) === path.resolve(head) && c.base.checkout.ref === baseRef
-        ? c
-        : null;
+      return ofThisHeadAndBase(c, head, baseRef) ? c : null;
     } catch {
       return null;
     }

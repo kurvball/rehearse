@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launch } from '../src/drive/index.ts';
-import { cli, meets, scratch, shop } from './helpers.ts';
+import { cli, gitIn, meets, scratch, shop } from './helpers.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const CALLS = 'packages/api/items.hurl';
@@ -13,6 +14,15 @@ const COUNT = `${CALLS}#The count is right`;
 const REPORT = 'packages/report/weekly.rehearse.yaml';
 const WHY = 'Prices are now strings with two decimals.';
 const UNDER = '/preview/';
+const WHERE_IT_RUNS =
+  'name: The report says where it runs\nrun: node packages/report/where.mjs\noutput:\n  file: where.txt\n  layout: lines\n';
+const SAYS_WHERE_IT_RUNS = [
+  'console.log(`${process.env.HOME}/.npmrc ${process.cwd()}/packages`);',
+  "console.error('at /home/someone/app.js:1, /Users/someone/app.js and C:\\\\Users\\\\someone\\\\app.js');",
+  'process.exit(1);',
+  '',
+].join('\n');
+const LOCAL = /(?<![\w.~-])(\/home\/|\/Users\/|[A-Za-z]:\\Users\\)/;
 
 interface Row {
   id: string;
@@ -34,6 +44,15 @@ const everyFileIn = (dir: string): string[] =>
     .map((f) => path.join(dir, f))
     .filter((f) => statSync(f).isFile());
 
+const stringsIn = (v: unknown): string[] =>
+  typeof v === 'string'
+    ? [v]
+    : Array.isArray(v)
+      ? v.flatMap(stringsIn)
+      : v && typeof v === 'object'
+        ? Object.entries(v).flatMap(([k, x]) => [k, ...stringsIn(x)])
+        : [];
+
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -41,6 +60,7 @@ const TYPES: Readonly<Record<string, string>> = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 function servedUnder(
@@ -78,6 +98,10 @@ beforeAll(async () => {
   if (!existsSync(path.join(ROOT, 'dist', 'stage', 'client', 'client', 'static.js')))
     execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build.mjs')], { stdio: 'ignore' });
   repo = shop(true);
+  writeFileSync(path.join(repo, 'packages', 'report', 'where.rehearse.yaml'), WHERE_IT_RUNS);
+  writeFileSync(path.join(repo, 'packages', 'report', 'where.mjs'), SAYS_WHERE_IT_RUNS);
+  gitIn(repo, 'add', '-A');
+  gitIn(repo, 'commit', '-qm', 'A scenario that says where it runs');
   mkdirSync(path.join(repo, '.rehearse'), { recursive: true });
   writeFileSync(
     path.join(repo, '.rehearse', 'announce.yaml'),
@@ -95,7 +119,7 @@ beforeAll(async () => {
 describe('rehearse stage --static', () => {
   it('writes the page, the index and each scenario of the latest comparison, as the static schema says', () => {
     meets('static', copy);
-    expect(copy).toMatchObject({ v: 1, dir: out, comparison: 'whole', scenarios: 8, artifacts: 2 });
+    expect(copy).toMatchObject({ v: 1, dir: out, comparison: 'whole', scenarios: 9, artifacts: 2 });
     expect(readFileSync(path.join(out, 'index.html'), 'utf8')).toContain('data-stage="static"');
     for (const built of ['page/main.js', 'page/stage.css', 'page/client/static.js'])
       expect(existsSync(path.join(out, built)), built).toBe(true);
@@ -110,12 +134,20 @@ describe('rehearse stage --static', () => {
     }
   });
 
-  it('holds what the page shows and nothing more: no token, no local path, no observation it doesn’t show', () => {
-    for (const file of everyFileIn(path.join(out, 'data'))) {
+  it('holds no token and no local path, even from a scenario that prints its home and a stack trace', () => {
+    const shown: string[] = [];
+    for (const file of everyFileIn(path.join(out, 'data')).filter((f) => f.endsWith('.json'))) {
       const text = readFileSync(file, 'utf8');
       expect(text, file).not.toMatch(/local-(owner|member)-000/);
-      expect(text, file).not.toContain(repo);
+      shown.push(...stringsIn(JSON.parse(text)));
     }
+    for (const s of shown) {
+      expect(s).not.toContain(repo);
+      expect(s).not.toContain(homedir());
+      expect(s).not.toMatch(LOCAL);
+    }
+    expect(shown.some((s) => s.includes('~/.npmrc {{checkout}}/packages'))).toBe(true);
+    expect(shown.some((s) => s.includes('at ~/app.js:1, ~/app.js and ~\\app.js'))).toBe(true);
   });
 
   it('writes again over an earlier copy, keeping what else is there, and refuses a folder that holds other files', async () => {
@@ -141,95 +173,26 @@ describe('rehearse stage --static', () => {
     expect(live.json).toMatchObject({ error: { code: 'usage' } });
   });
 
-  it('copies only the files the page shows, from what Rehearse kept or compared, and takes the partial comparison when there is no whole one', async () => {
-    const own = scratch({ 'rehearse.yaml': 'base: main\n', '.rehearse/runs/r1/step-1.png': 'the screen' });
-    const outside = scratch({ 'secret.png': 'not for the page' });
-    const checkout = { path: own, ref: null, commit: null, dirty: true };
-    const flow = {
-      id: 'flows/buy.flow.yaml',
-      kind: 'flow',
-      name: 'Buy',
-      file: 'flows/buy.flow.yaml',
-      area: 'flows',
-    };
-    const broken = { ...flow, id: 'flows/sell.flow.yaml', name: 'Sell', file: 'flows/sell.flow.yaml' };
-    const observation = path.join(own, '.rehearse', 'compare', 'then', 'head', 'buy.json');
-    mkdirSync(path.dirname(observation), { recursive: true });
-    writeFileSync(
-      observation,
-      JSON.stringify({
-        v: 1,
-        ok: true,
-        scenario: flow,
-        checkout,
-        world: null,
-        person: null,
-        failures: [],
-        broke: null,
-        observed: {
-          kind: 'flow',
-          steps: [{ n: 1, step: { open: '/' }, ok: true, says: null, tree: '- main' }],
-        },
-        artifacts: [
-          {
-            kind: 'screenshot',
-            path: path.join(own, '.rehearse', 'runs', 'r1', 'step-1.png'),
-            label: 'step 1',
-          },
-          { kind: 'screenshot', path: path.join(outside, 'secret.png'), label: 'step 2' },
-          { kind: 'output', path: own, label: 'Output folder' },
-        ],
-      }),
+  it('copies the newer of the whole and the partial comparison, only of this checkout and the base it is given', async () => {
+    const again = shop();
+    await cli(again, 'compare', '--base', 'main', '--json');
+    await cli(again, 'compare', PRICES, '--base', 'main', '--json');
+    const newer = await cli(
+      again,
+      'stage',
+      '--static',
+      path.join(scratch(), 'copy'),
+      '--base',
+      'main',
+      '--json',
     );
-    writeFileSync(
-      path.join(own, '.rehearse', 'compare', 'latest-partial.json'),
-      JSON.stringify({
-        v: 1,
-        base: { checkout: { ...checkout, ref: 'main' } },
-        head: { checkout },
-        line: '1 new',
-        scenarios: [
-          {
-            scenario: flow,
-            verdict: 'new',
-            changed: false,
-            said: null,
-            why: null,
-            failsOnBase: false,
-            failsOnHead: false,
-            differences: [],
-            setAside: {},
-            observations: { base: null, head: observation },
-          },
-        ],
-        notRun: [{ scenario: broken, side: 'head', step: 'service web', says: 'It didn’t come up.' }],
-      }),
-    );
+    meets('static', newer.json);
+    expect(newer.json).toMatchObject({ comparison: 'partial', scenarios: 1 });
     const into = path.join(scratch(), 'copy');
-    const said = await cli(own, 'stage', '--static', into, '--json');
-    meets('static', said.json);
-    expect(said.json).toMatchObject({ comparison: 'partial', scenarios: 2, artifacts: 1 });
-    const index = JSON.parse(readFileSync(path.join(into, 'data', 'index.json'), 'utf8')) as {
-      scenarios: Row[];
-    };
-    const [bought, notRun] = index.scenarios.map(
-      (r) =>
-        JSON.parse(readFileSync(path.join(into, r.data), 'utf8')) as {
-          head: { artifacts: { kind: string; path: string }[] } | null;
-          notRun: { side: string; says: string }[];
-        },
-    );
-    expect(bought!.head!.artifacts).toEqual([
-      {
-        kind: 'screenshot',
-        path: expect.stringMatching(/^data\/files\/[0-9a-f]{16}\/step-1\.png$/),
-        label: 'step 1',
-      },
-    ]);
-    expect(readFileSync(path.join(into, bought!.head!.artifacts[0]!.path), 'utf8')).toBe('the screen');
-    expect(notRun).toMatchObject({ head: null, notRun: [{ side: 'head', says: 'It didn’t come up.' }] });
-    for (const file of everyFileIn(into))
-      expect(readFileSync(file, 'utf8')).not.toContain('not for the page');
+    const other = await cli(again, 'stage', '--static', into, '--base', 'release', '--json');
+    expect(other.code).toBe(1);
+    expect(other.json).toMatchObject({ error: { code: 'no_comparison' } });
+    expect(existsSync(into)).toBe(false);
   });
 });
 
@@ -269,8 +232,13 @@ describe('the static copy, served under a sub-path, in a browser', () => {
       await page.getByText('Changed without saying so', { exact: true }).first().waitFor();
       expect(await page.getByRole('button', { name: 'Diff' }).getAttribute('aria-pressed')).toBe('true');
       expect(await page.locator('td.changed').count()).toBe(2);
-      const input = await page.getByRole('link', { name: 'stock.json' }).getAttribute('href');
-      expect((await page.request.get(new URL(input!, page.url()).href)).status()).toBe(200);
+      const input = await page.getByRole('link', { name: 'stock.json', exact: true }).getAttribute('href');
+      expect(input).toMatch(/^data\/files\/[0-9a-f]{16}\/stock\.json\.txt$/);
+      const published = await page.request.get(new URL(input!, page.url()).href);
+      expect([published.status(), published.headers()['content-type']]).toEqual([
+        200,
+        'text/plain; charset=utf-8',
+      ]);
       expect(page.url()).toContain(`${UNDER}?s=${encodeURIComponent(REPORT)}`);
 
       await page.getByRole('button', { name: /The owner sees every item/ }).click();

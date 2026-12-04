@@ -7,7 +7,7 @@ import { baseWords, headWords, startStage, writeStaticCopy } from '../stage/inde
 
 export const DEFAULT_STAGE_PORT = 4400;
 
-const ONLY_FOR_A_LIVE_STAGE = ['base', 'head', 'port', 'announce', 'announce-from', 'said'];
+const ONLY_FOR_A_LIVE_STAGE = ['head', 'port', 'announce', 'announce-from', 'said'];
 
 function staticCopy(dir: string, args: Args, ctx: Context): Said {
   const live = ONLY_FOR_A_LIVE_STAGE.find((flag) => args.values.has(flag));
@@ -15,7 +15,11 @@ function staticCopy(dir: string, args: Args, ctx: Context): Said {
     throw usage(
       `--static copies the latest comparison as it is and starts no stage, so it takes no --${live}.`,
     );
-  const copy = writeStaticCopy(manifestOf(ctx), path.resolve(ctx.cwd, dir));
+  const m = manifestOf(ctx);
+  const copy = writeStaticCopy(m, path.resolve(ctx.cwd, dir), {
+    head: checkoutOf(m, null, ctx.cwd),
+    base: one(args, 'base') ?? m.base,
+  });
   return said(
     copy,
     `Wrote a static copy of the comparison of ${headWords(copy.head)} with ${baseWords(copy.base)} to ${copy.dir}: ${copy.scenarios} scenario${copy.scenarios === 1 ? '' : 's'}.\nServe the folder with any static file server; a browser won't run it opened from disk.\n`,

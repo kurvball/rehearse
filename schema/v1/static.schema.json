@@ -9,7 +9,7 @@
     "v": { "$ref": "common.schema.json#/$defs/v" },
     "dir": { "description": "The folder it wrote, an absolute path.", "type": "string" },
     "comparison": {
-      "description": "Which comparison it copied: whole, the latest of every scenario (.rehearse/compare/latest.json), or partial, the latest of a few (latest-partial.json) when there is no whole one.",
+      "description": "Which comparison it copied, the newer of the two that compare this checkout with the base: whole, of every scenario (.rehearse/compare/latest.json), or partial, of a few (latest-partial.json).",
       "enum": ["whole", "partial"]
     },
     "comparedAt": {
@@ -26,7 +26,7 @@
       "minimum": 0
     },
     "artifacts": {
-      "description": "How many files it copied from the observations for the page to show, such as a flow's screenshots.",
+      "description": "How many files it copied from the observations for the page to show: screenshots, and inputs git tracks, as plain text unless they are images.",
       "type": "integer",
       "minimum": 0
     }

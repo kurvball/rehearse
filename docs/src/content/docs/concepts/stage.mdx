@@ -147,9 +147,12 @@ Wrote a static copy of the comparison of 7fdc0ca2 with main@39a0af82 to /work/sh
 Serve the folder with any static file server; a browser won't run it opened from disk.
 ```
 
-It copies `.rehearse/compare/latest.json`, or `latest-partial.json` when no comparison of every scenario has been
-made. Every address in it is relative, so it works under any path: GitHub Pages under `/pr-12/`, any static host, or
-a downloaded artifact served by `python3 -m http.server`. A browser won't run it from `file://`.
+It copies the newer of the comparison of every scenario (`.rehearse/compare/latest.json`) and the comparison of a
+few (`latest-partial.json`), of those that compare this checkout with the base. Give it the `--base` you gave
+`rehearse compare`, when it isn't the manifest's `base`.
+
+Every address in it is relative, so it works under any path: GitHub Pages under `/pr-12/`, any static host, or a
+downloaded artifact served by `python3 -m http.server`. A browser won't run it from `file://`.
 
 The copy shows what the comparison saw, the way the stage does: the list with each verdict, each scenario in Base,
 Head and Diff, its differences, and why it changed (`Announced: <why>`). A line under the top says it is a static
@@ -165,9 +168,16 @@ It can't do what needs Rehearse behind it:
 | A piece, live on its canvas    | What Rehearse saw of it: its tree in each scheme, and its screenshot.    |
 | **Works**, **Doesn't**, a note | Gone: a try is kept beside the manifest, and the copy has no such place. |
 
-It holds only what the page shows, from observations Rehearse already scrubbed: no person's token, and no file from
-outside the checkouts it compared and `.rehearse`. A preview a CI job publishes may be public, so a scenario whose
-observation shouldn't be seen shouldn't be compared there either.
+A preview a CI job publishes may be public, so the copy holds only what the page shows, and no more:
+
+- no person's token: Rehearse scrubs them from what it observes;
+- no local path: the checkouts become `{{checkout}}`, and a home folder becomes `~`, wherever a run, a failure or a
+  line names them;
+- no file git doesn't track: an input is copied only when git tracks it, and from `.rehearse` only what a run made,
+  never a log;
+- nothing that runs: only a PNG, JPEG, WebP or GIF is copied as it is, and any other file as plain text.
+
+Still, a scenario whose observation shouldn't be seen shouldn't be compared where its preview is published.
 
 ## Later kinds
 

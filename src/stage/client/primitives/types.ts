@@ -16,7 +16,7 @@ export interface Observation {
   failures: { line?: number; step?: number; text: string; expected: string | null; got: string | null }[];
   broke: { step: string; says: string } | null;
   observed: Record<string, unknown> | null;
-  artifacts?: { kind: string; path: string; label?: string }[];
+  artifacts?: { kind: string; path: string; label?: string; name?: string }[];
   standins?: { name: string; replaces: string; fidelity: string; real: boolean }[];
   at?: string;
 }

@@ -3,7 +3,7 @@ added: 0.1.0
 json: init
 flags:
   detect:
-    added: unreleased
+    added: 1.10.0
     default: off
     says: Looks at the repository and fills in what it finds, each block saying what it was detected from.
   force:

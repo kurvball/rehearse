@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLlmsTxt from 'starlight-llms-txt';
+import kurvballTheme from '@kurvball/starlight-theme';
+import manifest from '../package.json' with { type: 'json' };
 
 // DOCS_SITE and DOCS_BASE come from the Release workflow's Pages job. Without them the site builds for its home,
 // https://rehearse.kurvball.ca, served at the root. scripts/build.mjs moves the built links under DOCS_BASE when a
@@ -128,8 +130,8 @@ export default defineConfig({
       lastUpdated: false,
       editLink: { baseUrl: 'https://github.com/kurvball/rehearse/edit/main/docs/' },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/kurvball/rehearse' }],
-      components: { SiteTitle: './src/components/SiteTitle.astro' },
       plugins: [
+        kurvballTheme({ project: 'rehearse', version: manifest.version }),
         starlightLlmsTxt({
           description:
             'Rehearse a change before it ships: bring the product up, sign in as named people, start from named worlds, and compare any scenario on the base and on the head.',

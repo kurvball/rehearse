@@ -1,4 +1,9 @@
-# Rehearse
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/brand/readme-dark.png">
+    <img alt="Rehearse" src=".github/brand/readme-light.png" width="640">
+  </picture>
+</h1>
 
 Rehearse a change before it ships.
 

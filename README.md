@@ -24,7 +24,8 @@ rehearse compare --base main
 
 ## What a repository declares
 
-One file, `rehearse.yaml`. Every block is optional: a repository declares what it has.
+One file, `rehearse.yaml`. Every block is optional: a repository declares what it has. `rehearse init --detect` writes
+it from what it finds: the base branch, the install, a service for each app's dev server, and the scenarios.
 
 ```yaml
 base: main
@@ -58,7 +59,7 @@ Scenarios use formats agents already write:
 
 | Command                                     | What it does                                      |
 | ------------------------------------------- | ------------------------------------------------- |
-| `rehearse init`                             | Writes a starter `rehearse.yaml`                  |
+| `rehearse init [--detect]`                  | Writes `rehearse.yaml`, filled in from the repo   |
 | `rehearse check`                            | Reads the manifest and every scenario file        |
 | `rehearse services`, `people`, `worlds`     | What can come up, who you can be, where you start |
 | `rehearse list [--affected <file>…]`        | The scenarios, or those a change reaches, and why |

@@ -30,6 +30,29 @@ To build it yourself instead, clone [kurvball/rehearse](https://github.com/kurvb
 and `pnpm build`: the command is `node dist/cli.js`. [Versions and releases](/reference/versioning/) says how to pin a
 release.
 
+## Write the manifest from what is there
+
+In the repository's root, let Rehearse look at what the repository has and write `rehearse.yaml`.
+
+```sh title="Terminal"
+rehearse init --detect
+```
+
+It fills in the base branch, the install `prepare` runs, a service for each app's dev server, and the scenarios it
+finds: Storybook stories, `.hurl` calls, flows and file scenarios. Each block says what it was detected from, and the
+rest stay commented. It also names what it found but couldn't write, with the next step.
+
+Then check the manifest, see the scenarios, and compare a change with the base.
+
+```sh title="Terminal"
+rehearse check
+rehearse list
+rehearse compare --base main
+```
+
+[`rehearse init --detect`](/reference/cli/#detect-what-the-repository-has) says what it looks for, and
+[Adopt Rehearse in a repository](/guides/adopt/) goes on from there.
+
 ## Where to go next
 
 <CardGrid>

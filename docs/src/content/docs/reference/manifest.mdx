@@ -67,7 +67,8 @@ budget: { services: 1, checkouts: 3 }
 ```
 
 This is `schema/v1/samples/manifest.yaml`. The schema is `schema/v1/manifest.schema.json`. `rehearse init` writes a
-starter with every block commented. [The CLI page](../cli/#which-manifest) says how Rehearse finds the file.
+starter with every block commented; [`rehearse init --detect`](../cli/#detect-what-the-repository-has) fills in what it
+finds in the repository. [The CLI page](../cli/#which-manifest) says how Rehearse finds the file.
 
 Rehearse checks the file against the schema before it runs anything, then checks what the schema can't: that every
 name points at something declared, that worlds don't extend in a circle, that only one person and one world are the

@@ -42,6 +42,11 @@ A scenario's id is its file, then `#` and its name when the file holds more than
 `apps/api/members.hurl#A member isn't told the directory exists`, `src/Badge.stories.tsx#Primary`,
 `flows/sign-in.flow.yaml`.
 
+No `rehearse.yaml` yet? `rehearse init --detect --json` writes one from what the repository has: the base branch,
+`prepare`, a service per app's dev server, and globs for the scenarios it finds. Read `detected.findings`: each one
+`written: false` says why and what to do `next`. It never writes people or worlds; ask the person before you invent
+them. Then run `rehearse check --json`.
+
 ## 2. Find what your change reaches
 
 ```bash

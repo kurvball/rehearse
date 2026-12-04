@@ -2,6 +2,10 @@
 added: 0.1.0
 json: init
 flags:
+  detect:
+    added: unreleased
+    default: off
+    says: Looks at the repository and fills in what it finds, each block saying what it was detected from.
   force:
     added: 0.1.0
     default: off
@@ -26,3 +30,78 @@ $ rehearse init
 $ rehearse init --force --json
 {"v":1,"file":"/work/demo/rehearse.yaml","replaced":true}
 ```
+
+### Detect what the repository has
+
+`--detect` reads the repository instead of writing every block commented. It writes only `rehearse.yaml` and changes
+nothing else. Each block it fills in starts with a comment saying what it was detected from; every block it didn't
+fill in stays commented, so you still see every option.
+
+| It finds                                                                                  | It writes                                                                                              |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `origin/HEAD`, else a `main` or `master` branch                                           | `base`                                                                                                 |
+| `pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lock`                            | `prepare`: the frozen install, and the `build` of a workspace package an app uses through built output |
+| A `dev` (or `start`) script running Vite, Next, Astro, or a Node server that reads `PORT` | A service on a free port, with a `ready` URL; one per app in pnpm, npm and Yarn workspaces             |
+| Storybook stories in a package with Vite and React, and `.storybook/preview.*`            | `scenarios.pieces`, with `preview`                                                                     |
+| `*.flow.yaml` and reach scripts, `*.hurl`, `*.rehearse.yaml`                              | `scenarios.flows`, `scenarios.calls`, `scenarios.files`                                                |
+
+What it finds and can't write, it names with the next step: an OpenAPI file (Rehearse compares calls written in Hurl,
+see [Calls](/guides/calls/)), Playwright tests (see [Flows](/guides/flows/)), a dev script whose port it can't set, a
+Node server that doesn't read `PORT`, and `.rehearse/` missing from `.gitignore`.
+
+The following runs it in a small API on its `main` branch, shown as `/work/greeter`.
+
+```text title="Terminal"
+$ rehearse init --detect
+Wrote /work/greeter/rehearse.yaml from what the repository has.
+
+Found and written:
+  base         main, the default branch  (refs/heads/main)
+  prepare      npm ci  (package-lock.json)
+  service api  a Node server that reads PORT, on a free port  (package.json)
+  calls        1 .hurl file, sent to api  (calls/**/*.hurl)
+
+Found, not written:
+  openapi    openapi.yaml: Rehearse compares calls written in Hurl, and doesn't read an OpenAPI description.
+             Write a .hurl file beside the handlers, one call for each answer that matters: https://rehearse.kurvball.ca/guides/calls/
+  gitignore  .gitignore: Rehearse keeps base checkouts, its cache and runs in .rehearse/, and git doesn't ignore it.
+             Add .rehearse/ to .gitignore.
+
+Next:
+  rehearse check                reads the manifest and every scenario file
+  rehearse list                 lists every scenario it found
+  rehearse compare --base main  on a change: runs each scenario on the base and here, and compares them
+```
+
+It wrote this manifest, with the commented blocks shortened here.
+
+```yaml title="rehearse.yaml"
+# The branch production runs. Comparisons use it as the base.
+# Detected from refs/heads/main.
+base: main
+
+# Run once in a fresh checkout of a base commit, before anything else.
+# Detected from package-lock.json.
+prepare: npm ci
+
+# What can come up. {{port}} is filled with the port; port: auto picks a free one.
+services:
+  # Detected from package.json: a Node server that reads PORT.
+  api:
+    up: npm run start
+    port: auto
+    ready: http://127.0.0.1:{{port}}/health
+    env:
+      PORT: '{{port}}'
+
+# Where the scenarios are. A path starting with ./ is read beside this file; any other, from each checkout.
+scenarios:
+  # pieces: ['src/**/*.stories.tsx']
+  # flows: ['**/*.flow.yaml']
+  # Detected from 1 .hurl file.
+  calls: ['calls/**/*.hurl']
+  # files: ['**/*.rehearse.yaml']
+```
+
+With `--json`, the `init` object also holds `detected`: the base it wrote, each finding with its `kind`, where it came
+`from`, whether it was `written` and `why`, and the `next` commands.

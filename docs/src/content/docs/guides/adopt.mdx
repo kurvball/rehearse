@@ -1,17 +1,30 @@
 ---
 title: Adopt Rehearse in a repository
-description: Start with rehearse init, record today's behaviour as scenarios, and commit them, or keep the manifest outside the product as the Kurvball example does.
+description: Start with rehearse init --detect, fill in what it couldn't, record today's behaviour as scenarios, and commit them, or keep the manifest outside the product as the Kurvball example does.
 type: guide
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-Adopting Rehearse starts with `rehearse init`, and the first comparison after it finds every scenario new.
+Adopting Rehearse starts with `rehearse init --detect`. It writes what it finds, names what it couldn't, and once you
+have filled that in, the first comparison finds every scenario new.
 
 ```text title="Terminal"
-$ rehearse init
-Wrote …/shop/rehearse.yaml.
-Keep the blocks this repository has, then run `rehearse check`.
+$ rehearse init --detect
+Wrote …/shop/rehearse.yaml from what the repository has.
+
+Found and written:
+  base   main, the default branch  (refs/heads/main)
+  files  1 file scenario  (packages/report/**/*.rehearse.yaml)
+
+Found, not written:
+  calls  packages/api/**/*.hurl: 1 .hurl file sends to {{api}}, and no service was found to answer it.
+         Write the service that answers them under services, then add calls: ['packages/api/**/*.hurl'].
+
+Next:
+  rehearse check                reads the manifest and every scenario file
+  rehearse list                 lists every scenario it found
+  rehearse compare --base main  on a change: runs each scenario on the base and here, and compares them
 
 $ rehearse compare --base main
 0 as on the base · 8 new
@@ -35,17 +48,22 @@ scenario new: the base has never heard of them. Once they are merged, every chan
 
 <Steps>
 
-1. **Write a starter manifest.** Run `rehearse init` in the repository's root, where `rehearse.yaml` belongs.
+1. **Write the manifest from what is there.** Run `rehearse init --detect` in the repository's root, where
+   `rehearse.yaml` belongs.
 
    ```sh title="Terminal"
-   rehearse init
+   rehearse init --detect
    ```
 
-   It writes `rehearse.yaml` with every block, commented. `--force` replaces one that is there.
+   It fills in the base branch, `prepare` from the lockfile, a service for each app whose dev script runs Vite, Next,
+   Astro or a Node server that reads `PORT`, and the scenarios it finds. Each block it fills in says what it was
+   detected from; the rest stay commented. `--force` replaces a manifest that is there, and plain `rehearse init`
+   writes every block commented. [`init`](/reference/cli/#detect-what-the-repository-has) lists what it looks for.
 
-2. **Keep the blocks this repository has.** Every block is optional. A component library may keep only `scenarios`;
-   an API keeps `services`, `signIn`, `people` and `worlds`. The following manifest keeps the blocks of a small shop:
-   one API, two people and one world.
+2. **Fill in what it couldn't.** It names what it found but couldn't write, with the next step, and it never writes
+   people or worlds. Every block is optional. A component library may need only `scenarios`; an API adds `signIn`,
+   `people` and `worlds`. The shop above has no dev script for its API, so its calls wait for a service. The following
+   manifest fills in the blocks of the shop: one API, two people and one world.
 
    ```yaml title="rehearse.yaml"
    base: main

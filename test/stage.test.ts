@@ -315,7 +315,10 @@ describe('the stage’s Compare, with an announcement', () => {
   const announcing = `changes:\n  - scenario: '${PRICES}'\n    why: ${WHY}\n`;
   type Answer = { entry: { verdict: string; said: string | null; why: string | null } };
 
-  const stageOn = (repo: string, more: { announce?: string; said?: string[] } = {}) =>
+  const stageOn = (
+    repo: string,
+    more: { announce?: string; announceFrom?: 'changesets'; said?: string[] } = {},
+  ) =>
     startStage({
       manifest: loadManifest(path.join(repo, 'rehearse.yaml')),
       repo,
@@ -365,6 +368,23 @@ describe('the stage’s Compare, with an announcement', () => {
       );
       expect((await post<Answer>('/api/compare', { id: REPORT }, at)).entry).toEqual(
         expect.objectContaining({ verdict: 'unsaid', said: null }),
+      );
+    } finally {
+      await at.close();
+    }
+  });
+
+  it('reads the changesets the change adds, with --announce-from changesets', async () => {
+    const repo = shop();
+    mkdirSync(path.join(repo, '.changeset'), { recursive: true });
+    writeFileSync(
+      path.join(repo, '.changeset', 'prices.md'),
+      `---\n'shop': minor\n---\n\n${WHY}\n\n\`\`\`announce\nrehearse: ${PRICES}\n\`\`\`\n`,
+    );
+    const at = await stageOn(repo, { announceFrom: 'changesets' });
+    try {
+      expect((await post<Answer>('/api/compare', { id: PRICES }, at)).entry).toEqual(
+        expect.objectContaining({ verdict: 'said', said: 'announced', why: WHY }),
       );
     } finally {
       await at.close();

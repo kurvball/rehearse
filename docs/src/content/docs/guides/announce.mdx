@@ -77,6 +77,37 @@ it the line “Said on the command line.” as its why.
 rehearse compare --base main --said 'packages/api/items.hurl#The owner sees every item' --said 'packages/report/**'
 ```
 
+## Announce in a changeset
+
+A repository that writes a [changeset](https://github.com/changesets/changesets) for each change can announce there,
+so the words a reviewer reads in the pull request, the release notes and the comparison are the same. Below the
+changeset's summary, an `announce` block names each scenario on a `rehearse:` line.
+
+````md title=".changeset/two-decimal-prices.md"
+---
+'@acme/shop': minor
+---
+
+Prices are sent with two decimals.
+
+```announce
+rehearse: packages/api/items.hurl#The owner sees every item
+rehearse: packages/report/*.rehearse.yaml — The report writes prices with two decimals.
+```
+````
+
+The summary is each scenario's why, unless its line gives its own after `—`. Then compare with
+`--announce-from changesets`. Rehearse reads the changesets the change adds, beside any announcement file or `--said`.
+
+```sh title="Terminal"
+rehearse compare --base main --announce-from changesets
+```
+
+The release notes leave the block out. [The changeset as intent](/reference/changesets/) is the format in full, which
+other tools read too.
+
+## Check an announcement
+
 Check an announcement before you rely on it, from a file or from stdin.
 
 ```text title="Terminal"

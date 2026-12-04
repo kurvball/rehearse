@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { affected } from '../affected/index.ts';
 import { RehearseError, errorText } from '../errors.ts';
-import { checkoutFor, infoOf, commitOf, gitOr } from '../git/index.ts';
+import { checkoutFor, infoOf, commitOf, gitOr, topOf } from '../git/index.ts';
 import { runnerOf, type Failure } from '../kinds/index.ts';
 import type { Manifest } from '../manifest/index.ts';
 import {
@@ -29,6 +29,7 @@ import {
 } from '../scenarios/index.ts';
 import { runningServices, stateDir } from '../services/index.ts';
 import { announcementFor, readAnnouncement, type Announced } from './announce.ts';
+import { announcedByChangesets } from './changesets.ts';
 import type { Difference } from './diff.ts';
 import { nonZeroCounts, noCounts, rulesOf, type Counts as AsideCounts } from './setaside.ts';
 import { lineOf, verdictOf, type Counts, type Verdict } from './verdict.ts';
@@ -41,6 +42,7 @@ export interface CompareOptions {
   ids: string[];
   affected: boolean;
   announce: string | null;
+  announceFrom?: 'changesets' | null;
   said: string[];
   fresh: boolean;
   world: string | null;
@@ -236,8 +238,19 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     (existsSync(path.join(stateDir(m.dir), 'announce.yaml'))
       ? path.join(stateDir(m.dir), 'announce.yaml')
       : null);
-  if (announceFile) announced.push(...readAnnouncement(path.resolve(o.repo, announceFile)));
-  for (const id of o.said) announced.push({ scenario: id, why: 'Said on the command line.' });
+  if (announceFile)
+    announced.push(
+      ...readAnnouncement(path.resolve(o.repo, announceFile)).map((a) => ({ ...a, from: announceFile })),
+    );
+  if (o.announceFrom === 'changesets')
+    announced.push(
+      ...announcedByChangesets(topOf(base.path) ?? base.path, topOf(head.path) ?? head.path).map((a) => ({
+        scenario: a.scenario,
+        why: a.why,
+        from: a.file,
+      })),
+    );
+  for (const id of o.said) announced.push({ scenario: id, why: 'Said on the command line.', from: '--said' });
 
   const headRead = await readScenarios(m, head.path);
   const baseRead = await readScenarios(m, base.path);
@@ -440,7 +453,7 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     if (mayBeATypo)
       out.refused.push({
         side: 'head',
-        file: announceFile ?? '--said',
+        file: a.from ?? '--said',
         says: `The announcement names ${a.scenario}, which matches no scenario compared.`,
       });
     if (named.length > 0 && named.every((c) => !c.changed))

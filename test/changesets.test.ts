@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { addedChangesets, announcedByChangesets, announcedIn } from '../src/compare/changesets.ts';
+import { addedChangesets, announcedByChangesets, announcedIn } from '../src/compare/index.ts';
 import { scratch } from './helpers.ts';
 
 const PRICES = [

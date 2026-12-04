@@ -21,6 +21,55 @@ describe('an announcement that names nothing', () => {
   });
 });
 
+describe('announcements from changesets', () => {
+  it('reads the rehearse: lines of the changesets the change adds, with each one’s why', async () => {
+    const dir = shop();
+    mkdirSync(path.join(dir, '.changeset'), { recursive: true });
+    writeFileSync(
+      path.join(dir, '.changeset', 'two-decimal-prices.md'),
+      [
+        '---',
+        "'shop': minor",
+        '---',
+        '',
+        'Prices are sent with two decimals.',
+        '',
+        '```announce',
+        `rehearse: ${CALLS}#The owner sees every item`,
+        'rehearse: packages/report/*.rehearse.yaml — The report writes prices with two decimals.',
+        'rehearse: packages/api/nope.hurl#Typo',
+        'cast: pricing-assistant',
+        '```',
+        '',
+      ].join('\n'),
+    );
+    const c = (await cli(dir, 'compare', '--base', 'main', '--announce-from', 'changesets', '--json'))
+      .json as Comparison;
+    meets('comparison', c);
+    const byId = (id: string) => c.scenarios.find((s) => s.scenario.id === id)!;
+    expect(byId(`${CALLS}#The owner sees every item`)).toMatchObject({
+      verdict: 'said',
+      said: 'announced',
+      why: 'Prices are sent with two decimals.',
+    });
+    expect(byId('packages/report/weekly.rehearse.yaml')).toMatchObject({
+      verdict: 'said',
+      why: 'The report writes prices with two decimals.',
+    });
+    expect(c.refused).toContainEqual({
+      side: 'head',
+      file: '.changeset/two-decimal-prices.md',
+      says: 'The announcement names packages/api/nope.hurl#Typo, which matches no scenario compared.',
+    });
+  });
+
+  it('refuses a source it does not know', async () => {
+    const out = await cli(shop(), 'compare', '--announce-from', 'commits', '--json');
+    expect(out.code).toBe(2);
+    expect(out.json).toMatchObject({ ok: false, error: { code: 'usage' } });
+  });
+});
+
 describe('rehearse compare, on the shop', () => {
   it('sorts each scenario into its verdict, and reads the base from the cache the second time', async () => {
     const dir = shop();

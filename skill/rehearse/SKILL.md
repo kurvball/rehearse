@@ -120,6 +120,10 @@ changes:
 
 Editing a scenario's own definition also counts as saying so. Announce only what you changed on purpose.
 
+In a repository with changesets (`.changeset/`), announce in the changeset you add instead: below its summary, an
+`announce` block with one `rehearse: <id or glob>` per line, then `rehearse compare --announce-from changesets --json`.
+The summary is each line's why, unless the line ends with ` — <why>`. Leave other tools' lines (`cast:` …) as they are.
+
 ## 6. Drive the product step by step
 
 ```bash

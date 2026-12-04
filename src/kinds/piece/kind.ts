@@ -16,6 +16,7 @@ import { calm, contextFor, errorsOf, FIXED_TIME, launch } from '../../drive/inde
 import { errorText } from '../../errors.ts';
 import { hashOf, type Manifest } from '../../manifest/index.ts';
 import { registerReader, toPosix, type Scenario } from '../../scenarios/index.ts';
+import { stateDir } from '../../services/index.ts';
 import { broken, registerRunner, type Ran, type RunContext } from '../kind.ts';
 import { ROOT_ID, THREW } from './canvas.ts';
 import {
@@ -247,6 +248,7 @@ export async function runPieces(
       try {
         server = await startPieceServer({
           dir,
+          state: stateDir(m.dir),
           config: settings.config ?? null,
           styles: settings.styles ?? null,
           preview: settings.preview ?? null,

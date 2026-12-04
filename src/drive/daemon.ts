@@ -8,7 +8,7 @@ import { fill, loadManifest } from '../manifest/index.ts';
 import { scrub, scrubDeep, signIn } from '../people/index.ts';
 import { startPieceServer, type PieceSpec, type PieceServer } from '../kinds/index.ts';
 import { applyWorld, baseVars } from '../run/index.ts';
-import { runningServices, bringDown, bringUp, freePort, type Running } from '../services/index.ts';
+import { runningServices, bringDown, bringUp, freePort, stateDir, type Running } from '../services/index.ts';
 import {
   act,
   calm,
@@ -58,6 +58,7 @@ async function open(): Promise<void> {
     if (!piece || !spec?.packageDir) throw new Error(`There is no piece ${values.piece} in ${checkout}.`);
     pieces = await startPieceServer({
       dir: spec.packageDir,
+      state: stateDir(m.dir),
       preview: m.scenarios.pieces.preview ?? null,
       styles: m.scenarios.pieces.styles ?? null,
       config: m.scenarios.pieces.config ?? null,

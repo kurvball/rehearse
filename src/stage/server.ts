@@ -216,6 +216,7 @@ export async function startStage(o: StageOptions): Promise<Stage> {
       if (!server) {
         server = await startPieceServer({
           dir: spec.packageDir,
+          state: stateDir(m.dir),
           config: m.scenarios.pieces.config ?? null,
           styles: m.scenarios.pieces.styles ?? null,
           preview: m.scenarios.pieces.preview ?? null,

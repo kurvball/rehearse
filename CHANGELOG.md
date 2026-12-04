@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.12.2
+
+_Released 2026-12-04._
+
+### Patch Changes
+
+- `compare --gate` keeps the code spans in the words a changeset announces, so `a value` shows as code in the details instead of with its backticks escaped.
+
 ## 1.12.1
 
 _Released 2026-12-04._

@@ -1,59 +1,59 @@
 ---
-added: unreleased
+added: 1.5.0
 json: announce
 words:
   scenario:
-    added: unreleased
+    added: 1.5.0
     default: every scenario
     says: 'With `--draft`, the scenarios to compare: ids, or globs over ids, as `compare` takes them.'
 flags:
   draft:
-    added: unreleased
+    added: 1.5.0
     default: off
     says: Compares, as `compare` does, and proposes one entry for each scenario that changed without saying so.
   affected:
-    added: unreleased
+    added: 1.5.0
     default: off
     says: With `--draft`, compares only the scenarios the change reaches, as [`compare --affected`](#compare) does.
   base:
-    added: unreleased
+    added: 1.5.0
     default: the manifest's `base`
     says: The base. Without `--draft`, only `--announce-from changesets` reads it, to find the changesets the change adds.
   head:
-    added: unreleased
+    added: 1.5.0
     default: this checkout as it is now, uncommitted changes included
     says: The head.
   announce:
-    added: unreleased
+    added: 1.5.0
     default: '`.rehearse/announce.yaml` beside `rehearse.yaml`, when it is there'
     says: The announcement to read, relative to the current folder.
   announce-from:
-    added: unreleased
+    added: 1.5.0
     says: Also reads the announcements that changesets carry, as [`compare`](#compare) does. `changesets` is its one value.
   said:
-    added: unreleased
+    added: 1.5.0
     says: Counts a scenario (an id or a glob) as announced, with the line “Said on the command line.”
   world:
-    added: unreleased
+    added: 1.5.0
     default: each scenario's own
     says: With `--draft`, runs every scenario from this world.
   as:
-    added: unreleased
+    added: 1.5.0
     default: each scenario's own
     says: With `--draft`, runs every scenario as this person.
   real:
-    added: unreleased
+    added: 1.5.0
     says: With `--draft`, uses the real dependency in place of that stand-in, on both sides.
   fresh:
-    added: unreleased
+    added: 1.5.0
     default: off
     says: "With `--draft`, doesn't read the cache: both sides run again."
   parallel:
-    added: unreleased
+    added: 1.5.0
     default: 1, one thing at a time
     says: With `--draft`, runs up to this many groups of scenarios at once, as [`compare --parallel`](#compare) does.
   format:
-    added: unreleased
+    added: 1.5.0
     default: yaml
     says: "What it prints without `--json`: `yaml`, for `.rehearse/announce.yaml`, or `changeset`, an `announce` block for the changeset you add, in the [changeset's format](/reference/changesets/). `--json` ignores it."
 ---

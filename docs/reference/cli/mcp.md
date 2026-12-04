@@ -1,5 +1,5 @@
 ---
-added: unreleased
+added: 1.5.0
 json: none
 ---
 

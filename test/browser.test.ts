@@ -472,7 +472,10 @@ describe('flows through a service’s own driver', () => {
       'scenarios:',
       "  flows: ['flows/*.reach.ts']",
     ]);
-    const { treesOf } = await runInThisOrder(dir, ['flows/settings.reach.ts', 'flows/settings-again.reach.ts']);
+    const { treesOf } = await runInThisOrder(dir, [
+      'flows/settings.reach.ts',
+      'flows/settings-again.reach.ts',
+    ]);
     expect(asking(treesOf('flows/settings-again.reach.ts'))).toEqual(['false', 'true', 'true']);
     expect(await cli(dir, 'up', 'desk')).toMatchObject({ code: 0 });
     try {

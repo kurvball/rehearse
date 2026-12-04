@@ -31,6 +31,7 @@ so these are Rehearse's public API:
   takes, and the global `--json`, `--manifest` and `--help`.
 - **The MCP tools and their arguments**: the tools `rehearse mcp` serves (`list`, `compare`, `drive` and `announce`),
   each argument each one takes, and what each answers, which is its command's JSON.
+- **The GitHub Action** (`action.yml`): its inputs and outputs, and what it does with them.
 - **The exit codes**: 0 when it did what was asked (for `compare`, the comparison is ok), 1 when it failed, 2 for
   usage; 130 or 143 when stopped.
 - **The JSON outputs**, as `schema/v1/*.schema.json` describes them.

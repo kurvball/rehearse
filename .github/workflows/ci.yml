@@ -18,11 +18,15 @@ jobs:
   check:
     name: Lint, typecheck, test, docs
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
@@ -55,8 +59,10 @@ jobs:
         run: pnpm docs:build
         env:
           DOCS_BASE: /rehearse
-      - name: Rehearse's own JSON and help, compared with the base
+      - name: Rehearse's own JSON and help, compared with the base, through Rehearse's Action
         if: github.event_name != 'push'
-        run: node src/cli.ts compare --base origin/${{ github.base_ref || 'main' }} --announce-from changesets 'scenarios/*.rehearse.yaml'
-      - if: always() && github.event_name != 'push'
-        run: node src/cli.ts down --all
+        uses: ./
+        with:
+          rehearse: node src/cli.ts
+          affected: 'false'
+          scenarios: scenarios/*.rehearse.yaml

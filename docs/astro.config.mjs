@@ -81,6 +81,7 @@ const sidebar = [
           { label: 'Scenario files', link: '/reference/scenario-files/' },
           { label: 'JSON contract', link: '/reference/json/' },
           { label: 'The changeset as intent', link: '/reference/changesets/' },
+          { label: 'MCP and skills', link: '/reference/mcp/' },
           { label: 'Versions and releases', link: '/reference/versioning/' },
         ],
       },

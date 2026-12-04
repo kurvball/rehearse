@@ -1,7 +1,10 @@
+import { fileInTheCopy, fromTheCopy, staticCopy } from './static.ts';
+
 const refusedByTheStage = (answer: { ok?: boolean; error?: { says: string } }): boolean =>
   answer.ok === false && answer.error !== undefined;
 
 export async function api<T>(path: string, body?: unknown): Promise<T> {
+  if (staticCopy) return fromTheCopy<T>(path, body);
   const r = await fetch(
     path,
     body === undefined
@@ -14,4 +17,5 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   return json;
 }
 
-export const fileUrl = (file: string): string => `/files?path=${encodeURIComponent(file)}`;
+export const fileUrl = (file: string): string =>
+  staticCopy ? fileInTheCopy(file) : `/files?path=${encodeURIComponent(file)}`;

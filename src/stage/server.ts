@@ -19,7 +19,7 @@ import type { Observation } from '../run/index.ts';
 import { readScenarios, type Scenario } from '../scenarios/index.ts';
 import { alive, stateDir } from '../services/index.ts';
 import { apiOf } from './api.ts';
-import { lastCompared } from './compared.ts';
+import { baseAsked, lastCompared } from './compared.ts';
 import { serveFile, servePage } from './files.ts';
 import { refusalOf, STAGE_HOST } from './guard.ts';
 import { answer, bodyOf, fail, personIn, sideOf, str, worldIn, type Handler, type Side } from './http.ts';
@@ -132,7 +132,11 @@ export async function startStage(o: StageOptions): Promise<Stage> {
       checkoutOf,
       scenarioOn,
       runs: new Map<string, Observation>(),
-      compared: lastCompared(path.join(stateDir(m.dir), 'compare'), head.path, baseRef),
+      compared: lastCompared(
+        path.join(stateDir(m.dir), 'compare'),
+        head.path,
+        baseAsked(head.path, baseRef, o.cwd),
+      ),
       sending,
       triesFile: path.join(stateDir(m.dir), 'tries.jsonl'),
     }),

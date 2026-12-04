@@ -16,7 +16,7 @@ export interface Observation {
   failures: { line?: number; step?: number; text: string; expected: string | null; got: string | null }[];
   broke: { step: string; says: string } | null;
   observed: Record<string, unknown> | null;
-  artifacts?: { kind: string; path: string; label?: string }[];
+  artifacts?: { kind: string; path: string; label?: string; name?: string }[];
   standins?: { name: string; replaces: string; fidelity: string; real: boolean }[];
   at?: string;
 }
@@ -45,6 +45,7 @@ export interface Detail {
   comparison: Compared | null;
   base: Observation | null;
   head: Observation | null;
+  notRun?: { side: Side; step: string; says: string }[];
 }
 
 export interface Row {
@@ -58,8 +59,8 @@ export interface Row {
 }
 
 export interface Index {
-  head: { path: string; commit: string | null; dirty: boolean };
-  base: { ref: string; commit: string | null };
+  head: { path: string; ref?: string | null; commit: string | null; dirty: boolean };
+  base: { ref: string | null; commit: string | null };
   line: string | null;
   scenarios: Row[];
   people: string[];

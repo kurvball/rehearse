@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "dir": "/work/shop/preview",
+  "comparison": "whole",
+  "comparedAt": "2026-12-04T06:42:04.343Z",
+  "base": {
+    "path": "/work/shop/.rehearse/checkouts/39a0af8209c8",
+    "ref": "main",
+    "commit": "39a0af8209c8a9bd628886ecc2c79d1da48a6ef6",
+    "dirty": false
+  },
+  "head": {
+    "path": "/work/shop",
+    "ref": null,
+    "commit": "7fdc0ca2c6284cfa66f9afb28e9781a8dd67cc08",
+    "dirty": false
+  },
+  "line": "2 as on the base · 1 new · 2 changed and said so (2 edited) · 2 changed without saying so · 1 fails on the head · 1 gone",
+  "scenarios": 8,
+  "artifacts": 2
+}

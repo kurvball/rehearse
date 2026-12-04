@@ -5,7 +5,7 @@ flags:
   base:
     added: 0.4.0
     default: the manifest's `base`
-    says: The base.
+    says: The base. With `--static`, the base of the comparison to copy, as `compare` was given it.
   head:
     added: 0.4.0
     default: this checkout as it is now
@@ -24,6 +24,9 @@ flags:
   said:
     added: 1.3.0
     says: Counts a scenario (an id or a glob) as announced at each **Compare**, with the line “Said on the command line.”
+  static:
+    added: unreleased
+    says: Writes a static copy of the stage into this folder, relative to the current folder, from the latest comparison of this checkout with the base, then exits. It runs nothing and starts no stage. See [A static copy](#a-static-copy).
 ---
 
 The stage listens on 127.0.0.1 only, and runs until you stop it with Ctrl-C or `kill <pid>`. It then stops the
@@ -66,6 +69,61 @@ $ rehearse stage --json
 $ rehearse stage
 A stage already runs for this repository at http://127.0.0.1:4400/ (pid 453848). Open it, or stop it with kill 453848.
 ```
+
+### A static copy
+
+`rehearse stage --static <dir>` writes the stage of the latest comparison into `<dir>` as plain files, and exits. A CI
+job publishes the folder as a preview of a pull request: any static host serves it, under any path.
+
+```text title="Terminal"
+$ rehearse compare --base main
+$ rehearse stage --static preview
+Wrote a static copy of the comparison of 7fdc0ca2 with main@39a0af82 to /work/shop/preview: 8 scenarios.
+Serve the folder with any static file server; a browser won't run it opened from disk.
+```
+
+It copies the newer of `.rehearse/compare/latest.json`, the comparison of every scenario, and `latest-partial.json`,
+the comparison of a few, of those that compare this checkout with the base: `--base`, or the manifest's `base`, as
+`compare` was given it. A ref matches by its name; a folder, such as `--base ../other`, by the folder it names. Newer
+means the file was written later: a comparison doesn't record when it was made. In CI, give both the same `--base`,
+such as `origin/main`. Of the live stage's flags it takes only `--base`: compare as you want it first. The folder
+holds:
+
+| Path                    | What it holds                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| `index.html`            | The stage's page, marked as a static copy.                                          |
+| `page/`                 | The page's script and CSS.                                                          |
+| `data/index.json`       | The list: each scenario, its verdict, and the comparison's line.                    |
+| `data/scenarios/*.json` | One file per scenario: its comparison and what each side observed.                  |
+| `data/files/<hash>/<f>` | The files the page shows from an observation: screenshots, a file scenario's input. |
+
+Every address in it is relative. A pull request's preview may be public, so the copy holds only what the page shows.
+Rehearse already scrubs tokens from what it observes, and the copy also:
+
+- turns every path in what ran, in why a scenario didn't run, in the line and in each file it publishes as text into a
+  placeholder. The checkouts and the manifest's folder become `{{checkout}}` or `{{manifest}}`, and the home folder
+  becomes `~`, however they are written: with `/` or `\`, escaped as in JSON, or percent-encoded. Anyone's home
+  becomes `~` too: `/home/<name>`, `/Users/<name>` (also after `/mnt/c` or `/c`), `/var/home`, `/export/home`
+  and `/data/home`, `/root`, and `C:\Users\<name>`, in any case, with single or doubled backslashes, escaped as in
+  JSON, or percent-encoded;
+- copies an input only when git tracks it in the checkout it is in and it is as committed, with no staged or unstaged
+  change: never an untracked or ignored file such as `.env`, and never a tracked one an overlay or an edit changed.
+  From `.rehearse`, it copies only what a run made under `runs/`, never a log;
+- copies a PNG, JPEG, WebP or GIF as it is, and any other file as plain text, its name ending in `.txt`, so an `.html`
+  or an `.svg` never runs at the preview's address. A screenshot that isn't an image is left out.
+
+A pattern can't catch everything. A name with a space in it, such as `/Users/John Smith/`, keeps its second word, and
+a path written another way, such as in a base64 blob, stays as it is. Read a copy made on your own machine before you
+publish it.
+
+Written into a folder an earlier copy wrote, it replaces that copy and keeps any other file there. It reads and checks
+everything it needs first, so a refusal leaves the folder as it was. Write it outside the checkout, or into a folder
+git ignores: Rehearse counts an untracked folder as part of the change.
+
+With `--json`, it prints one [`static`](/reference/json/#static) object instead of `stage`. It exits 1 with the code
+`no_comparison` when there is no comparison of this checkout with the base, or none it can read with its observations,
+`exists` when the folder holds files an earlier copy didn't write, and `stage` when Rehearse's page isn't built. It
+exits 2 when it is given a flag only the live stage takes.
 
 ### The stage's API
 

@@ -1,5 +1,13 @@
-import { api } from '../../client/index.ts';
-import { disableKeepingFocus, enableAgain, h, say, state, type Observation } from '../../primitives/index.ts';
+import { api, staticCopy } from '../../client/index.ts';
+import {
+  disableKeepingFocus,
+  enableAgain,
+  h,
+  say,
+  state,
+  type Observation,
+  type Side,
+} from '../../primitives/index.ts';
 import type { View, ViewContext } from './context.ts';
 import { differencesOrCompare, failuresOf, pretty, sideObs } from './parts.ts';
 
@@ -18,7 +26,9 @@ function answerOf(ctx: ViewContext, o: Observation | null, title: string): HTMLE
       'div',
       {},
       h('h3', {}, title),
-      o ? (failuresOf(o) ?? ctx.notRunYet('head')) : h('p', { class: 'note' }, 'Not run yet.'),
+      o
+        ? (failuresOf(o) ?? ctx.notRunYet('head'))
+        : h('p', { class: 'note' }, staticCopy ? 'Not run in this comparison.' : 'Not run yet.'),
     );
   const ok = typeof seen.status === 'number' && seen.status < 400;
   return h(
@@ -37,6 +47,17 @@ function answerOf(ctx: ViewContext, o: Observation | null, title: string): HTMLE
   );
 }
 
+function asCompared(ctx: ViewContext, side: Side): HTMLElement {
+  const o = sideObs(ctx, side);
+  const request = (o?.observed as { request?: string } | null)?.request;
+  return h(
+    'div',
+    { class: 'split' },
+    h('div', {}, h('h3', {}, 'Request'), h('pre', {}, request ?? '—')),
+    answerOf(ctx, o, side === 'base' ? 'On the base' : 'On the head'),
+  );
+}
+
 export const callView: View = (ctx) => {
   if (ctx.mode === 'diff')
     return h(
@@ -51,6 +72,7 @@ export const callView: View = (ctx) => {
       ),
     );
   const side = ctx.mode;
+  if (staticCopy) return asCompared(ctx, side);
   const id = ctx.detail.scenario.id;
   const editor = h(
     'textarea',

@@ -1,4 +1,4 @@
-import { api } from '../../client/index.ts';
+import { api, fileUrl, staticCopy } from '../../client/index.ts';
 import { h, type Observation, type Side } from '../../primitives/index.ts';
 import type { View, ViewContext } from './context.ts';
 import { differencesOrCompare, sideObs } from './parts.ts';
@@ -32,6 +32,14 @@ function live(ctx: ViewContext, side: Side): HTMLElement {
   return box;
 }
 
+const screenshotIn = (o: Observation | null, scheme: string): string | null =>
+  o?.artifacts?.find((a) => a.kind === 'screenshot' && a.label === scheme)?.path ?? null;
+
+function keptScreenshot(o: Observation | null, scheme: string): HTMLElement | null {
+  const shot = staticCopy ? screenshotIn(o, scheme) : null;
+  return shot ? h('img', { class: 'shot', src: fileUrl(shot), alt: `What Rehearse saw, ${scheme}` }) : null;
+}
+
 function seen(o: Observation | null): HTMLElement | null {
   const schemes = (o?.observed as { schemes?: Record<string, Scheme> } | null)?.schemes;
   if (!schemes) return null;
@@ -52,12 +60,30 @@ function seen(o: Observation | null): HTMLElement | null {
             )
           : null,
         s.errors.length ? h('pre', { class: 'error' }, s.errors.join('\n')) : null,
+        keptScreenshot(o, scheme),
       ),
     ),
   );
 }
 
+const asCompared = (ctx: ViewContext, side: Side): HTMLElement =>
+  h(
+    'div',
+    {},
+    h('h3', {}, side === 'base' ? 'On the base' : 'On the head'),
+    seen(sideObs(ctx, side)) ?? ctx.notRunYet(side),
+  );
+
 export const pieceView: View = (ctx) => {
+  if (staticCopy)
+    return ctx.mode === 'diff'
+      ? h(
+          'div',
+          {},
+          differencesOrCompare(ctx),
+          h('div', { class: 'split' }, asCompared(ctx, 'base'), asCompared(ctx, 'head')),
+        )
+      : asCompared(ctx, ctx.mode);
   if (ctx.mode === 'diff')
     return h(
       'div',

@@ -37,6 +37,7 @@ export interface StageOptions {
   port: number;
   anyPort?: boolean;
   announce?: string | null;
+  announceFrom?: 'changesets' | null;
   said?: readonly string[];
   progress: (line: string) => void;
 }
@@ -125,7 +126,7 @@ export async function startStage(o: StageOptions): Promise<Stage> {
   const api: Record<string, Handler> = {
     ...apiOf({
       m,
-      asked: { ...o, announce: o.announce ?? null, said: o.said ?? [] },
+      asked: { ...o, announce: o.announce ?? null, announceFrom: o.announceFrom ?? null, said: o.said ?? [] },
       head,
       baseRef,
       checkoutOf,

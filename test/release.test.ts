@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { changelogSection, tidyChangelog } from '../scripts/changelog.ts';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { distTagOf, recordRelease } from '../scripts/release.ts';
+import { scratch } from './helpers.ts';
 
 const KEPT = [
   '# Changelog',
@@ -124,9 +124,65 @@ describe('the changelog Rehearse keeps', () => {
   });
 });
 
+describe('a changeset that announces', () => {
+  it('leaves its announce block out of the changelog and the release notes: the block is for tools', () => {
+    const text = KEPT.replace(
+      '# Changelog\n',
+      [
+        '# Changelog',
+        '',
+        '## 1.3.0',
+        '',
+        '### Minor Changes',
+        '',
+        '- abc1234: Prices are sent with two decimals.',
+        '  ',
+        '  ```announce',
+        '  rehearse: api/items.hurl#The owner sees every item',
+        '  cast: pricing-assistant',
+        '  ```',
+        '- def5678: A new command.',
+        '',
+        '  Its second paragraph.',
+        '  ',
+        '  ```announce',
+        '  rehearse: report/*.rehearse.yaml',
+        '  ```',
+        '  ',
+        '  Its third paragraph.',
+        '',
+      ].join('\n'),
+    );
+    const tidied = tidyChangelog(text, '2026-12-04').text;
+    expect(changelogSection(tidied, '1.3.0')).toBe(
+      [
+        '### Minor Changes',
+        '',
+        '- Prices are sent with two decimals.',
+        '- A new command.',
+        '',
+        '  Its second paragraph.',
+        '',
+        '  Its third paragraph.',
+      ].join('\n'),
+    );
+    expect(tidied).not.toContain('announce');
+  });
+
+  it('keeps any other fenced block', () => {
+    const text = KEPT.replace(
+      '# Changelog\n',
+      '# Changelog\n\n## 1.3.0\n\n### Minor Changes\n\n- abc1234: Run it so.\n  \n  ```sh\n  rehearse compare\n  ```\n',
+    );
+    expect(changelogSection(tidyChangelog(text, '2026-12-04').text, '1.3.0')).toBe(
+      '### Minor Changes\n\n- Run it so.\n\n  ```sh\n  rehearse compare\n  ```',
+    );
+  });
+});
+
 describe('what the release tells the Changesets action', () => {
   it('writes a git-tag event for a release, and an empty file when there was none', () => {
-    const folder = mkdtempSync(join(tmpdir(), 'rehearse-release-test-'));
+    const folder = scratch();
     recordRelease(join(folder, 'none.jsonl'), 'rehearse', null);
     expect(readFileSync(join(folder, 'none.jsonl'), 'utf8')).toBe('');
     recordRelease(join(folder, 'one.jsonl'), 'rehearse', 'v1.0.2');

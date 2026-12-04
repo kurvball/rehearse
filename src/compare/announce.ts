@@ -7,6 +7,7 @@ import { validate } from '../schema.ts';
 export interface Announced {
   scenario: string;
   why: string;
+  from?: string;
 }
 
 export function readAnnouncement(file: string): Announced[] {

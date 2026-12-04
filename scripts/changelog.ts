@@ -28,14 +28,27 @@ function placed(lines: string[]): string[] {
 }
 
 const COMMIT = /^- [0-9a-f]{7,40}: /;
+const ANNOUNCE_OPENS = /^\s*```announce\s*$/;
+const FENCE_CLOSES = /^\s*```\s*$/;
 
 function cleaned(lines: string[]): string[] {
+  const out: string[] = [];
   let ours = false;
-  return lines.map((line) => {
+  let announcing = false;
+  for (const line of lines) {
+    if (announcing) {
+      announcing = !FENCE_CLOSES.test(line);
+      continue;
+    }
     if (HEADING.test(line)) ours = VERSION_HEADING.test(line);
-    if (!ours) return line;
-    return /^\s+$/.test(line) ? '' : line.replace(COMMIT, '- ');
-  });
+    if (ours && ANNOUNCE_OPENS.test(line)) {
+      announcing = true;
+      while (out.at(-1)?.trim() === '') out.pop();
+      continue;
+    }
+    out.push(!ours ? line : /^\s+$/.test(line) ? '' : line.replace(COMMIT, '- '));
+  }
+  return out;
 }
 
 export function tidyChangelog(text: string, today: string): Tidied {

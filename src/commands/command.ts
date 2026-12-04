@@ -67,3 +67,10 @@ export function parallelOf(args: Args): number {
   if (!/^[1-9]\d*$/.test(given)) throw usage(`--parallel takes a whole number, 1 or more, not “${given}”.`);
   return Number(given);
 }
+
+export function announceFromOf(args: Args): 'changesets' | null {
+  const given = one(args, 'announce-from');
+  if (given === null) return null;
+  if (given !== 'changesets') throw usage(`--announce-from takes changesets, not “${given}”.`);
+  return given;
+}

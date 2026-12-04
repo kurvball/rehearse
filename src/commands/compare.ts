@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Command } from './command.ts';
-import { checkoutOf, manifestOf, parallelOf, said } from './command.ts';
+import { announceFromOf, checkoutOf, manifestOf, parallelOf, said } from './command.ts';
 import { many, one } from '../args.ts';
 import { compare as compareSides, type Comparison } from '../compare/index.ts';
 
@@ -84,9 +84,9 @@ export const compare: Command = {
   name: 'compare',
   summary: 'Runs scenarios on the base and on the head, compares them, and sorts each into a verdict.',
   usage:
-    "rehearse compare [<scenario>…] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--announce <file>] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--parallel <n>] [--json]\n\nThe base defaults to the manifest's base branch; the head to this checkout as it is now.\nScenario ids may be globs: 'apps/api/**'. It exits 0 when nothing fails on the head or changed without saying so.",
+    "rehearse compare [<scenario>…] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--announce <file>] [--announce-from changesets] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--parallel <n>] [--json]\n\nThe base defaults to the manifest's base branch; the head to this checkout as it is now.\nScenario ids may be globs: 'apps/api/**'. It exits 0 when nothing fails on the head or changed without saying so.",
   spec: {
-    valued: ['base', 'head', 'announce', 'said', 'world', 'as', 'real', 'parallel'],
+    valued: ['base', 'head', 'announce', 'announce-from', 'said', 'world', 'as', 'real', 'parallel'],
     bare: ['affected', 'fresh'],
   },
   async run(args, ctx) {
@@ -102,6 +102,7 @@ export const compare: Command = {
       ids: args.positional,
       affected: args.flags.has('affected'),
       announce: announce ? path.resolve(ctx.cwd, announce) : null,
+      announceFrom: announceFromOf(args),
       said: many(args, 'said'),
       fresh: args.flags.has('fresh'),
       world: one(args, 'world'),

@@ -1,4 +1,10 @@
 export { readAnnouncement } from './announce.ts';
+export {
+  addedChangesets,
+  announcedByChangesets,
+  announcedIn,
+  type ChangesetAnnounced,
+} from './changesets.ts';
 export { changedFiles, compare, type CompareOptions, type Compared, type Comparison } from './compare.ts';
 export { clip, jsonDifferences, lineHunks, textDifferences, type Difference } from './diff.ts';
 export {

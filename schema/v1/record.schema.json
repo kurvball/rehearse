@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rehearse.kurvball.ca/schema/v1/record.schema.json",
+  "title": "Rehearse v1: rehearse record --json",
+  "description": "The flow rehearse record wrote: its file, its steps, and what to check in it before you rely on it.",
+  "type": "object",
+  "required": ["v", "file", "from", "replaced", "steps", "warnings"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "file": {
+      "description": "The flow file written, as an absolute path.",
+      "type": "string"
+    },
+    "from": {
+      "description": "Where the steps came from: drive, the steps a drive took (--from-drive); person, what a person did in Rehearse's browser.",
+      "type": "string",
+      "examples": ["drive", "person"]
+    },
+    "replaced": {
+      "description": "Whether it replaced a file that was there (--force).",
+      "type": "boolean"
+    },
+    "steps": {
+      "description": "The flow's steps as written, each one step of flow.schema.json: click, fill, type, key or snapshot, with its role and with.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object"
+      }
+    },
+    "warnings": {
+      "description": "What to check in the flow: a password left out, a name more than one element has, a step left out.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/warning"
+      }
+    }
+  },
+  "$defs": {
+    "warning": {
+      "description": "One thing to check in the flow, pointing to its line.",
+      "type": "object",
+      "required": ["line", "step", "says"],
+      "properties": {
+        "line": {
+          "description": "The line of the file it is about, or null when it is about no one step.",
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "step": {
+          "description": "The step it is about, counted from 1, or null.",
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "says": {
+          "description": "What to check, and what to do, in plain words.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

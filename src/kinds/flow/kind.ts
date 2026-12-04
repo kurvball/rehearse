@@ -278,7 +278,7 @@ async function throughBrowser(s: Scenario, ctx: RunContext, browser: Browser, ur
       if (!ok) break;
       const n = i + 2;
       const filled =
-        step.with === undefined
+        step.with === undefined || step.literal
           ? step
           : { ...step, with: fill(step.with, { token: person ? (ctx.tokens[person] ?? '') : '' }) };
       const did = await act(page, stepCommand(filled));
@@ -350,7 +350,7 @@ const cantBeBroughtUpAfresh = (service: string, afterAnotherFlow: boolean): stri
 
 registerRunner({
   kind: 'flow',
-  version: 'flow/4',
+  version: 'flow/5',
   services: (s) => (s.service ? [s.service] : []),
   async run(scenarios, asGiven) {
     let ctx = asGiven;

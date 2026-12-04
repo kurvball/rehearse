@@ -1,29 +1,17 @@
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import path from 'node:path';
 import { parseArgs } from 'node:util';
-import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { errorText } from '../errors.ts';
-import { fill, loadManifest } from '../manifest/index.ts';
-import { scrub, scrubDeep, signIn } from '../people/index.ts';
-import { startPieceServer, type PieceSpec, type PieceServer } from '../kinds/index.ts';
-import { applyWorld, baseVars } from '../run/index.ts';
-import { runningServices, bringDown, bringUp, freePort, stateDir, type Running } from '../services/index.ts';
-import {
-  act,
-  calm,
-  contextFor,
-  errorsOf,
-  failed,
-  FIXED_TIME,
-  launch,
-  signInBySteps,
-  signInOf,
-} from './browser.ts';
-import { noteSecretsOn } from './secrets.ts';
+import { loadManifest } from '../manifest/index.ts';
+import { scrubDeep } from '../people/index.ts';
+import { freePort } from '../services/index.ts';
+import { act, failed, fieldNow, focusedNow, recheckNow } from './browser.ts';
 import { driveArgv, parseDrive, type Command, type DriveResult } from './grammar.ts';
-import { forgetDriving, writeDriving } from './state.ts';
-import { readScenarios } from '../scenarios/index.ts';
+import { StepLog } from './log.ts';
+import { openPage, type OpenedPage } from './open.ts';
+import { SECRETS, type BecameSecret, type SecretsInPage } from './watcher.ts';
+import { FLUSH, forgetDriving, writeDriving } from './state.ts';
+import { beginWalk, startWithoutTokens } from './walk.ts';
 
 const { values } = parseArgs({
   options: {
@@ -41,76 +29,47 @@ const { values } = parseArgs({
 
 const m = loadManifest(values.manifest!);
 const checkout = values.on!;
-const world = values.world ?? m.defaults.world;
-const started: Running[] = [];
-let browser: Browser | null = null;
-let context: BrowserContext | null = null;
-let pieces: PieceServer | null = null;
-let page: Page;
-let errors: string[] = [];
-let tokens: Record<string, string> = {};
 const secret = randomBytes(24).toString('hex');
+const person = values.as ?? m.defaults.person;
+const SAID_SECRET = '__rehearseSaidSecret';
+let opened: OpenedPage | null = null;
+let log: StepLog | null = null;
+const toldBeforeTheLog: BecameSecret[] = [];
 
-async function open(): Promise<void> {
-  let url: string;
-  if (values.piece) {
-    const piece = (await readScenarios(m, checkout, ['piece'])).scenarios.find((p) => p.id === values.piece);
-    const spec = piece?.spec as PieceSpec | undefined;
-    if (!piece || !spec?.packageDir) throw new Error(`There is no piece ${values.piece} in ${checkout}.`);
-    pieces = await startPieceServer({
-      dir: spec.packageDir,
-      state: stateDir(m.dir),
-      preview: m.scenarios.pieces.preview ?? null,
-      styles: m.scenarios.pieces.styles ?? null,
-      config: m.scenarios.pieces.config ?? null,
-      pieces: [{ file: spec.inPackage, exportName: spec.exportName }],
-    });
-    url = pieces.canvas(spec.inPackage, spec.exportName);
-  } else {
-    const name = values.service ?? m.scenarios.flows.service ?? m.defaults.service;
-    const svc = name ? m.services[name] : undefined;
-    if (!svc) throw new Error(`There is no service to drive: name one with --service.`);
-    let running = runningServices(m.dir).filter((r) => path.resolve(r.checkout) === path.resolve(checkout));
-    let mine = running.find((r) => r.name === svc.name);
-    if (!mine) {
-      if (world) await applyWorld(m, world, 'before', checkout, baseVars(m, checkout, running));
-      mine = await bringUp(m, svc, checkout, {
-        world,
-        real: new Set(),
-        vars: baseVars(m, checkout, running),
-      });
-      started.push(mine);
-      running = [...running, mine];
-      if (world) await applyWorld(m, world, 'add', checkout, baseVars(m, checkout, running));
-    }
-    if (!mine.url) throw new Error(`${svc.name} has no URL to open.`);
-    url = new URL(values.start ?? '/', mine.url).href;
-    if (m.signIn || Object.values(m.people).some((p) => p.token)) {
-      const v = baseVars(m, checkout, running);
-      tokens = (await signIn(m, { cwd: checkout, env: {}, fill: (t) => fill(t, v) })).tokens;
-    }
-  }
-  const person = values.as ?? m.defaults.person;
-  const signedIn = signInOf(m, person, tokens);
-  browser = await launch();
-  context = await contextFor(browser, url, signedIn, values.scheme === 'dark' ? 'dark' : 'light');
-  page = await context.newPage();
-  await page.clock.setFixedTime(FIXED_TIME);
-  errors = errorsOf(page);
-  if (signedIn?.steps.length && !values.piece) {
-    const stopped = await signInBySteps(page, new URL(url).origin, signedIn.steps);
-    if (stopped) throw new Error(scrub(stopped, tokens));
-  }
-  await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
-  await calm(page);
-  await noteSecretsOn(page);
+interface Telling {
+  binding: string;
+  secrets: string;
+}
+
+function tellWhenSecret({ binding, secrets }: Telling): void {
+  const api = (window as unknown as Record<symbol, SecretsInPage | undefined>)[Symbol.for(secrets)];
+  api?.onSecret((became) => {
+    const call = (window as unknown as Record<string, ((b: BecameSecret) => Promise<void>) | undefined>)[
+      binding
+    ];
+    void call?.(became);
+  });
+}
+
+const isBecameSecret = (v: unknown): v is BecameSecret =>
+  Boolean(v) &&
+  typeof (v as BecameSecret).key === 'string' &&
+  Array.isArray((v as BecameSecret).identities) &&
+  (v as BecameSecret).identities.every((i) => typeof i === 'string');
+
+function heard(became: unknown): void {
+  if (!isBecameSecret(became)) return;
+  if (log) log.became([became]);
+  else toldBeforeTheLog.push(became);
+}
+
+async function lookAgain(now: OpenedPage, steps: StepLog): Promise<void> {
+  steps.settle(await recheckNow(now.page, steps.keys()));
 }
 
 async function stop(): Promise<void> {
-  await context?.close().catch(() => undefined);
-  await browser?.close().catch(() => undefined);
-  await pieces?.close().catch(() => undefined);
-  for (const r of started.toReversed()) await bringDown(m, r).catch(() => undefined);
+  if (opened && log) await lookAgain(opened, log).catch(() => undefined);
+  await opened?.close().catch(() => undefined);
   forgetDriving(m.dir);
 }
 
@@ -120,9 +79,61 @@ function onlyWhatTheGrammarAllows(given: Command): Command {
   return readAgainAsWords.command;
 }
 
+async function step(now: OpenedPage, steps: StepLog, command: Command, at: number): Promise<DriveResult> {
+  await lookAgain(now, steps);
+  if (command.command === 'stop')
+    return { v: 1, ok: true, command: 'stop', ms: 0, file: null, tree: null, driver: 'browser' };
+  const before =
+    command.command === 'fill'
+      ? await fieldNow(now.page, command.name, command.role)
+      : command.command === 'type'
+        ? await focusedNow(now.page)
+        : null;
+  const result = await act(now.page, command, at).catch((e: unknown) =>
+    failed(command.command, at, 'crashed', errorText(e)),
+  );
+  const after = before ? await focusedNow(now.page) : null;
+  steps.took(command, result.ok, before && after ? steps.typedOf(command, before, after) : 'shown', before);
+  return result;
+}
+
 async function main(): Promise<void> {
+  let now: OpenedPage;
+  let steps: StepLog;
   try {
-    await open();
+    now = await openPage(
+      m,
+      checkout,
+      {
+        service: values.service,
+        piece: values.piece,
+        world: values.world ?? m.defaults.world,
+        as: values.as,
+        start: values.start,
+        scheme: values.scheme,
+      },
+      {
+        prepare: async (context) => {
+          await context.exposeBinding(SAID_SECRET, (_source, became: unknown) => heard(became));
+          await context.addInitScript(tellWhenSecret, { binding: SAID_SECRET, secrets: SECRETS });
+        },
+      },
+    );
+    opened = now;
+    steps = new StepLog(m.dir, now.tokens, person);
+    log = steps;
+    steps.became(toldBeforeTheLog.splice(0));
+    const start = values.start ? startWithoutTokens(values.start, now.tokens) : null;
+    beginWalk(m.dir, {
+      driver: 'browser',
+      service: values.piece ? null : now.service,
+      piece: values.piece ?? null,
+      world: values.world ?? m.defaults.world,
+      person,
+      start: start?.start ?? null,
+      since: new Date().toISOString(),
+      ...(start?.trimmed && { trimmed: true as const }),
+    });
   } catch (error) {
     process.stderr.write(`${errorText(error)}\n`);
     await stop();
@@ -139,6 +150,11 @@ async function main(): Promise<void> {
           res.writeHead(403).end();
           return;
         }
+        if (req.url === FLUSH) {
+          await lookAgain(now, steps);
+          res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
+          return;
+        }
         let command: Command;
         try {
           command = onlyWhatTheGrammarAllows(JSON.parse(body) as Command);
@@ -147,15 +163,13 @@ async function main(): Promise<void> {
           res.end(JSON.stringify(failed(null, at, 'usage', errorText(error))));
           return;
         }
-        const seen = errors.length;
-        const result: DriveResult =
-          command.command === 'stop'
-            ? { v: 1, ok: true, command: 'stop', ms: 0, file: null, tree: null, driver: 'browser' }
-            : await act(page, command, at).catch((e: unknown) =>
-                failed(command.command, at, 'crashed', errorText(e)),
-              );
-        const fresh = errors.slice(seen);
-        const answer = scrubDeep(result.ok && fresh.length ? { ...result, errors: fresh } : result, tokens);
+        const seen = now.errors.length;
+        const result = await step(now, steps, command, at);
+        const fresh = now.errors.slice(seen);
+        const answer = scrubDeep(
+          result.ok && fresh.length ? { ...result, errors: fresh } : result,
+          now.tokens,
+        );
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify(answer), () => {
           if (command.command === 'stop') void stop().finally(() => process.exit(0));

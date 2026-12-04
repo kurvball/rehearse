@@ -84,13 +84,14 @@ things the way people do, so it survives a change of markup and fails when a nam
    | Step                             | Does                                                                                                            |
    | -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
    | `click: Add to basket`           | Clicks the one element with that name                                                                           |
-   | `fill: Search` with `with: pens` | Fills the field with that name                                                                                  |
+   | `fill: Search` with `with: pens` | Fills the field with that name; in a select, chooses the option with that label                                 |
    | `type: pens`                     | Types into whatever has focus                                                                                   |
    | `key: Enter`                     | Presses a key, named as Playwright names it: `Enter`, `Escape`, `Tab`, `ArrowDown`, `Meta+k`, `ControlOrMeta+j` |
    | `snapshot: Basket`               | Observes that one element's tree                                                                                |
 
    `role:` narrows a `click`, `fill` or `snapshot` to one role (`button`, `link`, `switch`, `status`, any ARIA role).
-   Use it when two things share a name.
+   Use it when two things share a name. `literal: true` on a `fill` types `with` as written, so `{{token}}` in it is
+   typed as those characters instead of [the person's token](#sign-in).
 
 5. **Run it** by its path, which is its id.
 
@@ -127,6 +128,69 @@ More than one element is named “Sign in”: give `--role` to say which.
 ```
 
 An action that doesn't finish in five seconds stops with "didn't answer in time".
+
+## Record a flow
+
+Writing a flow by hand is the slow part. `rehearse record` writes one from a click-through instead, every step by
+accessible name, and `rehearse run` then passes it.
+
+**Click through it yourself.** Rehearse brings the service up as `rehearse drive start` does, signs in as the person,
+and opens a Chromium window on it. Click, fill fields, choose options and press keys there, then close the window or
+press Ctrl-C.
+
+```sh title="Terminal"
+rehearse record flows/save-account.flow.yaml --service web --start /account --as owner
+```
+
+**Or save what an agent drove.** An agent that explored the product with `rehearse drive` writes the steps it took, in
+order, with `--from-drive`. It keeps each click, fill, type and key that worked, and each snapshot of a named element,
+as a step that checks the element is there. It leaves out the steps that failed and the looks.
+
+```sh title="Terminal"
+rehearse drive start --start /account
+rehearse drive fill --name Email --with ada@example.test
+rehearse drive fill --name Password --with 'correct horse'
+rehearse drive click --name Save
+rehearse drive snapshot --name Account --role status
+rehearse drive stop
+rehearse record flows/save-account.flow.yaml --from-drive
+```
+
+Either way, Rehearse prints the flow it wrote and what to check in it, each with its line.
+
+```text title="Terminal"
+Wrote flows/save-account.flow.yaml:
+
+name: Save account
+service: web
+start: /account
+world: quiet
+person: owner
+steps:
+  - fill: Email
+    with: ada@example.test
+  - fill: Password
+    with: <password>
+  - click: Save
+  - snapshot: Account
+    role: status
+
+flows/save-account.flow.yaml:9: Rehearse never records what is typed in a password field, or in one that may hold a secret: write what this flow types there in place of <password>.
+Run it: rehearse run flows/save-account.flow.yaml
+```
+
+Read the warnings before you rely on the flow:
+
+- **Rehearse keeps typed text only for plain fields it can see:** native text, email, search, url, tel and number
+  inputs and textareas that aren't secret. A secret field, one that is or was a password or whose `autocomplete`,
+  mask, name or label says it holds a secret, is written as `<password>`. Anything else, such as an editor that
+  isn't a native field, is written as `<not recorded>`. Write in what the flow types.
+- **A name more than one element has** keeps its step, and the flow stops there until you give each its own name.
+- **Something with no role or name** is left out: give it a name a screen reader would say, and record again.
+
+Typing in a plain field becomes one `fill` with what the field holds when you leave it. Text holding `{{` gets
+`literal: true`, so it replays as typed. `role:` is written only when the name alone doesn't pick one element. Rehearse adds no check you didn't make: the flow's observation already holds the
+tree after every step. See [`rehearse record`](/reference/cli/#record) for everything it records and leaves out.
 
 ## Reuse reach modules
 

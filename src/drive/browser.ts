@@ -12,8 +12,17 @@ import {
   type Step,
   type Verb,
 } from './grammar.ts';
-import { ambiguousWords, findNamed, namedIn, notFoundWords, sameWords, type Named } from './names.ts';
+import {
+  ambiguousWords,
+  findNamed,
+  namedIn,
+  notFoundWords,
+  sameWords,
+  type Named,
+  type Picked,
+} from './names.ts';
 import { noteSecretsOn, rememberSecretFields, secretsHidden, secretsHiddenInWords } from './secrets.ts';
+import { SECRETS, type BecameSecret, type Looked, type SecretsInPage } from './watcher.ts';
 
 export const ACT_MS = 5_000;
 const CALM_MS = 120;
@@ -38,10 +47,18 @@ async function playwright(): Promise<Playwright> {
   }
 }
 
-export async function launch(): Promise<Browser> {
+export interface Launching {
+  headless?: boolean;
+  args?: readonly string[];
+}
+
+export async function launch(how: Launching = {}): Promise<Browser> {
   const pw = await playwright();
   try {
-    return await pw.chromium.launch({ headless: true, args: ['--disable-dev-shm-usage'] });
+    return await pw.chromium.launch({
+      headless: how.headless ?? true,
+      args: ['--disable-dev-shm-usage', ...(how.args ?? [])],
+    });
   } catch (error) {
     const said = (error as Error).message.split('\n')[0] ?? '';
     throw new RehearseError(
@@ -101,6 +118,83 @@ async function theOne(page: Page, name: string, role: string | null): Promise<{ 
   throw new Stopped('ambiguous', sameWords(one, lines));
 }
 
+const optionsOf = (target: Locator): Promise<string[] | null> =>
+  target.evaluate(
+    (el) => (el instanceof HTMLSelectElement ? [...el.options].map((o) => o.label) : null),
+    undefined,
+    { timeout: ACT_MS },
+  );
+
+const noOptionWords = (field: string, wanted: string, options: readonly string[]): string =>
+  `“${field}” has no option “${wanted}”. It has ${options.map((o) => `“${o}”`).join(', ') || 'none'}.`;
+
+export async function picks(page: Page, name: string, role: string | null): Promise<Picked> {
+  try {
+    await theOne(page, name, role);
+    return 'one';
+  } catch (error) {
+    return error instanceof Stopped && error.failure === 'ambiguous' ? 'many' : 'none';
+  }
+}
+
+type InPage = Record<symbol, SecretsInPage | undefined>;
+
+const NOTHING_SEEN: Looked = { key: null, typed: 'unseen', identities: [], choice: false };
+
+export async function focusedNow(page: Page): Promise<Looked> {
+  try {
+    const looked = await page.evaluate(
+      (key) => (window as unknown as InPage)[Symbol.for(key)]?.focused() ?? null,
+      SECRETS,
+    );
+    return looked ?? NOTHING_SEEN;
+  } catch {
+    return NOTHING_SEEN;
+  }
+}
+
+export async function fieldNow(page: Page, name: string, role: string | null): Promise<Looked> {
+  try {
+    const { at } = await theOne(page, name, role);
+    const looked = await at.evaluate(
+      (el, key) => (window as unknown as InPage)[Symbol.for(key)]?.lookAt(el) ?? null,
+      SECRETS,
+    );
+    return looked ?? NOTHING_SEEN;
+  } catch {
+    return NOTHING_SEEN;
+  }
+}
+
+export async function secretValueOf(page: Page, key: string): Promise<string | null> {
+  try {
+    return await page.evaluate(
+      ({ secrets, wanted }) =>
+        (window as unknown as InPage)[Symbol.for(secrets)]?.secretValueOf(wanted) ?? null,
+      { secrets: SECRETS, wanted: key },
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function recheckNow(page: Page, keys: readonly string[]): Promise<BecameSecret[]> {
+  if (keys.length === 0) return [];
+  const each = await Promise.all(
+    page
+      .frames()
+      .map((frame) =>
+        frame
+          .evaluate(
+            ({ key, wanted }) => (window as unknown as InPage)[Symbol.for(key)]?.recheck(wanted) ?? [],
+            { key: SECRETS, wanted: [...keys] },
+          )
+          .catch((): BecameSecret[] => []),
+      ),
+  );
+  return each.flat();
+}
+
 const timedOut = (error: unknown): boolean => error instanceof Error && error.name === 'TimeoutError';
 
 const done = (command: Verb, at: number, extra: { file?: string; tree?: string } = {}): DriveResult => ({
@@ -155,7 +249,15 @@ async function acted(page: Page, command: Command, at: number): Promise<DriveRes
       case 'fill': {
         const { named, at: target } = await theOne(page, command.name, command.role);
         try {
-          await target.fill(command.text, { timeout: ACT_MS });
+          const options = await optionsOf(target);
+          if (options === null) await target.fill(command.text, { timeout: ACT_MS });
+          else if (options.includes(command.text))
+            await target.selectOption({ label: command.text }, { timeout: ACT_MS });
+          else
+            throw new Stopped(
+              'not_found',
+              await secretsHiddenInWords(page, noOptionWords(named.name, command.text, options)),
+            );
         } catch (error) {
           if (timedOut(error)) throw new Stopped('timed_out', FAILURE_WORDS.timed_out(named.name));
           throw error;
@@ -269,7 +371,7 @@ export function signInOf(
     }),
     steps: (p.browser.steps ?? []).map((st) => ({
       ...st,
-      ...(st.with !== undefined && { with: fill(st.with, vars) }),
+      ...(st.with !== undefined && !st.literal && { with: fill(st.with, vars) }),
     })),
   };
 }

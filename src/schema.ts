@@ -28,6 +28,7 @@ export const SCHEMAS = [
   'validate',
   'up',
   'clean',
+  'record',
 ] as const;
 export type SchemaName = (typeof SCHEMAS)[number];
 

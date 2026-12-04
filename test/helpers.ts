@@ -2,8 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { chromium, type Page } from 'playwright-core';
 import { afterAll, afterEach } from 'vitest';
 import { main } from '../src/cli.ts';
+import { freePort } from '../src/services/index.ts';
 import { validate, type SchemaName } from '../src/schema.ts';
 
 const removedAfterEachTest: string[] = [];
@@ -95,3 +97,47 @@ export function shop(keptUntilAllTestsEnd = false): string {
 }
 
 export { gitIn };
+
+export function web(keptUntilAllTestsEnd = false): string {
+  const dir = scratch({}, keptUntilAllTestsEnd);
+  cpSync(path.join(FIXTURES, 'web'), dir, { recursive: true });
+  return dir;
+}
+
+export async function asThePerson(
+  dir: string,
+  argv: string[],
+  act: (page: Page) => Promise<void>,
+  steps = 0,
+  heard: string[] = [],
+): Promise<Awaited<ReturnType<typeof main>>> {
+  const port = await freePort();
+  let told = 0;
+  let recording!: () => void;
+  let taken!: () => void;
+  const ready = new Promise<void>((resolve) => (recording = resolve));
+  const allTaken = new Promise<void>((resolve) => (taken = resolve));
+  if (steps === 0) taken();
+  const done = main(['record', ...argv], {
+    cwd: dir,
+    env: { ...process.env, REHEARSE_MANIFEST: '', REHEARSE_RECORD_CDP_PORT: String(port) },
+    progress: (line) => {
+      heard.push(line);
+      if (line.startsWith('Recording')) recording();
+      if (line.startsWith('  ') && ++told === steps) taken();
+    },
+  });
+  if ((await Promise.race([ready.then(() => 'ready'), done.then(() => 'done')])) === 'done') return done;
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  const page = browser
+    .contexts()
+    .flatMap((c) => c.pages())
+    .find((p) => p.url().startsWith('http'))!;
+  try {
+    await act(page);
+    await allTaken;
+  } finally {
+    await page.close();
+  }
+  return done;
+}

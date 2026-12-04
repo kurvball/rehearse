@@ -66,6 +66,7 @@ export interface Step {
   snapshot?: string;
   fill?: string;
   with?: string;
+  literal?: boolean;
   role?: string;
 }
 

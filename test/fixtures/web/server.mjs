@@ -18,6 +18,14 @@ createServer((req, res) => {
 </main></body></html>`);
     return;
   }
+  if (req.url === '/auto') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><html lang="en"><head><title>Auto</title></head><body><main>
+<h1>Auto</h1>
+<label>Password <input type="password" name="password" oninput="if (this.value.length === 10) location.href = '/card'"></label>
+</main></body></html>`);
+    return;
+  }
   if (req.url === '/card') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><html lang="en"><head><title>Card</title></head><body><main>

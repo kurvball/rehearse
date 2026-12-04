@@ -14,6 +14,7 @@
 - `rehearse announce [<id or glob>…] [--draft] [--base] [--head] [--announce <file>] [--announce-from changesets] [--said <id>]… [--format yaml|changeset] --json`: what a comparison would read as announced (schema announce); with --draft (and compare's own options) it compares and proposes {scenario, why} for each scenario whose verdict is unsaid, its why the first difference, for you to rewrite as the reason. --format changeset prints an `announce` block for a changeset. It writes no file; refuses with code not_compared when the base or head doesn't come up.
 - `rehearse drive start [--service <name> | --piece <id>] [--world] [--as <person>] [--scheme light|dark]` (or DRIVE_SCHEME), then `rehearse drive click --name <name> [--role <role>] | fill --name <name> --with <text> | type <text> | key <key> | snapshot [--name <name> [--role <role>]] | screenshot <file.png> | stop`, each with --json: the drive result shape {ok, command, ms, file, tree} plus v and driver (schema drive). Exit 0 done, 1 failed, 2 usage.
 - `rehearse stage [--base] [--head] [--port] [--announce <file>] [--announce-from changesets] [--said <id>]…`: the stage on 127.0.0.1 (default port 4400): every scenario in Base, Head and Diff, with Works, Doesn't and a note (kept in .rehearse/tries.jsonl, schema try).
+- `rehearse stage --static <dir> [--json]`: writes the stage of the latest comparison (.rehearse/compare/latest.json, else latest-partial.json) into <dir> as plain files with relative addresses, for any static host, such as a pull request's preview, then exits (schema static). It runs nothing; Run, Compare, Send, Works and a piece's live canvas aren't there. Refuses with code no_comparison when there is none, and exists when <dir> holds files an earlier copy didn't write.
 - `rehearse open <scenario> [--json]`: the stage's address for a scenario (schema open), starting the stage if none runs.
 - `rehearse clean [--all]`: removes old base checkouts, runs and comparisons (schema clean).
 - `rehearse validate <schema> [file]`: checks a JSON or YAML file, or stdin, against a v1 schema (schema validate).
@@ -36,7 +37,7 @@
 ## Schemas (schema/v1/)
 
 - manifest.schema.json: rehearse.yaml. flow.schema.json: *.flow.yaml. file-scenario.schema.json: *.rehearse.yaml. announce.schema.json: announcements, and what `rehearse announce --json` prints.
-- check, init, services, people, worlds, list, up, observation, comparison, drive, open, try, clean, validate, error: one per command's --json output, each with a sample in schema/v1/samples/.
+- check, init, services, people, worlds, list, up, observation, comparison, drive, open, static, try, clean, validate, error: one per command's --json output, each with a sample in schema/v1/samples/.
 - dependents.schema.json: what Rehearse reads from an import graph (`ashlar dependents <files> --json`, or the manifest's affected.graph).
 - Within v1 an output only gains optional fields, and open string fields may gain values: readers ignore what they don't know.
 

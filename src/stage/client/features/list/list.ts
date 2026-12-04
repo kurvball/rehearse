@@ -1,3 +1,4 @@
+import { staticCopy } from '../../client/index.ts';
 import { h, redrawKeepingFocus, state, verdictWords, type Row } from '../../primitives/index.ts';
 
 export interface List {
@@ -50,7 +51,11 @@ export function createList(choose: (id: string) => void): List {
               h(
                 'p',
                 { class: 'note', style: 'padding: 0 14px' },
-                q ? `Nothing matches “${query}”.` : 'This repository has no scenarios yet.',
+                q
+                  ? `Nothing matches “${query}”.`
+                  : staticCopy
+                    ? 'This comparison holds no scenario.'
+                    : 'This repository has no scenarios yet.',
               ),
             ]
           : []),

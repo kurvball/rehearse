@@ -1,3 +1,4 @@
+import { staticCopy } from '../../client/index.ts';
 import { h, verdictWords, type Detail } from '../../primitives/index.ts';
 
 export function heading(d: Detail): HTMLElement {
@@ -21,7 +22,7 @@ export function heading(d: Detail): HTMLElement {
             h('span', { class: `dot ${c.verdict}` }),
             verdictWords(c.verdict),
           )
-        : h('span', { class: 'verdict' }, 'Not compared yet'),
+        : h('span', { class: 'verdict' }, staticCopy ? 'Not compared' : 'Not compared yet'),
       c?.said === 'announced' && c.why
         ? h('span', { class: 'why' }, `Announced: ${c.why}`)
         : c?.said === 'edited'
@@ -30,6 +31,9 @@ export function heading(d: Detail): HTMLElement {
       c?.verdict === 'fails' && c.failsOnBase
         ? h('span', { class: 'why' }, 'It fails on the base too: not this change’s doing.')
         : null,
+      (d.notRun ?? []).map((n) =>
+        h('span', { class: 'why' }, `It didn't run on the ${n.side} (${n.step}): ${n.says}`),
+      ),
     ),
   );
 }

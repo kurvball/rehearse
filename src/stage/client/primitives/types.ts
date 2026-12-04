@@ -45,6 +45,7 @@ export interface Detail {
   comparison: Compared | null;
   base: Observation | null;
   head: Observation | null;
+  notRun?: { side: Side; step: string; says: string }[];
 }
 
 export interface Row {
@@ -58,7 +59,7 @@ export interface Row {
 }
 
 export interface Index {
-  head: { path: string; commit: string | null; dirty: boolean };
+  head: { path: string; ref?: string | null; commit: string | null; dirty: boolean };
   base: { ref: string; commit: string | null };
   line: string | null;
   scenarios: Row[];

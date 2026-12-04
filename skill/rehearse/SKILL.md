@@ -193,6 +193,7 @@ close to the one you asked for. Exit 0 done, 1 failed, 2 usage.
 
 ```bash
 rehearse open '<id>' --json      # the stage's address for it, for a PR or a message
+rehearse stage --static <dir> --json   # the latest comparison's stage as plain files, for a PR's preview
 ```
 
 ## Rules

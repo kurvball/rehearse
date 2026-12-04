@@ -4,7 +4,7 @@ import path from 'node:path';
 import { PACKAGE_ROOT } from '../version.ts';
 import { fail } from './http.ts';
 
-const CLIENT = path.join(PACKAGE_ROOT, 'dist', 'stage', 'client');
+export const BUILT_PAGE = path.join(PACKAGE_ROOT, 'dist', 'stage', 'client');
 const TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -48,11 +48,13 @@ export function serveFile(res: ServerResponse, wanted: string, keptOrCompared: r
 
 export function servePage(res: ServerResponse, pathname: string): void {
   const name = pathname === '/' ? 'index.html' : pathname.slice(1);
-  const file = path.join(CLIENT, name);
-  if (!file.startsWith(CLIENT + path.sep) || !existsSync(file) || !statSync(file).isFile()) {
+  const file = path.join(BUILT_PAGE, name);
+  if (!file.startsWith(BUILT_PAGE + path.sep) || !existsSync(file) || !statSync(file).isFile()) {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
     res.end(
-      existsSync(CLIENT) ? 'Not found\n' : 'The stage’s page isn’t built: run `pnpm build` in Rehearse.\n',
+      existsSync(BUILT_PAGE)
+        ? 'Not found\n'
+        : 'The stage’s page isn’t built: run `pnpm build` in Rehearse.\n',
     );
     return;
   }

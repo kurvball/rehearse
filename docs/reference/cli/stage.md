@@ -24,6 +24,9 @@ flags:
   said:
     added: 1.3.0
     says: Counts a scenario (an id or a glob) as announced at each **Compare**, with the line “Said on the command line.”
+  static:
+    added: unreleased
+    says: Writes a static copy of the stage into this folder, relative to the current folder, from the latest comparison, then exits. It runs nothing and starts no stage. See [A static copy](#a-static-copy).
 ---
 
 The stage listens on 127.0.0.1 only, and runs until you stop it with Ctrl-C or `kill <pid>`. It then stops the
@@ -66,6 +69,38 @@ $ rehearse stage --json
 $ rehearse stage
 A stage already runs for this repository at http://127.0.0.1:4400/ (pid 453848). Open it, or stop it with kill 453848.
 ```
+
+### A static copy
+
+`rehearse stage --static <dir>` writes the stage of the latest comparison into `<dir>` as plain files, and exits. A CI
+job publishes the folder as a preview of a pull request: any static host serves it, under any path.
+
+```text title="Terminal"
+$ rehearse compare --base main
+$ rehearse stage --static preview
+Wrote a static copy of the comparison of 7fdc0ca2 with main@39a0af82 to /work/shop/preview: 8 scenarios.
+Serve the folder with any static file server; a browser won't run it opened from disk.
+```
+
+It copies `.rehearse/compare/latest.json`, the comparison of every scenario, or `latest-partial.json` when there is
+none. It takes none of the live stage's flags: compare as you want it first. The folder holds:
+
+| Path                    | What it holds                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `index.html`            | The stage's page, marked as a static copy.                                    |
+| `page/`                 | The page's script and CSS.                                                    |
+| `data/index.json`       | The list: each scenario, its verdict, and the comparison's line.              |
+| `data/scenarios/*.json` | One file per scenario: its comparison and what each side observed.            |
+| `data/files/<hash>/<f>` | The files the page shows from an observation: a flow's screenshots, an input. |
+
+Every address in it is relative. It holds only what the page shows, from observations Rehearse already scrubbed: no
+token, and no file from outside the checkouts it compared and `.rehearse`. Written into a folder an earlier copy
+wrote, it replaces that copy and keeps any other file there. Write it outside the checkout, or into a folder git
+ignores: Rehearse counts an untracked folder as part of the change.
+
+With `--json`, it prints one [`static`](/reference/json/#static) object instead of `stage`. It exits 1 with the code
+`no_comparison` when there is no comparison yet, `exists` when the folder holds files an earlier copy didn't write, and
+`stage` when Rehearse's page isn't built. It exits 2 when it is given a flag only the live stage takes.
 
 ### The stage's API
 

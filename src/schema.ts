@@ -19,6 +19,7 @@ export const SCHEMAS = [
   'drive',
   'open',
   'stage',
+  'static',
   'try',
   'error',
   'dependents',

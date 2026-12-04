@@ -1,4 +1,4 @@
-import { api } from '../../client/index.ts';
+import { api, staticCopy } from '../../client/index.ts';
 import {
   disableKeepingFocus,
   h,
@@ -72,28 +72,32 @@ export function createScenario(hooks: ScenarioHooks): ScenarioStage {
   const render = () => redrawKeepingFocus(element, draw, () => modeShown);
 
   const notRunYet = (side: Side): HTMLElement =>
-    h(
-      'p',
-      { class: 'note' },
-      `Not run on the ${side} yet. `,
-      h(
-        'button',
-        { class: 'btn', type: 'button', 'data-key': `run ${side}`, onclick: () => void run(side) },
-        `Run on the ${side}`,
-      ),
-    );
+    staticCopy
+      ? h('p', { class: 'note' }, `Not run on the ${side} in this comparison.`)
+      : h(
+          'p',
+          { class: 'note' },
+          `Not run on the ${side} yet. `,
+          h(
+            'button',
+            { class: 'btn', type: 'button', 'data-key': `run ${side}`, onclick: () => void run(side) },
+            `Run on the ${side}`,
+          ),
+        );
 
   const notComparedYet = (): HTMLElement =>
-    h(
-      'p',
-      { class: 'note' },
-      'Not compared yet. ',
-      h(
-        'button',
-        { class: 'btn', type: 'button', 'data-key': 'compare', onclick: () => void compare() },
-        'Compare',
-      ),
-    );
+    staticCopy
+      ? h('p', { class: 'note' }, 'Not compared in this comparison.')
+      : h(
+          'p',
+          { class: 'note' },
+          'Not compared yet. ',
+          h(
+            'button',
+            { class: 'btn', type: 'button', 'data-key': 'compare', onclick: () => void compare() },
+            'Compare',
+          ),
+        );
 
   function draw(): void {
     modeShown = null;
@@ -152,11 +156,10 @@ export function createScenario(hooks: ScenarioHooks): ScenarioStage {
         chooser('World', 'world', state.index?.worlds ?? [], state.world, (v) => (state.world = v)),
         chooser('As', 'as', state.index?.people ?? [], state.person, (v) => (state.person = v)),
         modes,
-        h('span', { class: 'spacer' }),
-        go,
+        ...(staticCopy ? [] : [h('span', { class: 'spacer' }), go]),
       ),
       h('section', { class: 'canvas', 'aria-label': 'Canvas' }, view),
-      tryPanel(d, mode),
+      ...(staticCopy ? [] : [tryPanel(d, mode)]),
     );
   }
 

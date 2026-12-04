@@ -116,12 +116,13 @@ The machine's budget still holds: one set of services at a time, unless `budget.
 
 ## Starting and stopping the stage
 
-| Option                   | Does                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| `--base <ref or folder>` | The base. Default the manifest's `base`.                                              |
-| `--head <ref or folder>` | The head. Default this checkout as it is now.                                         |
-| `--port <port>`          | Default 4400, or a free port when 4400 is taken.                                      |
-| `--json`                 | Prints one line once it listens, `{"v": 1, "url", "port", "pid"}`, and keeps running. |
+| Option                   | Does                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| `--base <ref or folder>` | The base. Default the manifest's `base`.                                                    |
+| `--head <ref or folder>` | The head. Default this checkout as it is now.                                               |
+| `--port <port>`          | Default 4400, or a free port when 4400 is taken.                                            |
+| `--json`                 | Prints one line once it listens, `{"v": 1, "url", "port", "pid"}`, and keeps running.       |
+| `--static <dir>`         | Writes a [static copy](#a-static-copy) of the latest comparison into the folder, and exits. |
 
 Ctrl-C ends the stage with exit 130, and `kill <pid>` with exit 143. Either way, it first stops what it brought up.
 One stage runs per repository: a second is refused, naming the first one's address and pid.
@@ -132,6 +133,41 @@ One stage runs per repository: a second is refused, naming the first one's addre
   files anything, even by GET. A call sent by hand goes only to the product's own services, so a person's
   token never leaves them.
 </Aside>
+
+## A static copy
+
+`rehearse stage --static <dir>` writes the stage of the latest comparison into a folder of plain files, with no
+Rehearse behind it, and exits. CI publishes the folder as a preview of a pull request, so a reviewer sees what the
+comparison saw without running anything.
+
+```text title="Terminal"
+$ rehearse compare --base main
+$ rehearse stage --static preview
+Wrote a static copy of the comparison of 7fdc0ca2 with main@39a0af82 to /work/shop/preview: 8 scenarios.
+Serve the folder with any static file server; a browser won't run it opened from disk.
+```
+
+It copies `.rehearse/compare/latest.json`, or `latest-partial.json` when no comparison of every scenario has been
+made. Every address in it is relative, so it works under any path: GitHub Pages under `/pr-12/`, any static host, or
+a downloaded artifact served by `python3 -m http.server`. A browser won't run it from `file://`.
+
+The copy shows what the comparison saw, the way the stage does: the list with each verdict, each scenario in Base,
+Head and Diff, its differences, and why it changed (`Announced: <why>`). A line under the top says it is a static
+copy of the comparison of the head with the base, and that `rehearse stage` runs it live.
+
+It can't do what needs Rehearse behind it:
+
+| On the stage                   | In the copy                                                              |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| **Run**, **Compare**           | Gone: it shows the comparison as it was.                                 |
+| World and As                   | Gone: each scenario ran as the comparison ran it.                        |
+| A call's editor, **Send**      | The request each side sent, and its answer.                              |
+| A piece, live on its canvas    | What Rehearse saw of it: its tree in each scheme, and its screenshot.    |
+| **Works**, **Doesn't**, a note | Gone: a try is kept beside the manifest, and the copy has no such place. |
+
+It holds only what the page shows, from observations Rehearse already scrubbed: no person's token, and no file from
+outside the checkouts it compared and `.rehearse`. A preview a CI job publishes may be public, so a scenario whose
+observation shouldn't be seen shouldn't be compared there either.
 
 ## Later kinds
 

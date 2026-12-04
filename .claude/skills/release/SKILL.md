@@ -59,4 +59,4 @@ Only when `main` holds work that mustn't ship yet; otherwise release a patch fro
 - Never edit the version in `package.json` or `CHANGELOG.md` by hand, and never push a `v*` tag yourself
   while the workflow can run.
 - Never change a `schema/v1/` shape: a new shape is a major release and a new schema in `schema/v2/`.
-- Never turn on npm or Pages on your own: those switches (`NPM_PUBLISH`, `DOCS_PAGES`) are the owner's.
+- Never turn on npm, or turn Pages off, on your own: those switches (`NPM_PUBLISH`, `DOCS_PAGES`) are the owner's.

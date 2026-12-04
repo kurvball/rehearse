@@ -85,23 +85,23 @@ rehearse.yaml:5: services.api has no field “readdy”.
 
 ## Top level
 
-| Field                     | Type           | Default                              | What it is                                                                                                 |
-| ------------------------- | -------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `version`                 | `1`            | none                                 | The manifest's version. Only 1 exists.                                                                     |
-| `base`                    | string         | `main`                               | The branch production runs. `compare` and `stage` use it as the base.                                      |
-| `checkout`                | path           | the git repository holding this file | The checkout to run in when none is given, relative to this file. For a manifest kept outside the product. |
-| `prepare`                 | command        | none                                 | Runs once in each fresh base checkout, before anything else: install, build.                               |
-| `overlay`                 | list           | none                                 | Files copied into each checkout before a run.                                                              |
-| [`services`](#services)   | map            | none                                 | What can come up.                                                                                          |
-| [`signIn`](#signin)       | command or map | none                                 | Prints the people you can sign in as, with their tokens.                                                   |
-| [`people`](#people)       | map            | none                                 | Who you can sign in as.                                                                                    |
-| [`worlds`](#worlds)       | map            | none                                 | Named starting states.                                                                                     |
-| [`standins`](#standins)   | map            | none                                 | Fakes for what can't run locally.                                                                          |
-| [`scenarios`](#scenarios) | map            | none                                 | Where the scenarios are, by kind.                                                                          |
-| [`defaults`](#defaults)   | map            | see below                            | What a scenario runs with when it says nothing.                                                            |
-| [`setAside`](#setaside)   | map            | none                                 | More to set aside before comparing, and what never to.                                                     |
-| [`affected`](#affected)   | map            | Ashlar, when present                 | How `list --affected` finds what a change reaches.                                                         |
-| [`budget`](#budget)       | map            | 1 set of services, 3 checkouts       | How much may run at once on this machine.                                                                  |
+| Field                     | Type           | Default                                                    | What it is                                                                                                 |
+| ------------------------- | -------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `version`                 | `1`            | none                                                       | The manifest's version. Only 1 exists.                                                                     |
+| `base`                    | string         | `main`                                                     | The branch production runs. `compare` and `stage` use it as the base.                                      |
+| `checkout`                | path           | the git repository holding this file                       | The checkout to run in when none is given, relative to this file. For a manifest kept outside the product. |
+| `prepare`                 | command        | none                                                       | Runs once in each fresh base checkout, before anything else: install, build.                               |
+| `overlay`                 | list           | none                                                       | Files copied into each checkout before a run.                                                              |
+| [`services`](#services)   | map            | none                                                       | What can come up.                                                                                          |
+| [`signIn`](#signin)       | command or map | none                                                       | Prints the people you can sign in as, with their tokens.                                                   |
+| [`people`](#people)       | map            | none                                                       | Who you can sign in as.                                                                                    |
+| [`worlds`](#worlds)       | map            | none                                                       | Named starting states.                                                                                     |
+| [`standins`](#standins)   | map            | none                                                       | Fakes for what can't run locally.                                                                          |
+| [`scenarios`](#scenarios) | map            | none                                                       | Where the scenarios are, by kind.                                                                          |
+| [`defaults`](#defaults)   | map            | see below                                                  | What a scenario runs with when it says nothing.                                                            |
+| [`setAside`](#setaside)   | map            | none                                                       | More to set aside before comparing, and what never to.                                                     |
+| [`affected`](#affected)   | map            | [Ashlar](https://github.com/kurvball/ashlar), when present | How `list --affected` finds what a change reaches.                                                         |
+| [`budget`](#budget)       | map            | 1 set of services, 3 checkouts                             | How much may run at once on this machine.                                                                  |
 
 ### prepare
 

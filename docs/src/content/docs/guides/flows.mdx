@@ -130,7 +130,7 @@ An action that doesn't finish in five seconds stops with "didn't answer in time"
 
 ## Reuse reach modules
 
-A reach script is a flow too: a module whose default export is `{ name, steps }`, as Ashlar writes them. Rehearse
+A reach script is a flow too: a module whose default export is `{ name, steps }`, as [Ashlar](https://github.com/kurvball/ashlar) writes them. Rehearse
 reads the default export as plain data (strings, numbers, booleans, arrays, objects; `satisfies` and `as const` are
 fine) and never runs the module.
 

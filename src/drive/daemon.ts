@@ -20,6 +20,7 @@ import {
   signInBySteps,
   signInOf,
 } from './browser.ts';
+import { noteSecretsOn } from './secrets.ts';
 import { driveArgv, parseDrive, type Command, type DriveResult } from './grammar.ts';
 import { forgetDriving, writeDriving } from './state.ts';
 import { readScenarios } from '../scenarios/index.ts';
@@ -102,6 +103,7 @@ async function open(): Promise<void> {
   }
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
   await calm(page);
+  await noteSecretsOn(page);
 }
 
 async function stop(): Promise<void> {

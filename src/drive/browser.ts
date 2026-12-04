@@ -13,6 +13,7 @@ import {
   type Verb,
 } from './grammar.ts';
 import { ambiguousWords, findNamed, namedIn, notFoundWords, sameWords, type Named } from './names.ts';
+import { noteSecretsOn, rememberSecretFields, secretsHidden, secretsHiddenInWords } from './secrets.ts';
 
 export const ACT_MS = 5_000;
 const CALM_MS = 120;
@@ -65,6 +66,9 @@ export class Stopped extends Error {
 
 export const treeOf = (page: Page): Promise<string> => page.locator('body').ariaSnapshot({ timeout: ACT_MS });
 
+export const seenTree = (page: Page): Promise<string> =>
+  secretsHidden(page.locator('body'), () => calm(page));
+
 export async function calm(page: Page): Promise<string> {
   const begun = Date.now();
   let last = await treeOf(page).catch(() => '');
@@ -79,15 +83,20 @@ export async function calm(page: Page): Promise<string> {
 
 async function theOne(page: Page, name: string, role: string | null): Promise<{ named: Named; at: Locator }> {
   const found = findNamed(namedIn(await treeOf(page)), name, role);
-  if (found.found === 'none') throw new Stopped('not_found', notFoundWords(name, role, found.near));
-  if (found.found === 'many') throw new Stopped('ambiguous', ambiguousWords(name, found.many));
+  if (found.found === 'none')
+    throw new Stopped('not_found', await secretsHiddenInWords(page, notFoundWords(name, role, found.near)));
+  if (found.found === 'many')
+    throw new Stopped('ambiguous', await secretsHiddenInWords(page, ambiguousWords(name, found.many)));
   const { one } = found;
   const at = page.getByRole(one.role as Parameters<Page['getByRole']>[0], { name: one.raw, exact: true });
   const count = await at.count();
   if (count === 1) return { named: one, at };
-  if (count === 0) throw new Stopped('not_found', notFoundWords(name, role, []));
+  if (count === 0)
+    throw new Stopped('not_found', await secretsHiddenInWords(page, notFoundWords(name, role, [])));
   const lines = await Promise.all(
-    (await at.all()).map(async (each) => (await each.ariaSnapshot()).split('\n')[0]!.trim()),
+    (await at.all()).map(async (each) =>
+      (await secretsHidden(each, () => each.ariaSnapshot())).split('\n')[0]!.trim(),
+    ),
   );
   throw new Stopped('ambiguous', sameWords(one, lines));
 }
@@ -121,6 +130,15 @@ export const failed = (
 });
 
 export async function act(page: Page, command: Command, at: number = Date.now()): Promise<DriveResult> {
+  await noteSecretsOn(page);
+  try {
+    return await acted(page, command, at);
+  } finally {
+    await noteSecretsOn(page);
+  }
+}
+
+async function acted(page: Page, command: Command, at: number): Promise<DriveResult> {
   try {
     switch (command.command) {
       case 'click': {
@@ -154,10 +172,12 @@ export async function act(page: Page, command: Command, at: number = Date.now())
         await calm(page);
         return done('key', at);
       case 'snapshot': {
-        if (command.name === null) return done('snapshot', at, { tree: await calm(page) });
+        if (command.name === null) return done('snapshot', at, { tree: await seenTree(page) });
         await calm(page);
         const { at: target } = await theOne(page, command.name, command.role);
-        return done('snapshot', at, { tree: await target.ariaSnapshot({ timeout: ACT_MS }) });
+        return done('snapshot', at, {
+          tree: await secretsHidden(target, () => target.ariaSnapshot({ timeout: ACT_MS })),
+        });
       }
       case 'screenshot': {
         mkdirSync(path.dirname(path.resolve(command.file)), { recursive: true });
@@ -214,6 +234,7 @@ export async function contextFor(
         ...(c.path && { url: undefined, domain: new URL(url).hostname, path: c.path }),
       })) as Parameters<BrowserContext['addCookies']>[0],
     );
+  await rememberSecretFields(context);
   if (signIn?.storage && Object.keys(signIn.storage).length)
     await context.addInitScript((values: Record<string, string>) => {
       for (const [k, v] of Object.entries(values)) window.localStorage.setItem(k, v);

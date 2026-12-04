@@ -12,12 +12,12 @@ import {
 } from '../../compare/index.ts';
 import {
   act,
-  calm,
   contextFor,
   driveArgv,
   errorsOf,
   FIXED_TIME,
   launch,
+  seenTree,
   signInBySteps,
   signInOf,
   stepCommand,
@@ -252,7 +252,7 @@ async function throughBrowser(s: Scenario, ctx: RunContext, browser: Browser, ur
     let ok = true;
     try {
       await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
-      const tree = await calm(page);
+      const tree = await seenTree(page);
       await page.screenshot({ path: shot(1) });
       shots.set(1, shot(1));
       steps.push({
@@ -282,7 +282,7 @@ async function throughBrowser(s: Scenario, ctx: RunContext, browser: Browser, ur
           ? step
           : { ...step, with: fill(step.with, { token: person ? (ctx.tokens[person] ?? '') : '' }) };
       const did = await act(page, stepCommand(filled));
-      const tree = did.ok ? (did.tree ?? (await calm(page))) : null;
+      const tree = did.ok ? (did.tree ?? (await seenTree(page))) : null;
       if (did.ok) {
         await page.screenshot({ path: shot(n) });
         shots.set(n, shot(n));
@@ -350,7 +350,7 @@ const cantBeBroughtUpAfresh = (service: string, afterAnotherFlow: boolean): stri
 
 registerRunner({
   kind: 'flow',
-  version: 'flow/3',
+  version: 'flow/4',
   services: (s) => (s.service ? [s.service] : []),
   async run(scenarios, asGiven) {
     let ctx = asGiven;

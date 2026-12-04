@@ -180,6 +180,16 @@ function artifactsToPublish(m: Manifest, c: Comparison, placed: (text: string) =
   return { published, copies };
 }
 
+const TREES_HIDE_SECRETS_FROM: Readonly<Record<string, number>> = { flow: 4, piece: 3 };
+
+function takenBeforeSecretsWereHidden(ob: Observation): boolean {
+  const kind = ob.scenario.kind;
+  const from = TREES_HIDE_SECRETS_FROM[kind];
+  if (from === undefined) return false;
+  const [runnerKind, version] = (ob.runner ?? '').split('/');
+  return runnerKind !== kind || !(Number(version) >= from);
+}
+
 function readObservation(file: string | null | undefined): Observation | null {
   if (!file || !existsSync(file)) return null;
   let read: unknown;
@@ -193,6 +203,11 @@ function readObservation(file: string | null | undefined): Observation | null {
     throw new RehearseError(
       'no_comparison',
       `${file} isn't an observation Rehearse can read (${invalid[0]!.says}): run rehearse compare again.`,
+    );
+  if (takenBeforeSecretsWereHidden(read as Observation))
+    throw new RehearseError(
+      'stale_comparison',
+      `${file} was taken by a Rehearse that kept secret fields' values in its trees: run rehearse compare again before copying the stage.`,
     );
   return read as Observation;
 }

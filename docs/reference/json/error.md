@@ -21,6 +21,7 @@ Each `code` is one of these, and new codes may come within v1. Read `says` to a 
 | `announce`, `no_browser`, `piece`                  | An announcement can't be read; no Chromium; a piece's package can't render.                                            |
 | `not_compared`                                     | `announce --draft` couldn't compare: the base or the head didn't come up.                                              |
 | `no_comparison`                                    | `stage --static` found no comparison of this checkout with the base that it can read.                                  |
+| `stale_comparison`                                 | `stage --static` found a flow or piece observation taken before Rehearse hid secret fields in trees: compare again.    |
 | `stage`                                            | The stage didn't start, its port is taken, one already runs, none runs for `open --no-start`, or its page isn't built. |
 | `crashed`                                          | Something Rehearse didn't expect. `REHEARSE_DEBUG=1` shows the stack.                                                  |
 

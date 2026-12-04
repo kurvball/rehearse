@@ -295,6 +295,47 @@ describe('what a public static copy holds', () => {
     expect(existsSync(into)).toBe(false);
   });
 
+  it('refuses a flow observation taken before secret fields were hidden in trees', async () => {
+    const old = realpathSync(scratch({ 'rehearse.yaml': 'base: main\n' }));
+    const observation = path.join(old, '.rehearse', 'compare', 'then', 'head', 'sell.json');
+    mkdirSync(path.dirname(observation), { recursive: true });
+    writeFileSync(
+      observation,
+      JSON.stringify({
+        v: 1,
+        ok: true,
+        scenario: refOf('sell.flow.yaml', 'flow'),
+        checkout: { path: old, ref: null, commit: null, dirty: false },
+        world: null,
+        person: null,
+        standins: [],
+        failures: [],
+        broke: null,
+        observed: { kind: 'flow', driver: 'browser', said: null, steps: [], errors: [] },
+        artifacts: [],
+        ms: 1,
+        at: '2026-12-04T00:00:00.000Z',
+        rehearse: '1.12.0',
+        runner: 'flow/3',
+      }),
+    );
+    writeFileSync(
+      path.join(old, '.rehearse', 'compare', 'latest.json'),
+      JSON.stringify(
+        comparisonIn(old, {
+          scenarios: [{ id: 'sell.flow.yaml', kind: 'flow', head: observation }],
+          notRun: 'It didn’t come up.',
+          line: '1 new',
+        }),
+      ),
+    );
+    const into = path.join(scratch(), 'copy');
+    const said = await cli(old, 'stage', '--static', into, '--json');
+    expect(said.code).toBe(1);
+    expect(said.json).toMatchObject({ error: { code: 'stale_comparison' } });
+    expect(existsSync(into)).toBe(false);
+  });
+
   it('leaves an earlier copy as it was when the page isn’t built', async () => {
     const { into } = await copied();
     const before = everyFileIn(into).map((f) => [f, readFileSync(f, 'utf8')]);

@@ -181,6 +181,9 @@ A pattern can't catch everything: a home folder whose name has a space in it kee
 on your own machine before you publish it, and don't compare a scenario whose observation shouldn't be seen where its
 preview is published. [The CLI reference](/reference/cli/#a-static-copy) lists what the copy changes.
 
+A tree never holds a secret field's value: it reads `‹secret›`. A screenshot shows what the page showed, so a password
+someone revealed, or a one-time code in plain view, is in it.
+
 ## Later kinds
 
 Each kind's canvas is a view registered by its kind. The kinds `job`, `agent` and `plan` are reserved: the stage has a

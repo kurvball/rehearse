@@ -102,6 +102,9 @@ $ rehearse drive click --name Save
 Nothing on screen is named “Save”.
 ```
 
+A secret field's value reads `‹secret›` in a snapshot: a password field, a password or one-time-code `autocomplete`, a
+card's number, expiry or code, and a field a text-security style masks.
+
 `start` prints nothing in words when it succeeds, and `click` exits 1. The same steps, and more, print the following
 with `--json`.
 

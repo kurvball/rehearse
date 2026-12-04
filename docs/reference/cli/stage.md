@@ -121,7 +121,8 @@ everything it needs first, so a refusal leaves the folder as it was. Write it ou
 git ignores: Rehearse counts an untracked folder as part of the change.
 
 With `--json`, it prints one [`static`](/reference/json/#static) object instead of `stage`. It exits 1 with the code
-`no_comparison` when there is no comparison of this checkout with the base, or none it can read with its observations,
+`stale_comparison` when a flow or piece observation in it was taken by a Rehearse before 1.12.1, whose trees kept
+secret fields' values: compare again first. `no_comparison` when there is no comparison of this checkout with the base, or none it can read with its observations,
 `exists` when the folder holds files an earlier copy didn't write, and `stage` when Rehearse's page isn't built. It
 exits 2 when it is given a flag only the live stage takes.
 

@@ -1,0 +1,120 @@
+name: Rehearse
+description: Compare a pull request with its base, comment what changed, and fail the check on a change nobody announced.
+author: Kurvball
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  base:
+    description: The base to compare with. Empty compares with the pull request's base branch, as origin/<branch>.
+    required: false
+    default: ''
+  affected:
+    description: true compares only the scenarios the change reaches; false compares every scenario.
+    required: false
+    default: 'true'
+  announce-from:
+    description: Where announcements come from besides .rehearse/announce.yaml. changesets reads the changesets the change adds; empty reads none.
+    required: false
+    default: changesets
+  scenarios:
+    description: Scenario ids or globs to compare, separated by spaces or new lines. Empty compares them all, or what the change reaches.
+    required: false
+    default: ''
+  comment:
+    description: true posts the result as one comment on the pull request, and updates it on every run.
+    required: false
+    default: 'true'
+  preview:
+    description: true writes a static copy of the stage and uploads it as the artifact rehearse-stage.
+    required: false
+    default: 'true'
+  preview-url:
+    description: Where a later step publishes the static copy, linked as the stage preview. {number} stands for the pull request's number.
+    required: false
+    default: ''
+  working-directory:
+    description: The folder Rehearse runs in.
+    required: false
+    default: '.'
+  rehearse:
+    description: The command that runs Rehearse.
+    required: false
+    default: npx --no-install rehearse
+  github-token:
+    description: The token that posts the comment. A pull request from a fork gets a read-only one, so the job summary carries the report instead.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  ok:
+    description: true when the change passes, false when it doesn't or Rehearse couldn't compare.
+    value: ${{ steps.compare.outputs.ok }}
+  answer:
+    description: The file holding the gate answer.
+    value: ${{ steps.compare.outputs.answer }}
+  preview:
+    description: The folder holding the static copy of the stage, when one was written.
+    value: ${{ steps.preview.outputs.dir }}
+
+runs:
+  using: composite
+  steps:
+    - id: compare
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        REHEARSE: ${{ inputs.rehearse }}
+        REHEARSE_BASE: ${{ inputs.base }}
+        REHEARSE_BASE_BRANCH: ${{ github.base_ref }}
+        REHEARSE_AFFECTED: ${{ inputs.affected }}
+        REHEARSE_ANNOUNCE_FROM: ${{ inputs.announce-from }}
+        REHEARSE_SCENARIOS: ${{ inputs.scenarios }}
+        REHEARSE_PREVIEW_URL: ${{ inputs.preview-url }}
+        REHEARSE_PULL_REQUEST: ${{ github.event.pull_request.number }}
+      run: bash "$GITHUB_ACTION_PATH/action/compare.sh"
+    - if: always()
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        REHEARSE: ${{ inputs.rehearse }}
+      run: $REHEARSE down --all || true
+    - id: preview
+      if: inputs.preview == 'true' && steps.compare.outputs.code != '2'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        REHEARSE: ${{ inputs.rehearse }}
+      run: |
+        dir="$RUNNER_TEMP/rehearse-stage"
+        rm -rf "$dir"
+        if $REHEARSE stage --static "$dir"; then echo "dir=$dir" >> "$GITHUB_OUTPUT"; fi
+    - id: upload
+      if: steps.preview.outputs.dir != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: rehearse-stage
+        path: ${{ steps.preview.outputs.dir }}
+        if-no-files-found: ignore
+    - id: report
+      if: always() && steps.compare.outputs.answer != ''
+      shell: bash
+      env:
+        REHEARSE_ANSWER: ${{ steps.compare.outputs.answer }}
+        REHEARSE_CODE: ${{ steps.compare.outputs.code }}
+        REHEARSE_COMMENT: ${{ inputs.comment }}
+        REHEARSE_STAGE_ARTIFACT: ${{ steps.upload.outputs.artifact-url }}
+        REHEARSE_PULL_REQUEST: ${{ github.event.pull_request.number }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: node "$GITHUB_ACTION_PATH/action/report.ts"
+    - if: always()
+      shell: bash
+      env:
+        REHEARSE_CODE: ${{ steps.compare.outputs.code }}
+      run: |
+        case "$REHEARSE_CODE" in
+          0) echo "The change passes." ;;
+          1) echo "::error::The change doesn't pass: see Rehearse's report." && exit 1 ;;
+          *) echo "::error::Rehearse couldn't compare (exit ${REHEARSE_CODE:-none}): see the step above." && exit 1 ;;
+        esac

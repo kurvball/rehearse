@@ -1,49 +1,113 @@
 ---
 title: Fail CI on a slip
-description: A GitHub Actions job that compares every pull request with main and fails when something changed without saying so, or broke.
+description: Rehearse's GitHub Action compares every pull request with its base, comments what changed, and fails the check when something changed without saying so, or broke.
 type: recipe
 ---
 
-Fail a pull request's checks when its change slips or breaks a scenario.
+import { Code } from '@astrojs/starlight/components';
+import { version } from '../../../release';
+
+Fail a pull request's check when its change slips or breaks a scenario, and tell its author why in one comment.
 
 ## Add the job
 
-The following workflow compares the pull request's head with `main`. It fetches every branch, so `origin/main` is
-there to check out as the base, and it stops whatever Rehearse left up, even after a failure.
+The following workflow runs Rehearse's Action on every pull request. It fetches every branch, so the base is there to
+check out, and it lets the job comment on the pull request.
 
-```yaml title=".github/workflows/rehearse.yml"
-name: Rehearse
+<Code
+  lang="yaml"
+  title=".github/workflows/rehearse.yml"
+  code={`name: Rehearse
 
 on: pull_request
 
-jobs:
-  compare:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec rehearse compare --base origin/main
-      - if: always()
-        run: pnpm exec rehearse down --all
-```
+permissions:
+contents: read
+pull-requests: write
 
-It needs Rehearse as a dev dependency, as [Get started](/get-started/) installs it. A repository with piece or flow
-scenarios also runs `pnpm exec playwright-core install --with-deps chromium` before the comparison.
+jobs:
+compare:
+runs-on: ubuntu-latest
+steps: - uses: actions/checkout@v5
+with:
+fetch-depth: 0 - uses: pnpm/action-setup@v4 - uses: actions/setup-node@v5
+with:
+node-version: 24
+cache: pnpm - run: pnpm install --frozen-lockfile - uses: kurvball/rehearse@v${version}`}
+/>
+
+The Action runs the Rehearse your repository installs, as [Get started](/get-started/) adds it, so give it the same
+version. A repository with piece or flow scenarios also runs `pnpm exec playwright-core install --with-deps chromium`
+before it.
 
 ## What it does
 
-`rehearse compare` exits 1 unless both sides came up, every scenario ran, and nothing fails on the head or changed
-without saying so. On the [tutorial](/tutorial/1-compare/)'s branch, the step fails and its log reads as follows.
+1. **Compares the change with its base,** `origin/` and the pull request's base branch. It compares only the
+   scenarios the change reaches, and reads announcements from the changesets the change adds, as
+   `rehearse compare --affected --announce-from changesets --gate` does.
+2. **Comments once,** and updates the same comment on every push. The comment lists what fails, what changed without
+   saying so with its first differences, and what was said, new or gone. It ends with the `announce` block to paste
+   into the changeset for what was meant.
+3. **Places each finding on its line** in the pull request's diff: `error` for what sends the change back, `notice`
+   for what was said or is new.
+4. **Uploads a static copy of the stage** as the artifact `rehearse-stage`, which opens with any static file server.
+   See [the static copy](/concepts/stage/).
+5. **Fails the check** unless the change passes, and stops whatever Rehearse brought up.
+
+The job's summary holds the same report as the comment.
+
+## Choose what it compares
+
+| Input               | Default                     | What it does                                                                                    |
+| ------------------- | --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `base`              | the pull request's base     | The ref to compare with                                                                         |
+| `affected`          | `true`                      | `true` compares what the change reaches; `false` compares every scenario                        |
+| `announce-from`     | `changesets`                | Where announcements come from besides `.rehearse/announce.yaml`; empty reads none               |
+| `scenarios`         | none                        | Scenario ids or globs to compare, separated by spaces or new lines                              |
+| `comment`           | `true`                      | `false` leaves the report in the job summary only                                               |
+| `preview`           | `true`                      | `false` writes no static copy of the stage                                                      |
+| `preview-url`       | none                        | Where a later step publishes the static copy, linked as the stage preview; `{number}` is the PR |
+| `working-directory` | `.`                         | The folder Rehearse runs in                                                                     |
+| `rehearse`          | `npx --no-install rehearse` | The command that runs Rehearse                                                                  |
+| `github-token`      | the job's token             | The token that comments                                                                         |
+
+Its outputs are `ok` (`true` or `false`), `answer`, the file holding the
+[gate answer](/guides/gates/#answer-a-pull-request-report), and `preview`, the folder holding the static copy.
+
+## Publish the preview
+
+The Action uploads the static copy as an artifact, which a reviewer downloads. To link a page instead, publish the
+folder in a later step to any static host, from its `preview` output. Pass the address to `preview-url`, so the
+comment and the gate answer link it first.
+
+```yaml title=".github/workflows/rehearse.yml"
+- uses: kurvball/rehearse@v…
+  id: rehearse
+  with:
+    preview-url: https://previews.example.com/pr-{number}/
+- if: always() && steps.rehearse.outputs.preview != ''
+  run: ./publish-preview.sh "${{ steps.rehearse.outputs.preview }}" "pr-${{ github.event.pull_request.number }}"
+```
+
+## A pull request from a fork
+
+A pull request from a fork runs with a read-only token, so the Action can't comment. It says so in the log, and the
+job summary and the line annotations still carry the report.
+
+## Without the Action
+
+Any CI runs the same comparison with one command, and fails on its exit code: 0 when the change passes, 1 when it
+doesn't, 2 when Rehearse couldn't compare.
+
+```sh title="Terminal"
+rehearse compare --base origin/main --affected --announce-from changesets
+rehearse down --all
+```
+
+On the [tutorial](/tutorial/1-compare/)'s branch, the comparison fails and its log reads as follows.
 
 ```text title="Terminal"
-$ pnpm exec rehearse compare --base origin/main
+$ rehearse compare --base origin/main
 0 as on the base · 1 changed without saying so
 
 changed without saying so:

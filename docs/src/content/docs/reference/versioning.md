@@ -20,6 +20,7 @@ these are Rehearse's public API. Changing any of them in a way that could break 
 | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
 | The commands and their flags ([CLI](/reference/cli/))                                                              | a command or flag removed or renamed, or doing something else                        |
 | The MCP tools `rehearse mcp` serves, and their arguments ([MCP and skills](/reference/mcp/#rehearses-tools))       | a tool or argument removed or renamed, or doing something else                       |
+| Rehearse's GitHub Action, its inputs and outputs ([Fail CI on a slip](/recipes/ci-gate/#choose-what-it-compares))  | an input or output removed or renamed, or doing something else                       |
 | The exit codes: 0, 1 and 2 ([CLI](/reference/cli/#output-and-exit-codes))                                          | a code that means something else                                                     |
 | The JSON outputs, as `schema/v1/*.schema.json` describes them ([JSON contract](/reference/json/))                  | a field removed, renamed, or of another type or meaning                              |
 | `rehearse.yaml` ([rehearse.yaml](/reference/manifest/))                                                            | a key removed or renamed, or meaning something else; a file that read before refused |

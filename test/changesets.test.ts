@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { addedChangesets, announcedByChangesets, announcedIn } from '../src/compare/changesets.ts';
+import { scratch } from './helpers.ts';
 
 const PRICES = [
   '---',
@@ -88,7 +88,7 @@ describe('a changeset read as intent', () => {
 
 describe('the changesets a change adds', () => {
   it('are on the head and not on the base, without Changesets’ own files', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'rehearse-changesets-'));
+    const root = scratch();
     const write = (side: string, name: string, text: string) => {
       mkdirSync(path.join(root, side, '.changeset'), { recursive: true });
       writeFileSync(path.join(root, side, '.changeset', name), text);

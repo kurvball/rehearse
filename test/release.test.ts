@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { changelogSection, tidyChangelog } from '../scripts/changelog.ts';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { distTagOf, recordRelease } from '../scripts/release.ts';
+import { scratch } from './helpers.ts';
 
 const KEPT = [
   '# Changelog',
@@ -182,7 +182,7 @@ describe('a changeset that announces', () => {
 
 describe('what the release tells the Changesets action', () => {
   it('writes a git-tag event for a release, and an empty file when there was none', () => {
-    const folder = mkdtempSync(join(tmpdir(), 'rehearse-release-test-'));
+    const folder = scratch();
     recordRelease(join(folder, 'none.jsonl'), 'rehearse', null);
     expect(readFileSync(join(folder, 'none.jsonl'), 'utf8')).toBe('');
     recordRelease(join(folder, 'one.jsonl'), 'rehearse', 'v1.0.2');

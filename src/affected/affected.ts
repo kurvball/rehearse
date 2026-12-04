@@ -137,14 +137,19 @@ export async function affected(
   const files = [
     ...new Set(given.map((f) => toPosix(path.relative(checkout, path.resolve(checkout, f))))),
   ].sort();
-  const inert = files.filter((f) => matches(f, m.affected.inert));
-  const live = files.filter((f) => !inert.includes(f));
+  const neverInert = new Set([
+    toPosix(path.relative(checkout, m.file)),
+    ...scenarios.map((s) =>
+      toPosix(path.relative(checkout, path.resolve(s.from === 'manifest' ? m.dir : checkout, s.file))),
+    ),
+  ]);
+  const inert = files.filter((f) => !neverInert.has(f) && matches(f, m.affected.inert));
   const pkgs = workspaceOf(checkout);
-  const graph = live.length ? graphCommand(m, checkout) : null;
+  const graph = graphCommand(m, checkout);
   let said: string | null = null;
   let graphRead: GraphRead | null = null;
   if (graph) {
-    const read = await dependentsFromGraph(graph, checkout, live);
+    const read = await dependentsFromGraph(graph, checkout, files);
     if (typeof read === 'string')
       said = `${read}, so Rehearse took the touched packages and the packages that depend on them.`;
     else graphRead = read;
@@ -183,7 +188,7 @@ export async function affected(
       if (s.covers.length && matches(r, s.covers)) why.add(`it covers ${r}${via}`);
       const p = pkgOf(r);
       if (!p) {
-        if (!graphHolds && (!through || through === r))
+        if (!graphHolds && (!through || through === r) && !inert.includes(r))
           why.add(`${r} is outside every package, so it reaches every scenario`);
         return;
       }
@@ -198,11 +203,7 @@ export async function affected(
           why.add(`${label} in ${mine.name}, which depends on ${p.name}`);
       }
     };
-    for (const f of inert) {
-      if (s.from === 'checkout' && f === s.file) why.add('its own file changed');
-      if (s.covers.length && matches(f, s.covers)) why.add(`it covers ${f}`);
-    }
-    for (const f of live) {
+    for (const f of files) {
       if (graphRead && !graphRead.unknown.includes(f) && f in graphRead.dependents) {
         applyCoveringRule(f, null, false, true);
         for (const r of graphRead.dependents[f] ?? []) applyCoveringRule(r, f, false, true);
@@ -215,11 +216,9 @@ export async function affected(
     ? unknown.length
       ? `The graph doesn't hold ${unknown.join(', ')}: for ${unknown.length === 1 ? 'it' : 'those'}, Rehearse took the package and the packages that depend on it.`
       : null
-    : live.length
-      ? [said, jsOnly].filter(Boolean).join(' ') || null
-      : null;
+    : [said, jsOnly].filter(Boolean).join(' ') || null;
   const inertSaid = inert.length
-    ? `${inert.length === 1 ? `${inert[0]} reaches` : `${inert.length} files (${inert.join(', ')}) reach`} no scenario on ${inert.length === 1 ? 'its' : 'their'} own (affected.inert).`
+    ? `${inert.length === 1 ? `${inert[0]} is` : `${inert.length} files (${inert.join(', ')}) are`} outside every package but change no behaviour, so ${inert.length === 1 ? 'it reaches' : 'they reach'} only what covers ${inert.length === 1 ? 'it' : 'them'} or what the graph says (affected.inert).`
     : null;
   return {
     by: graphRead ? 'graph' : 'packages',

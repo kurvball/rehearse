@@ -21,16 +21,17 @@ import type {
 import { readYaml } from './yaml.ts';
 
 export const INERT_BY_DEFAULT: readonly string[] = [
-  '.changeset/**',
-  '.github/**',
+  '.changeset/*.md',
+  '.github/workflows/**',
+  '.github/ISSUE_TEMPLATE/**',
+  '.github/PULL_REQUEST_TEMPLATE*',
+  '.github/CODEOWNERS',
+  '.github/dependabot.yml',
   '.vscode/**',
   '.idea/**',
   '*.md',
-  '**/CHANGELOG.md',
   'LICENSE',
   'LICENSE.*',
-  '.editorconfig',
-  '.prettierignore',
 ];
 
 export const MANIFEST_FILE = 'rehearse.yaml';

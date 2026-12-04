@@ -245,6 +245,7 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     const baseCommit = commitOf(base.path);
     const files = baseCommit ? changedFiles(head.path, baseCommit) : [];
     const reach = await affected(m, head.path, files, headScenarios);
+    if (reach.inert.length && reach.said) o.progress(reach.said);
     const ids = new Set(reach.reached.map((r) => r.scenario.id));
     headScenarios = headScenarios.filter((s) => ids.has(s.id));
     const baseReach = await affected(m, base.path, files, baseScenarios);

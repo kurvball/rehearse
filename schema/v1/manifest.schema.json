@@ -108,7 +108,7 @@
           "type": "string"
         },
         "inert": {
-          "description": "Globs over the files whose change reaches no scenario on its own, such as changesets and CI config: a scenario still reaches one it covers, or that is its own file. By default .changeset/**, .github/**, .vscode/**, .idea/**, *.md at the root, **/CHANGELOG.md, LICENSE, LICENSE.*, .editorconfig and .prettierignore; [] makes every file count.",
+          "description": "Globs over files outside every package that change no behaviour, such as changesets and CI workflows: they don't reach every scenario, but still reach what covers them, what the import graph says, and their own package. The manifest and scenario files are never inert. By default .changeset/*.md, .github/workflows/**, .github/ISSUE_TEMPLATE/**, .github/PULL_REQUEST_TEMPLATE*, .github/CODEOWNERS, .github/dependabot.yml, .vscode/**, .idea/**, *.md at the root, LICENSE and LICENSE.*; [] makes every file count",
           "type": "array",
           "items": { "type": "string" }
         }

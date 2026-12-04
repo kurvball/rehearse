@@ -399,6 +399,15 @@ describe('rehearse init --detect, reading a dev script', () => {
       'api',
       'bun run dev',
     ],
+    [
+      'a Bun server that watches itself',
+      app(
+        { dev: 'bun --watch src/index.ts' },
+        { 'bun.lockb': '', 'src/index.ts': 'Bun.serve({ port: Bun.env.PORT });\n' },
+      ),
+      'api',
+      'bun run dev',
+    ],
   ])('%s', async (_, files, name, up) => {
     const { manifest } = await detectIn(scratch(files));
     expect(manifest.services).toEqual({ [name]: expect.objectContaining({ up }) });

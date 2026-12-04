@@ -142,7 +142,8 @@ export function readScript(scripts: Readonly<Record<string, string>>, script: st
   if (MANAGERS.has(tool)) {
     if (rest.some((w) => WORKSPACE_FLAGS.test(w)) || first === 'workspaces' || first === 'workspace')
       return { as: 'others', script, tool: words.join(' ') };
-    const target = first === 'run' || first === 'run-script' ? rest[1] : first;
+    const [named, after] = rest.filter((w) => !w.startsWith('-'));
+    const target = named === 'run' || named === 'run-script' ? after : named;
     if (target && target !== script && target in scripts && depth < 3)
       return readScript(scripts, target, depth + 1);
     if (tool === 'bun' && target && FILE_LIKE.test(target))

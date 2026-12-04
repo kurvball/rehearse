@@ -1,8 +1,8 @@
 import path from 'node:path';
-import type { Command } from './command.ts';
+import type { Command, Context } from './command.ts';
 import { announceFromOf, checkoutOf, manifestOf, parallelOf, said } from './command.ts';
-import { many, one } from '../args.ts';
-import { compare as compareSides, type Comparison } from '../compare/index.ts';
+import { many, one, type Args } from '../args.ts';
+import { compare as compareSides, type CompareOptions, type Comparison } from '../compare/index.ts';
 
 const VERDICT_WORDS = {
   fails: 'fails on the head',
@@ -80,6 +80,28 @@ export function comparisonText(c: Comparison): string {
   return `${lines.join('\n')}\n`;
 }
 
+export function compareOptionsOf(args: Args, ctx: Context, repo: string): CompareOptions {
+  const announce = one(args, 'announce');
+  const parallel = parallelOf(args);
+  return {
+    repo,
+    cwd: ctx.cwd,
+    head: one(args, 'head'),
+    base: one(args, 'base'),
+    ids: args.positional,
+    affected: args.flags.has('affected'),
+    announce: announce ? path.resolve(ctx.cwd, announce) : null,
+    announceFrom: announceFromOf(args),
+    said: many(args, 'said'),
+    fresh: args.flags.has('fresh'),
+    world: one(args, 'world'),
+    as: one(args, 'as'),
+    real: new Set(many(args, 'real')),
+    progress: ctx.progress,
+    parallel,
+  };
+}
+
 export const compare: Command = {
   name: 'compare',
   summary: 'Runs scenarios on the base and on the head, compares them, and sorts each into a verdict.',
@@ -91,26 +113,7 @@ export const compare: Command = {
   },
   async run(args, ctx) {
     const m = manifestOf(ctx);
-    const repo = checkoutOf(m, null, ctx.cwd);
-    const announce = one(args, 'announce');
-    const parallel = parallelOf(args);
-    const c = await compareSides(m, {
-      repo,
-      cwd: ctx.cwd,
-      head: one(args, 'head'),
-      base: one(args, 'base'),
-      ids: args.positional,
-      affected: args.flags.has('affected'),
-      announce: announce ? path.resolve(ctx.cwd, announce) : null,
-      announceFrom: announceFromOf(args),
-      said: many(args, 'said'),
-      fresh: args.flags.has('fresh'),
-      world: one(args, 'world'),
-      as: one(args, 'as'),
-      real: new Set(many(args, 'real')),
-      progress: ctx.progress,
-      parallel,
-    });
+    const c = await compareSides(m, compareOptionsOf(args, ctx, checkoutOf(m, null, ctx.cwd)));
     return said(c, comparisonText(c), c.ok ? 0 : 1);
   },
 };

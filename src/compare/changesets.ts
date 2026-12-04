@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { RehearseError } from '../errors.ts';
+import { gitOr, type Tree } from '../git/index.ts';
 import type { Announced } from './announce.ts';
 
 export interface ChangesetAnnounced extends Announced {
@@ -14,15 +15,31 @@ const FENCE = /^(`{3,}|~{3,})\s*([^\s`~]*)/;
 const TARGET = /^([a-z][a-z0-9-]*):\s*(.*)$/;
 const OWN_WHY = /^(.*?)\s+—(?:\s+(.*))?$/;
 
-function changesetsIn(checkout: string): Set<string> {
-  const folder = path.join(checkout, CHANGESETS);
-  if (!existsSync(folder)) return new Set();
-  return new Set(readdirSync(folder).filter((name) => name.endsWith('.md') && !NOT_A_CHANGESET.has(name)));
+const treeOf = (side: string | Tree): Tree => (typeof side === 'string' ? { folder: side } : side);
+const isAChangeset = (name: string): boolean => name.endsWith('.md') && !NOT_A_CHANGESET.has(name);
+
+function namesIn(tree: Tree): string[] {
+  if ('folder' in tree) {
+    const folder = path.join(tree.folder, CHANGESETS);
+    return existsSync(folder) ? readdirSync(folder) : [];
+  }
+  const listed = gitOr(tree.repo, ['ls-tree', '--name-only', tree.commit, `${CHANGESETS}/`]) ?? '';
+  return listed
+    .split('\n')
+    .filter(Boolean)
+    .map((file) => path.posix.basename(file));
 }
 
-export function addedChangesets(base: string, head: string): string[] {
-  const onBase = changesetsIn(base);
-  return [...changesetsIn(head)]
+const changesetsIn = (tree: Tree): Set<string> => new Set(namesIn(tree).filter(isAChangeset));
+
+function textIn(tree: Tree, file: string): string {
+  if ('folder' in tree) return readFileSync(path.join(tree.folder, file), 'utf8');
+  return gitOr(tree.repo, ['show', `${tree.commit}:${file}`]) ?? '';
+}
+
+export function addedChangesets(base: string | Tree, head: string | Tree): string[] {
+  const onBase = changesetsIn(treeOf(base));
+  return [...changesetsIn(treeOf(head))]
     .filter((name) => !onBase.has(name))
     .sort()
     .map((name) => `${CHANGESETS}/${name}`);
@@ -105,8 +122,6 @@ export function announcedIn(text: string, file: string): ChangesetAnnounced[] {
   return announced;
 }
 
-export function announcedByChangesets(base: string, head: string): ChangesetAnnounced[] {
-  return addedChangesets(base, head).flatMap((file) =>
-    announcedIn(readFileSync(path.join(head, file), 'utf8'), file),
-  );
+export function announcedByChangesets(base: string | Tree, head: string | Tree): ChangesetAnnounced[] {
+  return addedChangesets(base, head).flatMap((file) => announcedIn(textIn(treeOf(head), file), file));
 }

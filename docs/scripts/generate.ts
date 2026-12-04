@@ -17,6 +17,7 @@ import { parse as parseYaml } from 'yaml';
 import { main, USAGE } from '../../src/cli.ts';
 import { GLOBAL_BARE, GLOBAL_VALUED } from '../../src/commands/command.ts';
 import { COMMANDS } from '../../src/commands/index.ts';
+import { synopsis, type Flag } from '../../src/commands/synopsis.ts';
 import { VERBS } from '../../src/drive/grammar.ts';
 import { SCHEMAS } from '../../src/schema.ts';
 
@@ -140,6 +141,9 @@ function table(head: string[], rows: string[][]): string {
   ].join('\n');
 }
 
+/** What a part's “json” says for a command that prints no JSON object, such as one that speaks a protocol on stdout. */
+const NO_JSON = 'none';
+
 const fence = (title: string, lang: string, body: string) =>
   `\`\`\`${lang} title="${title}"\n${body.replace(/\n+$/, '')}\n\`\`\``;
 
@@ -166,43 +170,6 @@ function write(path: string, contents: string): void {
 
 // ---------------------------------------------------------------------------------------------------------------
 // The CLI page.
-
-interface Flag {
-  name: string;
-  value: string | null;
-  repeatable: boolean;
-}
-interface Word {
-  name: string;
-  shown: string;
-  optional: boolean;
-  repeating: boolean;
-}
-
-/**
- * The flags and words a synopsis line names, read as the parser reads them: a flag that takes a value takes the
- * <value> (or light|dark) after it, a word inside brackets is optional, and a trailing … repeats.
- */
-function synopsis(line: string, valued: (flag: string) => boolean): { flags: Flag[]; words: Word[] } {
-  const flags: Flag[] = [];
-  const words: Word[] = [];
-  const token = /--([a-z][a-z-]*)|<([^>]+)>/g;
-  for (let m = token.exec(line); m; m = token.exec(line)) {
-    const before = line.slice(0, m.index);
-    const depth = (before.match(/\[/g)?.length ?? 0) - (before.match(/\]/g)?.length ?? 0);
-    if (m[1]) {
-      const value = /^[ =](<[^>]+>|[a-z]+(?:\|[a-z]+)+)/.exec(line.slice(token.lastIndex));
-      const takes = value && valued(m[1]) ? value[1]! : null;
-      if (takes) token.lastIndex += value![0].length;
-      const repeatable = /^\]?…/.test(line.slice(token.lastIndex));
-      if (!flags.some((f) => f.name === m[1])) flags.push({ name: m[1], value: takes, repeatable });
-    } else {
-      const repeating = /^\]?…/.test(line.slice(token.lastIndex));
-      words.push({ name: m[2]!, shown: `<${m[2]}>${repeating ? '…' : ''}`, optional: depth > 0, repeating });
-    }
-  }
-  return { flags, words };
-}
 
 /** The Type and default cell of a word or flag: its type, then its default when the part names one. */
 const typed = (type: string, data: Record<string, unknown>) =>
@@ -324,12 +291,22 @@ function commandSection(name: string, help: string, p: Part): string {
         table(['Word or flag', 'Type and default', 'What it does'], rows),
         '',
       );
+    else if (text(p.data.json) === NO_JSON)
+      out.push(
+        'It takes only the [flags every command takes](#flags-every-command-takes), but `--json`: it prints no JSON object.',
+        '',
+      );
     else out.push('It takes only the [flags every command takes](#flags-every-command-takes).', '');
   }
 
   const json = text(p.data.json);
-  if (!json || !(SCHEMAS as readonly string[]).includes(json))
-    problem(where(p), `“json” must name the schema it prints with --json, one of ${SCHEMAS.join(', ')}.`);
+  if (json === NO_JSON) {
+    if (!p.body) problem(where(p), `says “json: ${NO_JSON}”, so its body must say what it prints instead.`);
+  } else if (!json || !(SCHEMAS as readonly string[]).includes(json))
+    problem(
+      where(p),
+      `“json” must name the schema it prints with --json, one of ${SCHEMAS.join(', ')}, or be ${NO_JSON}.`,
+    );
   else out.push(`With \`--json\` it prints one [\`${json}\`](/reference/json/#${json}) object.`, '');
   if (p.body) out.push(p.body, '');
   return out.join('\n');
@@ -348,7 +325,7 @@ async function cli(): Promise<string> {
     commandRows.push([
       `[\`${command.name}\`](#${command.name})`,
       `${coded(command.summary)} ${since(p, `rehearse ${command.name}`, p.data.added)}`,
-      json ? `[\`${json}\`](/reference/json/#${json})` : '—',
+      json && json !== NO_JSON ? `[\`${json}\`](/reference/json/#${json})` : '—',
     ]);
     sections.push(commandSection(command.name, help, p));
   }
@@ -677,11 +654,9 @@ function json(): string {
       .map((f) => f.slice(0, -'.yaml'.length)),
   );
   const fromCommands = COMMANDS.map((c) => text(part('cli', c.name).data.json)).filter(
-    (n): n is string => n !== null,
+    (n): n is string => n !== null && n !== NO_JSON,
   );
-  const outputs = [...new Set([...fromCommands, ...SCHEMAS.filter((n) => !written.has(n))])].filter(
-    (n) => !written.has(n),
-  );
+  const outputs = [...new Set([...fromCommands, ...SCHEMAS.filter((n) => !written.has(n))])];
   const inputs = SCHEMAS.filter((n) => written.has(n));
 
   const outputRows: string[][] = [];

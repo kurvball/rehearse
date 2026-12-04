@@ -1,7 +1,7 @@
 name: The CLI says how to use each command
 describe: What a person reads first. A command, a flag or a word that changes shows here.
 covers: ['src/cli.ts']
-run: node src/cli.ts --help > {{output}}/help.txt && for c in init check services people worlds list up down run compare drive stage open clean validate; do node src/cli.ts $c --help >> {{output}}/help.txt; done
+run: node src/cli.ts --help > {{output}}/help.txt && for c in init check services people worlds list up down run compare announce drive stage open clean validate mcp; do node src/cli.ts $c --help >> {{output}}/help.txt; done
 output:
   file: help.txt
   layout: lines

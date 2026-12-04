@@ -106,6 +106,25 @@ rehearse compare --base main --announce-from changesets
 The release notes leave the block out. [The changeset as intent](/reference/changesets/) is the format in full, which
 other tools read too.
 
+## Draft it from a comparison
+
+`rehearse announce --draft` compares, as `rehearse compare` does with the same flags, and proposes one entry for each
+scenario that changed without saying so. Each `why` is the first thing that changed: rewrite it as the reason, and
+drop every entry you didn't mean. It writes no file.
+
+```text title="Terminal"
+$ rehearse announce --draft --base main
+changes:
+  - scenario: packages/api/items.hurl#The owner sees every item
+    why: '$.items[*].price: 3.5 → "3.50"'
+  - scenario: packages/report/weekly.rehearse.yaml
+    why: 'weekly.csv column 3 "price": "3.5" → "3.50"'
+```
+
+`--format changeset` prints the same as an `announce` block for the changeset you add. Without `--draft`,
+`rehearse announce` prints what a comparison would read as announced right now: the file, the changesets with
+`--announce-from changesets`, and each `--said`. See [`rehearse announce`](/reference/cli/#announce).
+
 ## Check an announcement
 
 Check an announcement before you rely on it, from a file or from stdin.

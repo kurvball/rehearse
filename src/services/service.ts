@@ -220,9 +220,15 @@ const keyOf = (r: Running) => `${r.name}@${path.resolve(r.checkout)}`;
 
 export const release = (r: Running): boolean => startedHereNotHandedOver.delete(keyOf(r));
 
+let stoppingWhatStartedHere = false;
+
 export async function downStartedHere(): Promise<void> {
-  for (const { m, r } of [...startedHereNotHandedOver.values()].toReversed())
-    await bringDown(m, r).catch(() => undefined);
+  stoppingWhatStartedHere = true;
+  while (startedHereNotHandedOver.size > 0)
+    for (const [key, { m, r }] of [...startedHereNotHandedOver].toReversed()) {
+      startedHereNotHandedOver.delete(key);
+      await bringDown(m, r).catch(() => undefined);
+    }
 }
 
 export async function bringUp(
@@ -287,6 +293,10 @@ export async function bringUp(
     ...(port !== null && { PORT: String(port) }),
     REHEARSE_SCRATCH: scratch,
   };
+  if (stoppingWhatStartedHere) {
+    rmSync(scratch, { recursive: true, force: true });
+    throw new RehearseError('service', `Rehearse is stopping, so it doesn't bring ${s.name} up.`);
+  }
   mkdirSync(logDir(m), { recursive: true });
   const log = logOf(m, s.name, checkout);
   const out = openSync(log, 'w');

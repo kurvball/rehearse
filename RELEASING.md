@@ -27,8 +27,10 @@ Agents, CI gates and tools such as Ashlar read Rehearse only through what it pri
 so these are Rehearse's public API:
 
 - **The commands and their options**: `rehearse init`, `check`, `services`, `people`, `worlds`, `list`, `up`,
-  `down`, `run`, `compare`, `drive`, `stage`, `open`, `clean` and `validate`, every flag each one takes, and the
-  global `--json`, `--manifest` and `--help`.
+  `down`, `run`, `compare`, `announce`, `drive`, `stage`, `open`, `clean`, `validate` and `mcp`, every flag each one
+  takes, and the global `--json`, `--manifest` and `--help`.
+- **The MCP tools and their arguments**: the tools `rehearse mcp` serves (`list`, `compare`, `drive` and `announce`),
+  each argument each one takes, and what each answers, which is its command's JSON.
 - **The exit codes**: 0 when it did what was asked (for `compare`, the comparison is ok), 1 when it failed, 2 for
   usage; 130 or 143 when stopped.
 - **The JSON outputs**, as `schema/v1/*.schema.json` describes them.
@@ -36,11 +38,11 @@ so these are Rehearse's public API:
 - **Scenario ids** (`file#name`) and **the stage's address** (`?s=<id>`), which pull requests link to.
 - **The exports** of `@kurvball/rehearse`, `@kurvball/rehearse/worlds` and `@kurvball/rehearse/schema/v1/*`.
 
-| Change                                                                                                                                                                               | Bump      |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
-| A command, flag, manifest key, export or output field removed or renamed; an exit code that means something else; a field's type or meaning changed; a file that read before refused | **major** |
-| A new command, flag, manifest key, export, optional output field, or value of an open string field                                                                                   | **minor** |
-| A fix that keeps every shape and meaning, or a runner that sees more (its version goes up, and cached baselines run again)                                                           | **patch** |
+| Change                                                                                                                                                                                                          | Bump      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| A command, flag, MCP tool or tool argument, manifest key, export or output field removed or renamed; an exit code that means something else; a field's type or meaning changed; a file that read before refused | **major** |
+| A new command, flag, MCP tool, optional tool argument, manifest key, export, optional output field, or value of an open string field                                                                            | **minor** |
+| A fix that keeps every shape and meaning, or a runner that sees more (its version goes up, and cached baselines run again)                                                                                      | **patch** |
 
 A JSON shape that changes is a major release **and a new schema file**: `schema/v1/comparison.schema.json` stays
 as it is, and the new shape is `schema/v2/comparison.schema.json`, with the output's `v` raised to 2. Never edit a

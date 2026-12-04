@@ -217,7 +217,7 @@ export function stepOf(v: unknown, n: number): Step {
   return s as Step;
 }
 
-const FLAGS: Readonly<Record<Verb, readonly string[]>> = {
+export const STEP_FLAGS: Readonly<Record<Verb, readonly string[]>> = {
   start: ['service', 'piece', 'world', 'as', 'on', 'start', 'scheme'],
   click: ['name', 'role'],
   type: [],
@@ -227,6 +227,18 @@ const FLAGS: Readonly<Record<Verb, readonly string[]>> = {
   screenshot: [],
   record: [],
   stop: [],
+};
+
+export const STEP_WORDS: Readonly<Record<Verb, string | null>> = {
+  start: null,
+  click: null,
+  type: 'text',
+  key: 'key',
+  fill: null,
+  snapshot: null,
+  screenshot: 'file',
+  record: 'file',
+  stop: null,
 };
 
 export type Parsed =
@@ -259,7 +271,7 @@ export function parseDrive(argv: readonly string[]): Parsed {
       i += eq === -1 ? 1 : 0;
       continue;
     }
-    if (!FLAGS[v].includes(flag)) return { ok: false, says: `Drive's ${v} takes no --${flag}.` };
+    if (!STEP_FLAGS[v].includes(flag)) return { ok: false, says: `Drive's ${v} takes no --${flag}.` };
     const value = eq === -1 ? rest[++i] : arg.slice(eq + 1);
     if (!value || value.startsWith('--')) return { ok: false, says: `Give \`--${flag}\` a value.` };
     options[flag] = value;
@@ -271,10 +283,7 @@ export function parseDrive(argv: readonly string[]): Parsed {
   if (role !== null && !options.name)
     return { ok: false, says: '`--role` narrows `--name`: give the name too.' };
   const one = positional.length === 1 ? positional[0]! : null;
-  if (
-    positional.length > 1 ||
-    (positional.length === 1 && ['start', 'click', 'fill', 'snapshot', 'stop'].includes(v))
-  )
+  if (positional.length > 1 || (positional.length === 1 && STEP_WORDS[v] === null))
     return { ok: false, says: `Drive's ${v} takes nothing more.` };
   const r = role as Role | null;
   switch (v) {

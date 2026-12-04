@@ -1,6 +1,6 @@
 ---
 name: rehearse
-description: Use in a repository with a rehearse.yaml, or when asked to try, compare, prove or check a change before it ships, write piece/flow/call/file scenarios, or drive a running product step by step. Teaches Rehearse's commands, its scenario formats and how to read a comparison's verdicts.
+description: Use in a repository with a rehearse.yaml, or when asked to try, compare, prove or check a change before it ships, write piece/flow/call/file scenarios, or drive a running product step by step. Teaches Rehearse's commands and MCP tools, its scenario formats, how to read a comparison's verdicts, and how to announce what a change meant before pushing it.
 ---
 
 # Rehearse
@@ -8,6 +8,25 @@ description: Use in a repository with a rehearse.yaml, or when asked to try, com
 Rehearse sits beside a repository. It brings the product up, signs in as named people, starts from named worlds, runs
 scenarios on a base and on the head, and compares them. Every command takes `--json` and prints one object whose
 schema is in Rehearse's `schema/v1/`. Read JSON, not the words: the words are for people.
+
+## Two paths, one answer
+
+When Rehearse's MCP server is there (`rehearse mcp`, often named `rehearse` in `.mcp.json`), call its tools: `list`,
+`compare`, `drive` and `announce`. When it isn't, run the command with `--json`. A tool answers with the very object
+the command prints, so every field below reads the same either way.
+
+A tool's arguments are the command's words and flags in camelCase. A flag that repeats, or a word that does, is a list.
+
+| Command                                                          | Tool call                                                     |
+| ---------------------------------------------------------------- | ------------------------------------------------------------- |
+| `rehearse list --affected src/a.ts --json`                       | `list` `{"affected": true, "file": ["src/a.ts"]}`             |
+| `rehearse compare --base main --announce-from changesets --json` | `compare` `{"base": "main", "announceFrom": "changesets"}`    |
+| `rehearse announce --draft --said 'apps/web/**' --json`          | `announce` `{"draft": true, "said": ["apps/web/**"]}`         |
+| `rehearse drive click --name Save --role button --json`          | `drive` `{"step": "click", "name": "Save", "role": "button"}` |
+
+A tool's answer is an error (`isError`) when the command refused, with the `error` object as its text, and when a drive
+step failed. A comparison that isn't `ok` is not an error: read its verdicts. `people` and `stage` have no tool: run
+them as commands.
 
 ## 1. Look before you change anything
 
@@ -106,7 +125,23 @@ Read `line`, then each entry of `scenarios`:
 `byChange` groups unannounced changes by what changed. `notRun` lists scenarios that couldn't run, and `base.ok: false`
 means the base didn't come up. The command exits 0 only when nothing fails on the head and nothing changed unsaid.
 
-## 5. Announce what you meant to change
+## 5. Announce what you meant, before you push
+
+Announce every change you made on purpose, so a reviewer sees what you meant apart from what slipped. Before you push:
+
+1. **Compare:** `rehearse compare --base main --json` (tool `compare`).
+2. **Draft:** `rehearse announce --draft --base main --json` (tool `announce` with `"draft": true`). It proposes one
+   entry per scenario whose verdict is `unsaid`, its `why` the first thing that changed, such as
+   `$.items[*].price: 3.5 → "3.50"`. It writes nothing.
+3. **Rewrite each why as the reason**, for the reviewer: "Prices are sent with two decimals.", not what the diff says.
+   Drop every entry you didn't mean: that change is a bug to fix, not to announce.
+4. **Write it down:** in the changeset you add, as an `announce` block
+   (`rehearse announce --draft --format changeset` prints one), or in `.rehearse/announce.yaml`.
+5. **Compare again** (with `--announce-from changesets` when you wrote a changeset) until nothing is `unsaid` that you
+   didn't mean to leave, and nothing `fails` that `failsOnBase` doesn't excuse. Then push.
+
+`rehearse announce --json` without `--draft` prints what a comparison would read as announced right now, from the
+file, `--said` and, with `--announce-from changesets`, the changesets you added: check it before you compare.
 
 Write `.rehearse/announce.yaml` beside `rehearse.yaml` (or pass `--announce <file>`, or `--said <id>`):
 
@@ -124,7 +159,22 @@ In a repository with changesets (`.changeset/`), announce in the changeset you a
 `announce` block with one `rehearse: <id or glob>` per line, then `rehearse compare --announce-from changesets --json`.
 The summary is each line's why, unless the line ends with ` — <why>`. Leave other tools' lines (`cast:` …) as they are.
 
+````md
+---
+'@acme/shop': minor
+---
+
+Prices are sent with two decimals.
+
+```announce
+rehearse: packages/api/items.hurl#The owner sees every item
+rehearse: packages/report/weekly.rehearse.yaml — The weekly report prints prices with two decimals.
+```
+````
+
 ## 6. Drive the product step by step
+
+Each step is one call: `rehearse drive <step> … --json`, or the `drive` tool with `step` and the step's arguments.
 
 ```bash
 rehearse drive start --json                         # --service, --piece, --world, --as, --scheme dark

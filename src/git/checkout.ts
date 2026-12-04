@@ -48,6 +48,24 @@ export function overlay(m: Manifest, checkout: string): void {
 
 const NAMED_AS_A_FOLDER = /^(?:\.{1,2}(?:\/|$)|\/|~\/)/;
 
+export type Tree = { folder: string } | { repo: string; commit: string };
+
+export function locate(repo: string, given: string, cwd: string = process.cwd()): Tree {
+  if (NAMED_AS_A_FOLDER.test(given)) {
+    const asPath = path.resolve(cwd, given.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
+    if (!existsSync(asPath) || !statSync(asPath).isDirectory())
+      throw new RehearseError('no_checkout', `There is no checkout at ${asPath}.`);
+    return { folder: topOf(asPath) ?? asPath };
+  }
+  const commit = commitOf(repo, given);
+  if (!commit)
+    throw new RehearseError(
+      'git',
+      `${given} isn't a commit Rehearse can find in ${repo}.${existsSync(path.resolve(cwd, given)) ? ` To mean the folder, write ./${given}.` : ''}`,
+    );
+  return { repo: topOf(repo) ?? repo, commit };
+}
+
 export async function checkoutFor(
   m: Manifest,
   repo: string,
@@ -56,18 +74,9 @@ export async function checkoutFor(
   keep: readonly string[] = [],
   cwd: string = process.cwd(),
 ): Promise<{ path: string; ref: string | null }> {
-  if (NAMED_AS_A_FOLDER.test(given)) {
-    const asPath = path.resolve(cwd, given.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
-    if (!existsSync(asPath) || !statSync(asPath).isDirectory())
-      throw new RehearseError('no_checkout', `There is no checkout at ${asPath}.`);
-    return { path: topOf(asPath) ?? asPath, ref: null };
-  }
-  const commit = commitOf(repo, given);
-  if (!commit)
-    throw new RehearseError(
-      'git',
-      `${given} isn't a commit Rehearse can find in ${repo}.${existsSync(path.resolve(cwd, given)) ? ` To mean the folder, write ./${given}.` : ''}`,
-    );
+  const found = locate(repo, given, cwd);
+  if ('folder' in found) return { path: found.folder, ref: null };
+  const { commit } = found;
   const dir = path.join(checkoutsDir(m), commit.slice(0, 12));
   if (!existsSync(dir)) {
     mkdirSync(checkoutsDir(m), { recursive: true });

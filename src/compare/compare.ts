@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { affected } from '../affected/index.ts';
 import { RehearseError, errorText } from '../errors.ts';
@@ -28,8 +28,7 @@ import {
   type ScenarioRef,
 } from '../scenarios/index.ts';
 import { runningServices, stateDir } from '../services/index.ts';
-import { announcementFor, readAnnouncement, type Announced } from './announce.ts';
-import { announcedByChangesets } from './changesets.ts';
+import { announcedBy, announcementFor } from './announce.ts';
 import type { Difference } from './diff.ts';
 import { nonZeroCounts, noCounts, rulesOf, type Counts as AsideCounts } from './setaside.ts';
 import { lineOf, verdictOf, type Counts, type Verdict } from './verdict.ts';
@@ -232,25 +231,10 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
       `The base and the head are the same checkout (${head.path}): name a base ref, or another folder.`,
       { exit: 2 },
     );
-  const announced: Announced[] = [];
-  const announceFile =
-    o.announce ??
-    (existsSync(path.join(stateDir(m.dir), 'announce.yaml'))
-      ? path.join(stateDir(m.dir), 'announce.yaml')
-      : null);
-  if (announceFile)
-    announced.push(
-      ...readAnnouncement(path.resolve(o.repo, announceFile)).map((a) => ({ ...a, from: announceFile })),
-    );
-  if (o.announceFrom === 'changesets')
-    announced.push(
-      ...announcedByChangesets(topOf(base.path) ?? base.path, topOf(head.path) ?? head.path).map((a) => ({
-        scenario: a.scenario,
-        why: a.why,
-        from: a.file,
-      })),
-    );
-  for (const id of o.said) announced.push({ scenario: id, why: 'Said on the command line.', from: '--said' });
+  const announced = announcedBy(m, o, () => ({
+    base: { folder: topOf(base.path) ?? base.path },
+    head: { folder: topOf(head.path) ?? head.path },
+  }));
 
   const headRead = await readScenarios(m, head.path);
   const baseRead = await readScenarios(m, base.path);

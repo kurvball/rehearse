@@ -103,6 +103,13 @@ describe('the first commands', () => {
     expect((await cli(dir, 'validate', 'nope')).code).toBe(2);
   });
 
+  it('keeps --json a flag when -- ends the flags, so every word after it is a word', async () => {
+    const dir = scratch({ 'rehearse.yaml': 'base: main\n' });
+    const out = await cli(dir, 'list', '--affected', '--json', '--', '--a-file.ts');
+    meets('list', out.json);
+    expect((out.json as { files: string[] }).files).toEqual(['--a-file.ts']);
+  });
+
   it('answers --json alone with its usage', async () => {
     expect((await cli(scratch(), '--json')).json).toMatchObject({
       v: 1,

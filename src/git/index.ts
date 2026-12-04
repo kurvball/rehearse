@@ -1,2 +1,2 @@
-export { checkoutFor, evict, infoOf, overlay } from './checkout.ts';
+export { checkoutFor, evict, infoOf, locate, overlay, type Tree } from './checkout.ts';
 export { commitOf, gitOr, topOf } from './git.ts';

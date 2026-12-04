@@ -7,7 +7,8 @@ type: reference
 Rehearse follows [semantic versioning](https://semver.org/spec/v2.0.0.html). A version is `major.minor.patch`:
 
 - a **patch** release fixes something and changes no shape or meaning;
-- a **minor** release adds something: a command, a flag, a manifest key, an optional field in an output;
+- a **minor** release adds something: a command, a flag, an MCP tool or argument, a manifest key, an optional field in
+  an output;
 - a **major** release may break what worked, and its changelog section says how.
 
 ## What counts as breaking
@@ -18,12 +19,16 @@ these are Rehearse's public API. Changing any of them in a way that could break 
 | Public                                                                                                             | Breaking                                                                             |
 | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
 | The commands and their flags ([CLI](/reference/cli/))                                                              | a command or flag removed or renamed, or doing something else                        |
+| The MCP tools `rehearse mcp` serves, and their arguments ([MCP and skills](/reference/mcp/#rehearses-tools))       | a tool or argument removed or renamed, or doing something else                       |
 | The exit codes: 0, 1 and 2 ([CLI](/reference/cli/#output-and-exit-codes))                                          | a code that means something else                                                     |
 | The JSON outputs, as `schema/v1/*.schema.json` describes them ([JSON contract](/reference/json/))                  | a field removed, renamed, or of another type or meaning                              |
 | `rehearse.yaml` ([rehearse.yaml](/reference/manifest/))                                                            | a key removed or renamed, or meaning something else; a file that read before refused |
 | The scenario files: `*.flow.yaml`, `*.rehearse.yaml`, announcements ([Scenario files](/reference/scenario-files/)) | the same                                                                             |
 | Scenario ids (`file#name`) and the stage's address (`?s=<id>`)                                                     | an id or a link that named a scenario naming another, or none                        |
 | The package's exports: `@kurvball/rehearse`, `@kurvball/rehearse/worlds`, `@kurvball/rehearse/schema/v1/*`         | a name removed, or of another type                                                   |
+
+A new command, flag or MCP tool, or a new optional argument to a tool, is a minor release: nothing that worked
+stops working. An MCP tool answers with its command's JSON, so its answer follows the JSON outputs' rules.
 
 A new optional field in a JSON output is not breaking: readers ignore what they don't know. Open string fields
 (a kind, a driver, a layout) may gain values in a minor release too: a reader treats a value it doesn't know as

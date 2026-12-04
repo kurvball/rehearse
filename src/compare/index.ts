@@ -1,4 +1,10 @@
-export { readAnnouncement } from './announce.ts';
+export {
+  announcedBy,
+  readAnnouncement,
+  SAID_ON_THE_COMMAND_LINE,
+  type Announced,
+  type AnnouncedFrom,
+} from './announce.ts';
 export {
   addedChangesets,
   announcedByChangesets,

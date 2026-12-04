@@ -1,1 +1,46 @@
-{ "v": 1, "file": "/work/acme/rehearse.yaml", "replaced": false }
+{
+  "v": 1,
+  "file": "/work/acme/rehearse.yaml",
+  "replaced": false,
+  "detected": {
+    "base": "main",
+    "findings": [
+      { "kind": "base", "from": "origin/HEAD", "written": true, "why": "main, the default branch" },
+      {
+        "kind": "prepare",
+        "from": "pnpm-lock.yaml",
+        "written": true,
+        "why": "pnpm install --frozen-lockfile --prefer-offline"
+      },
+      {
+        "kind": "service",
+        "name": "web",
+        "from": "apps/web/package.json",
+        "written": true,
+        "why": "Vite's dev server, on a free port"
+      },
+      {
+        "kind": "service",
+        "name": "api",
+        "from": "apps/api/package.json",
+        "written": true,
+        "why": "a Node server that reads PORT, on a free port"
+      },
+      {
+        "kind": "calls",
+        "from": "apps/api/**/*.hurl",
+        "count": 4,
+        "written": true,
+        "why": "4 .hurl files, sent to api"
+      },
+      {
+        "kind": "openapi",
+        "from": "apps/api/openapi.yaml",
+        "written": false,
+        "why": "Rehearse compares calls written in Hurl, and doesn't read an OpenAPI description.",
+        "next": "Write a .hurl file beside the handlers, one call for each answer that matters: https://rehearse.kurvball.ca/guides/calls/"
+      }
+    ],
+    "next": ["rehearse check", "rehearse list", "rehearse compare --base main"]
+  }
+}

@@ -52,8 +52,9 @@ scenarios:
   files: ['**/*.rehearse.yaml']
 ```
 
-`*` stops at a `/`; `**` crosses folders. Rehearse never looks inside `node_modules`, `.git`, `dist`, `build`, `out`,
-`.rehearse` and the like. The [scenario files reference](/reference/scenario-files/) has every format's fields. The
+`*` stops at a `/`; `**` crosses folders. A backslash takes the next character as it is, for a folder whose name holds
+one of `*?[]{}`: `'app/\[id\]/**/*.stories.tsx'`. Rehearse never looks inside `node_modules`, `.git`, `dist`, `build`,
+`out`, `.rehearse` and the like. The [scenario files reference](/reference/scenario-files/) has every format's fields. The
 guides show how to write each: [pieces](/guides/pieces/), [flows](/guides/flows/), [calls](/guides/calls/),
 [files](/guides/files/).
 

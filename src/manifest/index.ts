@@ -1,5 +1,5 @@
 export { fill, fillEnv } from './fill.ts';
-export { STARTER } from './init.ts';
+export { STARTER, STARTER_BLOCKS, STARTER_HEAD } from './init.ts';
 export { findManifest, hashOf, loadManifest, MANIFEST_FILE, manifestFrom } from './load.ts';
 export {
   KIND_BLOCK,

@@ -37,6 +37,7 @@
 | [Affected](areas/src--affected.md) `src/affected` | area | @daguenette | 0 |
 | [Commands](areas/src--commands.md) `src/commands` | area | @daguenette | 0 |
 | [Compare](areas/src--compare.md) `src/compare` | area | @daguenette | 0 |
+| [Detect](areas/src--detect.md) `src/detect` | area | @daguenette | 0 |
 | [Drive](areas/src--drive.md) `src/drive` | area | @daguenette | 0 |
 | [Git](areas/src--git.md) `src/git` | area | @daguenette | 0 |
 | [Kinds](areas/src--kinds.md) `src/kinds` | area | @daguenette | 0 |

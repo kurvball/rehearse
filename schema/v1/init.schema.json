@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://rehearse.kurvball.ca/schema/v1/init.schema.json",
   "title": "Rehearse v1: rehearse init --json",
-  "description": "Where the starter manifest was written.",
+  "description": "Where the starter manifest was written, and with --detect, what it found in the repository.",
   "type": "object",
   "required": ["v", "file", "replaced"],
   "properties": {
@@ -15,6 +15,74 @@
     "replaced": {
       "description": "Whether it replaced a manifest (--force).",
       "type": "boolean"
+    },
+    "detected": {
+      "description": "With --detect: what it found, and whether each finding is in the manifest.",
+      "type": "object",
+      "required": ["base", "findings", "next"],
+      "properties": {
+        "base": {
+          "description": "The base branch it wrote: the repository's default branch, or main when it found none.",
+          "type": "string"
+        },
+        "findings": {
+          "description": "Each thing it found, written or not, in the order of the manifest's blocks.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "from", "written", "why"],
+            "properties": {
+              "kind": {
+                "description": "What it found.",
+                "type": "string",
+                "examples": [
+                  "base",
+                  "prepare",
+                  "build",
+                  "service",
+                  "pieces",
+                  "flows",
+                  "calls",
+                  "files",
+                  "openapi",
+                  "playwright",
+                  "gitignore"
+                ]
+              },
+              "name": {
+                "description": "The service's name in the manifest, for a service it wrote.",
+                "type": "string"
+              },
+              "from": {
+                "description": "Where it found it, relative to the manifest's folder: a file, a glob, or a git ref.",
+                "type": "string"
+              },
+              "count": {
+                "description": "How many scenario files the glob holds.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "written": {
+                "description": "Whether it is in the manifest.",
+                "type": "boolean"
+              },
+              "why": {
+                "description": "What it wrote, or why it didn't, in one line.",
+                "type": "string"
+              },
+              "next": {
+                "description": "What to do next, when something is left to do.",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "next": {
+          "description": "The commands to run next: check, list, then compare with the base.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
     }
   }
 }

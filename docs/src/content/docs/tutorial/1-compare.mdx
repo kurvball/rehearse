@@ -79,7 +79,8 @@ This unit uses calls only, so it needs no browser. Piece and flow scenarios need
      calls: ['**/*.hurl']
    ```
 
-   In a real repository, `rehearse init` writes a starter with every block, commented.
+   In a real repository, `rehearse init --detect` writes it from what the repository has: its base branch, a service
+   for each app's dev server, and the scenarios it finds.
 
 3. **Write a call.** A call is Hurl's plain part. The comment above it is its name, and `{{api}}` is the service's
    address.

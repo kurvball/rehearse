@@ -1,0 +1,7 @@
+checkout: .
+scenarios:
+  pieces:
+    paths: ['src/**/*.stories.tsx']
+    preview: .storybook/preview.tsx
+    schemes: [light, dark]
+  flows: ['flows/*.flow.yaml']

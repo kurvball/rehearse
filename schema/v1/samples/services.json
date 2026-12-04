@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "services": [
+    {
+      "name": "api",
+      "describe": "The API",
+      "up": "pnpm serve --port {{port}}",
+      "cwd": null,
+      "url": "http://127.0.0.1:{{port}}",
+      "port": "auto",
+      "ready": { "http": "http://127.0.0.1:{{port}}/health" },
+      "down": null,
+      "isolate": null,
+      "drive": null,
+      "standins": ["ai"],
+      "running": [
+        {
+          "checkout": "/work/acme",
+          "url": "http://127.0.0.1:41234",
+          "port": 41234,
+          "pid": 4242,
+          "since": "2026-12-03T14:00:00.000Z"
+        }
+      ]
+    }
+  ]
+}

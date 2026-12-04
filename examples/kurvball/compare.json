@@ -1,0 +1,1182 @@
+{
+  "v": 1,
+  "ok": false,
+  "base": {
+    "checkout": {
+      "path": "<scratch>/.rehearse/checkouts/cc86455bf5ce",
+      "ref": "main",
+      "commit": "cc86455bf5ce4230f7b99e95581f2a94f59a60e4",
+      "dirty": false
+    },
+    "ok": true,
+    "step": null,
+    "says": null,
+    "cached": 0
+  },
+  "head": {
+    "checkout": {
+      "path": "<scratch>/.scratch/kurvball",
+      "ref": null,
+      "commit": "1ac22f4b98c885df582b0c907e2a8563dfa0e12b",
+      "dirty": false
+    },
+    "ok": true,
+    "step": null,
+    "says": null,
+    "cached": 0
+  },
+  "line": "23 as on the base · 1 new · 5 changed and said so (5 announced) · 4 changed without saying so · 1 fails on the head",
+  "counts": {
+    "same": 23,
+    "said": 5,
+    "announced": 5,
+    "edited": 0,
+    "unsaid": 4,
+    "new": 1,
+    "fails": 1,
+    "failsOnBoth": 0,
+    "gone": 0,
+    "notRun": 0
+  },
+  "scenarios": [
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-brand-lockup.stories.tsx#OnCanvas",
+        "kind": "piece",
+        "name": "AuthBrandLockup · On Canvas",
+        "file": "apps/desktop/src/stories/auth-components-brand-lockup.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "c6456130e2714132"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/4bcc57848514656f.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/4bcc57848514656f.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-brand-lockup.stories.tsx#OnBrand",
+        "kind": "piece",
+        "name": "AuthBrandLockup · On Brand",
+        "file": "apps/desktop/src/stories/auth-components-brand-lockup.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "5bfae1869afb50e6"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/941354a656754a5d.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/941354a656754a5d.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-code-input-group.stories.tsx#EnterCode",
+        "kind": "piece",
+        "name": "CodeInputGroup · Enter Code",
+        "file": "apps/desktop/src/stories/auth-components-code-input-group.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "3d9ca908092d52f6"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/183846998c19d160.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/183846998c19d160.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-code-input-group.stories.tsx#Filled",
+        "kind": "piece",
+        "name": "CodeInputGroup · Filled",
+        "file": "apps/desktop/src/stories/auth-components-code-input-group.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "61fbd59a065efcbb"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/f579bf14039032d3.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/f579bf14039032d3.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-code-input-group.stories.tsx#Invalid",
+        "kind": "piece",
+        "name": "CodeInputGroup · Invalid",
+        "file": "apps/desktop/src/stories/auth-components-code-input-group.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "1334f1e74bfb7bd3"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/8b129141f2cf7143.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/8b129141f2cf7143.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-password-field.stories.tsx#ShowAndHide",
+        "kind": "piece",
+        "name": "AuthPasswordField · Show And Hide",
+        "file": "apps/desktop/src/stories/auth-components-password-field.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "de8eda85ae1e5f55"
+      },
+      "verdict": "said",
+      "changed": true,
+      "said": "announced",
+      "edited": false,
+      "why": "The password field's hint is now a note, so a screen reader reads it as one.",
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [
+        {
+          "path": "light tree line 6",
+          "base": "\"- paragraph: Use your account password.\"",
+          "head": "\"- note: Use your account password.\"",
+          "count": 1
+        }
+      ],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/5c562db0937a8a25.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/5c562db0937a8a25.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-password-field.stories.tsx#Invalid",
+        "kind": "piece",
+        "name": "AuthPasswordField · Invalid",
+        "file": "apps/desktop/src/stories/auth-components-password-field.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "f3142af01e18bd80"
+      },
+      "verdict": "said",
+      "changed": true,
+      "said": "announced",
+      "edited": false,
+      "why": "The password field's hint is now a note, so a screen reader reads it as one.",
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [
+        {
+          "path": "light tree line 6",
+          "base": "\"- paragraph: The password was not accepted. Try again.\"",
+          "head": "\"- note: The password was not accepted. Try again.\"",
+          "count": 1
+        }
+      ],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/ef4cff0bd1d733f7.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/ef4cff0bd1d733f7.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-password-field.stories.tsx#NewPassword",
+        "kind": "piece",
+        "name": "AuthPasswordField · New Password",
+        "file": "apps/desktop/src/stories/auth-components-password-field.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "547419c804d97948"
+      },
+      "verdict": "said",
+      "changed": true,
+      "said": "announced",
+      "edited": false,
+      "why": "The password field's hint is now a note, so a screen reader reads it as one.",
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [
+        {
+          "path": "light tree line 6",
+          "base": "\"- paragraph: Use at least 12 characters.\"",
+          "head": "\"- note: Use at least 12 characters.\"",
+          "count": 1
+        }
+      ],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/415cb8ead2270356.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/415cb8ead2270356.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-setup-rail.stories.tsx#Progress",
+        "kind": "piece",
+        "name": "AuthSetupRail · Progress",
+        "file": "apps/desktop/src/stories/auth-components-setup-rail.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "9c90567e3dfd0578"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/f6e6ec961c33058a.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/f6e6ec961c33058a.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-setup-rail.stories.tsx#Unknown",
+        "kind": "piece",
+        "name": "AuthSetupRail · Unknown",
+        "file": "apps/desktop/src/stories/auth-components-setup-rail.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "50e208590a500bab"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/b5b60c2644f8ee47.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/b5b60c2644f8ee47.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-sign-out.stories.tsx#Available",
+        "kind": "piece",
+        "name": "AuthSignOut · Available",
+        "file": "apps/desktop/src/stories/auth-components-sign-out.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "ab40ff367e888ffd"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/2399a5505644e129.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/2399a5505644e129.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-sign-out.stories.tsx#Disabled",
+        "kind": "piece",
+        "name": "AuthSignOut · Disabled",
+        "file": "apps/desktop/src/stories/auth-components-sign-out.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "1035d9c185ef1b91"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/6e5840fabbdc2ecc.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/6e5840fabbdc2ecc.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-status-line.stories.tsx#SessionMessage",
+        "kind": "piece",
+        "name": "AuthStatusLine · Session Message",
+        "file": "apps/desktop/src/stories/auth-components-status-line.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "cc70579ecb5fb2b5"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/e6d73517d3ddf08f.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/e6d73517d3ddf08f.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-status-line.stories.tsx#Pending",
+        "kind": "piece",
+        "name": "AuthStatusLine · Pending",
+        "file": "apps/desktop/src/stories/auth-components-status-line.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "2f0fa9374f6d0519"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/a908b118cf74eac2.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/a908b118cf74eac2.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-status-line.stories.tsx#Blocking",
+        "kind": "piece",
+        "name": "AuthStatusLine · Blocking",
+        "file": "apps/desktop/src/stories/auth-components-status-line.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "6eb87cd75ac2a412"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/f3f0c7a59cedb32a.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/f3f0c7a59cedb32a.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-components-status-line.stories.tsx#Inverse",
+        "kind": "piece",
+        "name": "AuthStatusLine · Inverse",
+        "file": "apps/desktop/src/stories/auth-components-status-line.stories.tsx",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "7f68a028de070a36"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/432d4641f5ba4d3f.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/432d4641f5ba4d3f.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/desktop/src/stories/auth-password.flow.yaml",
+        "kind": "flow",
+        "name": "A person shows the password they typed, then hides it again",
+        "file": "apps/desktop/src/stories/auth-password.flow.yaml",
+        "area": "@kurvball/desktop",
+        "from": "checkout",
+        "definition": "91b0e6f8d4ee1937"
+      },
+      "verdict": "said",
+      "changed": true,
+      "said": "announced",
+      "edited": false,
+      "why": "The password field's hint is now a note, so a screen reader reads it as one.",
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [
+        {
+          "path": "step 1 (open piece apps/desktop/src/stories/auth-components-password-field.stories.tsx#ShowAndHide) line 6",
+          "base": "\"- paragraph: Use your account password.\"",
+          "head": "\"- note: Use your account password.\"",
+          "count": 1
+        },
+        {
+          "path": "step 2 (fill “Password” with “fictional-story-password”) line 6",
+          "base": "\"- paragraph: Use your account password.\"",
+          "head": "\"- note: Use your account password.\"",
+          "count": 1
+        },
+        {
+          "path": "step 3 (click “Show” (button)) line 6",
+          "base": "\"- paragraph: Use your account password.\"",
+          "head": "\"- note: Use your account password.\"",
+          "count": 1
+        },
+        {
+          "path": "step 4 (click “Hide” (button)) line 6",
+          "base": "\"- paragraph: Use your account password.\"",
+          "head": "\"- note: Use your account password.\"",
+          "count": 1
+        }
+      ],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/640caaf09124d307.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/640caaf09124d307.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#The owner sees every member, and the directory is never cached",
+        "kind": "call",
+        "name": "The owner sees every member, and the directory is never cached",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 6,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "f19c6a043139b629"
+      },
+      "verdict": "unsaid",
+      "changed": true,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [
+        {
+          "path": "$.items[*].activeCapabilityCodes",
+          "base": "[\"identity.account_state.manage\",\"identity.credential.reset\",\"identity.member.p…",
+          "head": "[]",
+          "count": 3
+        }
+      ],
+      "setAside": {
+        "ids": 8,
+        "times": 5
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/fae75c36f78004df.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/fae75c36f78004df.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#The administrator sees the same directory",
+        "kind": "call",
+        "name": "The administrator sees the same directory",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 18,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "a289176193da8b21"
+      },
+      "verdict": "unsaid",
+      "changed": true,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [
+        {
+          "path": "$.items[*].activeCapabilityCodes",
+          "base": "[\"identity.account_state.manage\",\"identity.credential.reset\",\"identity.member.p…",
+          "head": "[]",
+          "count": 3
+        }
+      ],
+      "setAside": {
+        "ids": 8,
+        "times": 5
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/38e3f9a0dc823192.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/38e3f9a0dc823192.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#The administrator's search narrows the directory",
+        "kind": "call",
+        "name": "The administrator's search narrows the directory",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 27,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "95ecc3e6820b1445"
+      },
+      "verdict": "new",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {},
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": null,
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/1fa9eaf55b0a7a27.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#A creator isn't told the directory exists",
+        "kind": "call",
+        "name": "A creator isn't told the directory exists",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 39,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "7be3c695e274e3dc"
+      },
+      "verdict": "said",
+      "changed": true,
+      "said": "announced",
+      "edited": true,
+      "why": "Someone who isn't an administrator is now told plainly that they may not see the directory (403).",
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [
+        {
+          "path": "status",
+          "base": "404",
+          "head": "403",
+          "count": 1
+        },
+        {
+          "path": "$.error.code",
+          "base": "\"not_found\"",
+          "head": "\"forbidden\"",
+          "count": 1
+        },
+        {
+          "path": "$.error.message",
+          "base": "\"The requested resource was not found.\"",
+          "head": "\"The requested action is not permitted.\"",
+          "count": 1
+        },
+        {
+          "path": "$.error.resolution",
+          "base": "\"Check the request and try again.\"",
+          "head": "\"Request access from an organization administrator.\"",
+          "count": 1
+        }
+      ],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/4ad95c827edab47f.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/4ad95c827edab47f.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#A member isn't told the directory exists",
+        "kind": "call",
+        "name": "A member isn't told the directory exists",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 48,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "9a8f82d434370ac3"
+      },
+      "verdict": "fails",
+      "changed": true,
+      "said": "announced",
+      "edited": false,
+      "why": "Same change, for a member.",
+      "failsOnBase": false,
+      "failsOnHead": true,
+      "differences": [
+        {
+          "path": "status",
+          "base": "404",
+          "head": "403",
+          "count": 1
+        },
+        {
+          "path": "$.error.code",
+          "base": "\"not_found\"",
+          "head": "\"forbidden\"",
+          "count": 1
+        },
+        {
+          "path": "$.error.message",
+          "base": "\"The requested resource was not found.\"",
+          "head": "\"The requested action is not permitted.\"",
+          "count": 1
+        },
+        {
+          "path": "$.error.resolution",
+          "base": "\"Check the request and try again.\"",
+          "head": "\"Request access from an organization administrator.\"",
+          "count": 1
+        }
+      ],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [
+        {
+          "line": 52,
+          "text": "HTTP 404",
+          "expected": "404",
+          "got": "403"
+        },
+        {
+          "line": 54,
+          "text": "jsonpath \"$.error.code\" == \"not_found\"",
+          "expected": "\"not_found\"",
+          "got": "\"forbidden\""
+        }
+      ],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/5360188d81e355c1.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/5360188d81e355c1.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#Nobody is refused",
+        "kind": "call",
+        "name": "Nobody is refused",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 57,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "4e997a33b8581739"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/72005dbe32da1d44.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/72005dbe32da1d44.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#A token no one was given is refused",
+        "kind": "call",
+        "name": "A token no one was given is refused",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 65,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "ec15579bc8b1e331"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/41ef9945d27696d7.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/41ef9945d27696d7.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#An old desktop is asked to update first",
+        "kind": "call",
+        "name": "An old desktop is asked to update first",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 74,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "8d596b87752d4de0"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/99d7d31512a21e94.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/99d7d31512a21e94.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#Another organization's directory stays hidden, even from the owner",
+        "kind": "call",
+        "name": "Another organization's directory stays hidden, even from the owner",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 83,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "4b77e45793b0225e"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/6ec9b2a030af0e9b.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/6ec9b2a030af0e9b.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#A page of two leaves a cursor for the rest",
+        "kind": "call",
+        "name": "A page of two leaves a cursor for the rest",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 92,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "dffab45ef101246d"
+      },
+      "verdict": "unsaid",
+      "changed": true,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [
+        {
+          "path": "$.items[*].activeCapabilityCodes",
+          "base": "[\"identity.account_state.manage\",\"identity.credential.reset\",\"identity.member.p…",
+          "head": "[]",
+          "count": 2
+        }
+      ],
+      "setAside": {
+        "ids": 5,
+        "times": 3
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/28cc6dfe760e59d7.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/28cc6dfe760e59d7.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#The next page starts after the cursor",
+        "kind": "call",
+        "name": "The next page starts after the cursor",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 107,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "abfa9a8ecfa232ff"
+      },
+      "verdict": "unsaid",
+      "changed": true,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [
+        {
+          "path": "$.items[*].activeCapabilityCodes",
+          "base": "[\"identity.account_state.manage\",\"identity.credential.reset\",\"identity.member.p…",
+          "head": "[]",
+          "count": 1
+        }
+      ],
+      "setAside": {
+        "ids": 4,
+        "times": 3
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/8c8ee83a059dfda0.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/8c8ee83a059dfda0.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#A limit of nought is refused",
+        "kind": "call",
+        "name": "A limit of nought is refused",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 122,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "75d1712f49f74d65"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/f208201b7b1264ff.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/f208201b7b1264ff.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#Half a cursor is refused",
+        "kind": "call",
+        "name": "Half a cursor is refused",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 131,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "1f3cc479dcb3a420"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/a94cbf34ee815f4a.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/a94cbf34ee815f4a.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#Changing a member's title needs an accepted re-authentication first",
+        "kind": "call",
+        "name": "Changing a member's title needs an accepted re-authentication first",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 140,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "57dc193a9179993e"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/31bd747c7cd1102c.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/31bd747c7cd1102c.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#A creator can't change anyone's title",
+        "kind": "call",
+        "name": "A creator can't change anyone's title",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 150,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "764a3dcb2b4c50f1"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/173d9972c00d03d5.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/173d9972c00d03d5.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/v1/organization-members.hurl#A title change with a field it doesn't know is refused",
+        "kind": "call",
+        "name": "A title change with a field it doesn't know is refused",
+        "file": "apps/api/src/routes/v1/organization-members.hurl",
+        "line": 160,
+        "area": "@kurvball/api",
+        "from": "checkout",
+        "definition": "6b941e0c4f3ef4c5"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {
+        "ids": 1
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/3e1c713245ff8397.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/3e1c713245ff8397.json"
+      }
+    },
+    {
+      "scenario": {
+        "id": "packages/modules/handoff/rehearse/handoff.rehearse.yaml",
+        "kind": "file",
+        "name": "An approved definition becomes a handoff package, readable as Markdown and JSON",
+        "file": "packages/modules/handoff/rehearse/handoff.rehearse.yaml",
+        "area": "@kurvball/handoff",
+        "from": "checkout",
+        "definition": "f9845fd9da274b64"
+      },
+      "verdict": "same",
+      "changed": false,
+      "said": null,
+      "edited": false,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [],
+      "setAside": {
+        "times": 5
+      },
+      "failures": [],
+      "baseFailures": [],
+      "cached": false,
+      "observations": {
+        "base": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/base/8c88ea9de2880c62.json",
+        "head": "<scratch>/.rehearse/compare/2026-12-03T21-52-07-617Z/head/8c88ea9de2880c62.json"
+      }
+    }
+  ],
+  "notRun": [],
+  "gone": [],
+  "announcedUnchanged": [],
+  "byChange": [
+    {
+      "path": "$.items[*].activeCapabilityCodes",
+      "scenarios": [
+        "apps/api/src/routes/v1/organization-members.hurl#The owner sees every member, and the directory is never cached",
+        "apps/api/src/routes/v1/organization-members.hurl#The administrator sees the same directory",
+        "apps/api/src/routes/v1/organization-members.hurl#A page of two leaves a cursor for the rest",
+        "apps/api/src/routes/v1/organization-members.hurl#The next page starts after the cursor"
+      ]
+    }
+  ],
+  "standins": [
+    {
+      "name": "identity",
+      "replaces": "GoTrue, and Postgres's identity tables",
+      "by": "apps/api/rehearse/serve.ts (a signing key made at start, the seed's four people, activated)",
+      "fidelity": "fake",
+      "real": false
+    },
+    {
+      "name": "directory",
+      "replaces": "Postgres's member directory and profiles",
+      "by": "apps/api/rehearse/serve.ts (in memory)",
+      "fidelity": "fake",
+      "real": false
+    }
+  ],
+  "refused": [],
+  "ms": 55727
+}

@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "worlds": [
+    {
+      "name": "empty",
+      "describe": "Nothing but the schema",
+      "extends": null,
+      "chain": ["empty"],
+      "add": null,
+      "default": false
+    },
+    {
+      "name": "one-org",
+      "describe": null,
+      "extends": "empty",
+      "chain": ["empty", "one-org"],
+      "add": "node scripts/seed.mjs one-org",
+      "default": true
+    }
+  ]
+}

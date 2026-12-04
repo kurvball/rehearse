@@ -1,0 +1,14 @@
+# Rehearse on its own code: a change to Rehearse is compared with main, and `rehearse list --affected` reaches
+# these scenarios through Ashlar's import graph (ashlar.config.ts).
+base: main
+prepare: pnpm install --frozen-lockfile --offline
+services:
+  stage:
+    describe: The stage on the shop fixture, compared, so each feature of the page has something to show.
+    up: node scripts/stage-demo.mjs {{scratch}} {{port}}
+    port: auto
+    ready: http://127.0.0.1:{{port}}/api/index
+    timeout: 120
+scenarios:
+  files: ['scenarios/*.rehearse.yaml']
+  flows: ['src/stage/client/features/*/reach.ts']

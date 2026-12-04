@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "checkout": "/work/acme",
+  "world": "one-org",
+  "services": [
+    {
+      "name": "api",
+      "checkout": "/work/acme",
+      "url": "http://127.0.0.1:41234",
+      "port": 41234,
+      "pid": 4242,
+      "since": "2026-12-03T14:00:00.000Z",
+      "standins": ["ai"]
+    }
+  ]
+}

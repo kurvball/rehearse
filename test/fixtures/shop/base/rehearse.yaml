@@ -1,0 +1,29 @@
+base: main
+services:
+  api:
+    up: node packages/api/server.mjs --port {{port}}
+    port: auto
+    ready: http://127.0.0.1:{{port}}/health
+    timeout: 20
+    isolate: { env: SHOP_STATE }
+signIn: { command: node people.mjs, service: api }
+people:
+  owner: { describe: Runs the shop, default: true }
+  member: { describe: A customer with an account }
+worlds:
+  empty: { describe: No items }
+  stocked:
+    describe: Three items in stock
+    extends: empty
+    add: node seed.mjs {{api_url}}
+    default: true
+standins:
+  payments:
+    replaces: The payment provider
+    by: packages/api/server.mjs (its fake provider)
+    services: [api]
+    env: { PAYMENTS: fake }
+    real: { env: { PAYMENTS: sandbox } }
+scenarios:
+  calls: ['packages/**/*.hurl']
+  files: ['packages/**/*.rehearse.yaml']

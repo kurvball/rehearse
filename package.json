@@ -1,0 +1,86 @@
+{
+  "name": "@kurvball/rehearse",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Rehearse a change before it ships: bring the product up, sign in as named people, start from named worlds, and compare any scenario on the base and on the head.",
+  "homepage": "https://rehearse.kurvball.ca/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kurvball/rehearse.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kurvball/rehearse/issues"
+  },
+  "license": "MIT",
+  "keywords": [
+    "testing",
+    "agents",
+    "baseline",
+    "comparison",
+    "storybook",
+    "hurl",
+    "playwright"
+  ],
+  "type": "module",
+  "bin": {
+    "rehearse": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./worlds": {
+      "types": "./dist/worlds/define.d.ts",
+      "default": "./dist/worlds/define.js"
+    },
+    "./schema/v1/*": "./schema/v1/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "schema",
+    "skill",
+    "llms.txt"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@11.20.0",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "pnpm build",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p src/stage/client/tsconfig.json",
+    "lint": "node scripts/private-names.ts && ashlar check && ashlar onboard --check && oxlint --deny-warnings src test scripts && prettier --check .",
+    "check": "ashlar check",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "docs:build": "pnpm --filter rehearse-docs build",
+    "docs:dev": "pnpm --filter rehearse-docs dev",
+    "rehearse": "node dist/cli.js",
+    "changeset": "changeset",
+    "release:version": "changeset version && node scripts/changelog.ts && node docs/scripts/since.ts && prettier --write CHANGELOG.md package.json",
+    "release:publish": "node scripts/release.ts"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "axe-core": "4.14.1",
+    "es-module-lexer": "1.7.0",
+    "yaml": "2.9.1"
+  },
+  "optionalDependencies": {
+    "playwright-core": "1.64.1"
+  },
+  "devDependencies": {
+    "@changesets/cli": "3.0.3",
+    "@kurvball/ashlar": "https://github.com/kurvball/ashlar/releases/download/v1.1.0/kurvball-ashlar-1.1.0.tgz",
+    "@types/node": "^22.20.5",
+    "oxlint": "1.96.0",
+    "prettier": "3.10.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "^3.2.7"
+  }
+}

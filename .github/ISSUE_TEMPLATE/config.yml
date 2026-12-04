@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A question
+    url: https://github.com/kurvball/rehearse/discussions/categories/q-a
+    about: Ask in Discussions, in Q&A. Answers stay searchable for the next person.
+  - name: An idea
+    url: https://github.com/kurvball/rehearse/discussions/categories/ideas
+    about: Propose it in Discussions, in Ideas. An agreed idea becomes an issue labelled accepted.
+  - name: A security problem
+    url: https://github.com/kurvball/rehearse/blob/main/SECURITY.md
+    about: Report it privately, as SECURITY.md says, never in an issue.
+  - name: The docs
+    url: https://rehearse.kurvball.ca/
+    about: How to use Rehearse, with examples.

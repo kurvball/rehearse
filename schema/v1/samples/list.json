@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "by": "packages",
+  "files": ["apps/api/src/routes/members.ts"],
+  "said": "No import graph is here (no Ashlar, no affected.graph), so Rehearse took the touched packages and the packages that depend on them. v1 reads workspace links for JavaScript packages only: other languages’ packages count as folders.",
+  "scenarios": [
+    {
+      "id": "apps/api/src/routes/members.hurl#A member isn't told the directory exists",
+      "kind": "call",
+      "name": "A member isn't told the directory exists",
+      "file": "apps/api/src/routes/members.hurl",
+      "line": 48,
+      "area": "@acme/api",
+      "from": "checkout",
+      "definition": "3f2a9c0d1e2b4a5c",
+      "world": "one-org",
+      "person": "member",
+      "service": "api",
+      "reachedBy": ["it is in @acme/api, which the change touches"]
+    }
+  ],
+  "refused": [],
+  "graph": null
+}

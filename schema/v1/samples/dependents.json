@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "dependents": {
+    "packages/ui/src/Badge.tsx": ["packages/ui/src/Badge.stories.tsx", "apps/web/src/Header.tsx"]
+  },
+  "unknown": ["README.md"]
+}

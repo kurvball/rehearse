@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "ok": true,
+  "manifest": "/work/acme/rehearse.yaml",
+  "checkout": "/work/acme",
+  "base": "main",
+  "services": 2,
+  "people": 2,
+  "worlds": 2,
+  "standins": 1,
+  "scenarios": { "piece": 12, "flow": 3, "call": 18, "file": 1 },
+  "refused": []
+}

@@ -1,0 +1,5 @@
+[
+  { "sku": "P-1", "name": "Pen", "price": 3.5, "quantity": 40 },
+  { "sku": "N-2", "name": "Notebook", "price": 12, "quantity": 15 },
+  { "sku": "I-3", "name": "Ink", "price": 7.25, "quantity": 8 }
+]

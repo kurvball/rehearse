@@ -1,0 +1,50 @@
+{
+  "projectId": "project-proposal-room",
+  "projectTitle": "Proposal room",
+  "baselineId": "baseline-7",
+  "documentId": "document-7",
+  "documentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "sourceDefinitionVersion": 7,
+  "createdAt": "2026-12-01T15:00:00.000Z",
+  "roles": [{ "id": "role-owner", "name": "Product owner" }],
+  "documents": [
+    {
+      "deliverableId": "deliverable-scope",
+      "versionId": "version-scope-3",
+      "versionOrdinal": 3,
+      "contentHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "approvedAt": "2026-12-01T14:00:00.000Z",
+      "approvedBy": "owner-1",
+      "title": "Approved scope",
+      "sections": [
+        {
+          "sectionId": "scope",
+          "content": {
+            "version": 2,
+            "blocks": [
+              { "kind": "heading", "level": 2, "text": "What the proposal room does" },
+              {
+                "kind": "paragraph",
+                "text": "A reviewer reads each proposed change beside the approved wording, then accepts or declines it."
+              },
+              {
+                "kind": "list",
+                "style": "ordered",
+                "items": ["Open the room", "Read the change", "Accept or decline"]
+              },
+              {
+                "kind": "table",
+                "columns": ["Owner", "Requirement"],
+                "rows": [
+                  ["Émilie", "Accept a change"],
+                  ["Alex", "Decline with a reason"]
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "references": []
+}

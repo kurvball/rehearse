@@ -1,0 +1,22 @@
+---
+// Starlight's site title, followed by the version this site documents, read from package.json at build.
+import Default from '@astrojs/starlight/components/SiteTitle.astro';
+import { Badge } from '@astrojs/starlight/components';
+import { version } from '../release';
+---
+
+<div class="titled sl-flex">
+  <Default><slot /></Default>
+  <Badge class="version" text={`v${version}`} title={`These docs are for Rehearse ${version}.`} />
+</div>
+
+<style>
+  .titled {
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .version {
+    white-space: nowrap;
+  }
+</style>

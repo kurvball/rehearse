@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "scenario": "packages/ui/src/Badge.stories.tsx#Primary",
+  "works": true,
+  "note": "Reads well in dark too.",
+  "world": null,
+  "person": null,
+  "mode": "diff",
+  "verdict": "said",
+  "base": "2d24f5e1aaaa0000000000000000000000000000",
+  "head": null,
+  "at": "2026-12-03T14:05:00.000Z"
+}

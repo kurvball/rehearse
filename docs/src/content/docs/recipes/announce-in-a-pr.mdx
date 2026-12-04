@@ -1,0 +1,45 @@
+---
+title: Announce a change in a pull request
+description: Commit an announcement with the change, so every comparison of the pull request, in CI or on a reviewer's machine, reads what it meant to change.
+type: recipe
+---
+
+Keep the announcement in the pull request, so its comparison tells what the change meant from what slipped.
+
+## Commit the announcement
+
+Write `announce.yaml` at the repository's root, beside the change. Each entry names a scenario by its id, or a glob
+over ids, and says why in one line.
+
+```yaml title="announce.yaml"
+changes:
+  - scenario: 'greeting.hurl#The greeting says hello'
+    why: The greeting is warmer.
+```
+
+Check it, then commit it with the change.
+
+```text title="Terminal"
+$ rehearse validate announce announce.yaml
+announce.yaml meets the announce schema.
+```
+
+## Compare with it
+
+Pass the file to every comparison of the pull request, including the one in CI.
+
+```text title="Terminal"
+$ rehearse compare --announce announce.yaml
+0 as on the base · 1 changed and said so (1 announced)
+
+changed and said so:
+  The greeting says hello  (greeting.hurl:2) — announced: The greeting is warmer.
+    $.text: "Hello" → "Hello, friend"
+
+1 id, time or opaque value was set aside before comparing.
+1 base observation came from the cache (63e7527b08a5).
+```
+
+The greeting changed and said so, and the comparison exits 0. Rehearse's default, `.rehearse/announce.yaml`, sits in
+a folder git ignores, so it never reaches the pull request: commit the file elsewhere. Delete it once the change
+merges. [Announce what a change changes](/guides/announce/) says what else an announcement shows.

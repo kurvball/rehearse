@@ -1,0 +1,7 @@
+name: The weekly stock report lists every item with its price
+input:
+  file: stock.json
+run: node packages/report/report.mjs {{input}} {{output}}/weekly.csv
+output:
+  file: weekly.csv
+  layout: csv

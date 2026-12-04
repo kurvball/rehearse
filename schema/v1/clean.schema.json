@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rehearse.kurvball.ca/schema/v1/clean.schema.json",
+  "title": "Rehearse v1: rehearse clean --json",
+  "description": "What rehearse clean removed.",
+  "type": "object",
+  "required": ["v", "removed"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "removed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

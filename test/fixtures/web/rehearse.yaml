@@ -1,0 +1,31 @@
+checkout: .
+services:
+  web:
+    up: node server.mjs --port {{port}}
+    port: auto
+    ready: http://127.0.0.1:{{port}}/
+  desk:
+    up: node fake-drive.mjs start --scenario {{world}}
+    down: node fake-drive.mjs stop
+    ready: { command: node fake-drive.mjs snapshot }
+    isolate: { env: FAKE_DRIVE_DIR }
+    drive: node fake-drive.mjs
+signIn: node people.mjs
+people:
+  owner:
+    default: true
+    browser: { headers: { Authorization: 'Bearer {{token}}' } }
+  clerk:
+    browser:
+      steps:
+        - click: Sign in
+          role: link
+        - fill: Name
+          with: the clerk
+        - click: Sign in
+          role: button
+worlds:
+  quiet: { default: true }
+defaults: { service: web }
+scenarios:
+  flows: ['flows/*.flow.yaml', 'flows/*.reach.ts']

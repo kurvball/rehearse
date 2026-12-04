@@ -1,0 +1,5 @@
+changes:
+  - scenario: 'apps/api/src/routes/members.hurl#A creator is told they may not see the directory'
+    why: A creator now gets 403 forbidden instead of the concealed 404.
+  - scenario: 'packages/ui/src/Badge.stories.tsx#*'
+    why: Badges use the new colour tokens.

@@ -1,0 +1,55 @@
+---
+title: Agent skill
+description: Install the agent skill that teaches an agent Rehearse's commands, scenario formats and verdicts, and find the site's llms.txt.
+type: guide
+---
+
+Rehearse ships an agent skill, and this site serves an `llms.txt`. Give either to an agent working in a repository with
+a `rehearse.yaml`, and it knows how to look, write scenarios, compare, announce, drive and show a person.
+
+## Install the skill
+
+The skill is one file, `skill/rehearse/SKILL.md`, in the package and in Rehearse's repository. Copy it into the place
+your agent reads skills from. For Claude Code, that is `.claude/skills/rehearse/SKILL.md` in the repository, or
+`~/.claude/skills/rehearse/SKILL.md` for every repository.
+
+The following copies it from the package installed in the repository.
+
+```sh title="Terminal"
+mkdir -p .claude/skills/rehearse
+cp node_modules/@kurvball/rehearse/skill/rehearse/SKILL.md .claude/skills/rehearse/SKILL.md
+```
+
+Its description tells the agent when to use it: in a repository with a `rehearse.yaml`, or when asked to try,
+compare, prove or check a change, write scenarios, or drive the running product.
+
+## See what it teaches
+
+The skill walks an agent through seven steps:
+
+1. **Look first:** `rehearse check`, `list`, `services`, `people`, `worlds`, each with `--json`.
+2. **Find what a change reaches:** `rehearse list --affected`.
+3. **Write a scenario** of each kind, beside what it tries.
+4. **Run one, then compare,** and read each verdict: what to do about `unsaid` and `fails`, and when `failsOnBase`
+   means it isn't the change's doing.
+5. **Announce** what the change meant to change, in `.rehearse/announce.yaml`.
+6. **Drive** the product one step at a time with `rehearse drive`.
+7. **Show a person** with `rehearse open`.
+
+It adds three rules: never print a token from `rehearse people --json`; run one comparison at a time; stop what you
+start.
+
+## Point an agent at llms.txt
+
+This site's [`llms.txt`](/llms.txt) is built from its pages at every docs build: a summary of Rehearse and a link to
+every page, grouped as the sidebar groups them. [`llms-full.txt`](/llms-full.txt) holds every page in full, and
+[`llms-small.txt`](/llms-small.txt) a shorter version. Point an agent at them when it can read a link but not load a
+skill.
+
+The package also ships its own `llms.txt`, at its root, for an agent working offline: the commands, the schemas, the
+kinds and the verdicts, each in a line or two.
+
+## Read the skill in full
+
+The skill's text is kept in the repository, at `skill/rehearse/SKILL.md`, and this site serves a copy taken at every
+build: [`SKILL.md`](/SKILL.md). This page doesn't repeat it, so the two can't drift apart.

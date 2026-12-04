@@ -1,0 +1,16 @@
+dist
+node_modules
+pnpm-lock.yaml
+docs/.astro
+docs/dist
+.rehearse
+test/fixtures/**/*.hurl
+*.hurl
+CHANGELOG.md
+
+# Written by ashlar onboard, which checks it is current: never reformat it.
+docs/onboarding/
+
+# Written by docs/scripts/generate.ts at every docs build, and ignored by git.
+docs/src/content/docs/reference/cli.mdx
+docs/src/content/docs/reference/json.mdx

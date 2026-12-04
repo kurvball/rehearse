@@ -1,0 +1,10 @@
+# What the head announces it changes: one line each, saying why.
+changes:
+  - scenario: "apps/api/src/routes/v1/organization-members.hurl#A creator isn't told the directory exists"
+    why: Someone who isn't an administrator is now told plainly that they may not see the directory (403).
+  - scenario: "apps/api/src/routes/v1/organization-members.hurl#A member isn't told the directory exists"
+    why: Same change, for a member.
+  - scenario: 'apps/desktop/src/stories/auth-components-password-field.stories.tsx#*'
+    why: The password field's hint is now a note, so a screen reader reads it as one.
+  - scenario: 'apps/desktop/src/stories/auth-password.flow.yaml'
+    why: The password field's hint is now a note, so a screen reader reads it as one.

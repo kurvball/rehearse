@@ -1,0 +1,20 @@
+{
+  "name": "rehearse-docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "generate": "node scripts/generate.ts",
+    "dev": "node scripts/sync.mjs && node scripts/generate.ts && astro dev",
+    "build": "node scripts/build.mjs",
+    "check-links": "node scripts/check-links.mjs",
+    "since": "node scripts/since.ts",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.2",
+    "astro": "7.4.14",
+    "starlight-llms-txt": "0.12.0"
+  }
+}

@@ -1,0 +1,11 @@
+export { changedFiles, compare, type CompareOptions, type Compared, type Comparison } from './compare.ts';
+export { clip, jsonDifferences, lineHunks, textDifferences, type Difference } from './diff.ts';
+export {
+  noCounts,
+  noRules,
+  setAsideJson,
+  setAsideText,
+  type Counts as AsideCounts,
+  type Rules,
+} from './setaside.ts';
+export { lineOf, verdictOf, type Counts } from './verdict.ts';

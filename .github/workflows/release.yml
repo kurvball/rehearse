@@ -1,0 +1,76 @@
+name: Release
+
+# On every push to main or a release/* branch: while changesets wait in .changeset/, open or update the Version
+# Packages pull request; once it is merged, tag vX.Y.Z and create the GitHub Release with the packed tarball.
+# npm and the docs on GitHub Pages are written here and off until their repository variables say otherwise.
+# RELEASING.md says how it all goes.
+
+on:
+  push:
+    branches: [main, 'release/*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Version Packages PR, or release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Open the Version Packages PR, or tag and release what it merged
+        id: changesets
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          version-script: pnpm release:version
+          publish-script: pnpm release:publish
+          create-github-releases: false
+          push-git-tags: false
+          commit-message: Version Packages (${{ github.ref_name }})
+          pr-title: Version Packages (${{ github.ref_name }})
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          RELEASE_MAIN_BRANCH: ${{ github.event.repository.default_branch }}
+      - name: The version this commit holds
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Run CI on the Version Packages PR
+        if: steps.changesets.outputs.pr-number != ''
+        run: gh workflow run ci.yml --ref "changeset-release/${{ github.ref_name }}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docs:
+    name: Docs
+    needs: release
+    if: needs.release.outputs.published == 'true' && github.ref_name == github.event.repository.default_branch && vars.DOCS_PAGES == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs.yml
+    with:
+      ref: v${{ needs.release.outputs.version }}

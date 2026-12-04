@@ -1,0 +1,49 @@
+name: Something doesn't work
+description: Rehearse did something you didn't expect. For a question or an idea, use Discussions.
+labels: [needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Write it in your own words, as [AI_POLICY.md](https://github.com/kurvball/rehearse/blob/main/AI_POLICY.md) asks, and remove any token or secret from what you paste. A security problem goes through [SECURITY.md](https://github.com/kurvball/rehearse/blob/main/SECURITY.md), never here.
+  - type: textarea
+    id: ran
+    attributes:
+      label: What you ran
+      description: The command, and the part of `rehearse.yaml` or the scenario it used.
+      render: bash
+      placeholder: rehearse compare --base main --json
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: The output, with `--json` if you can.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rehearse version
+      description: What `rehearse --version` prints.
+      placeholder: '1.1.0'
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node version
+      description: What `node --version` prints.
+      placeholder: v24.11.0
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 26, Ubuntu 26.04, Windows 11

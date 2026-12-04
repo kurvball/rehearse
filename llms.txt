@@ -1,0 +1,46 @@
+# Rehearse
+
+> Rehearse sits beside any repository so agents and people can rehearse a change before it ships: bring the product up, sign in as named people, start from named worlds with stand-ins for what can't run, run scenarios on a baseline and on the head, compare them, and try any scenario on one page, the stage. Every command takes --json and prints one object described by a JSON Schema in schema/v1/. A repository declares what it has in rehearse.yaml; every block is optional.
+
+## Commands
+
+- `rehearse init`: writes a starter rehearse.yaml, every block commented.
+- `rehearse check [--json]`: reads the manifest and every scenario file; says what it can't read and where (schema check).
+- `rehearse services | people | worlds [--json]`: what can come up; who you can sign in as (people: the sign-in shape {name: {token, …}}, everyone described in about; tokens only with --json); the named starting states.
+- `rehearse list [--affected <file>… | --since <ref>] [--json]`: the scenarios, or those a change reaches, each with reachedBy (schema list).
+- `rehearse up [<service>…] [--world] [--real <stand-in>]` and `rehearse down [--all]`: services left running with a world built on them (schema up).
+- `rehearse run <scenario> [--on <checkout|ref>] [--world] [--as <person>] [--real <stand-in>] [--keep] --json`: one observation (schema observation).
+- `rehearse compare [<id or glob>…] [--affected] [--base <ref|./folder>] [--head <ref|./folder>] [--announce <file>] [--said <id>]… [--world] [--as] [--real] [--fresh] --json`: a verdict per scenario (schema comparison). Exit 0 when both sides came up and nothing fails on the head or changed without saying so.
+- `rehearse drive start [--service <name> | --piece <id>] [--world] [--as <person>] [--scheme light|dark]` (or DRIVE_SCHEME), then `rehearse drive click --name <name> [--role <role>] | fill --name <name> --with <text> | type <text> | key <key> | snapshot [--name <name> [--role <role>]] | screenshot <file.png> | stop`, each with --json: the drive result shape {ok, command, ms, file, tree} plus v and driver (schema drive). Exit 0 done, 1 failed, 2 usage.
+- `rehearse stage [--base] [--head] [--port]`: the stage on 127.0.0.1 (default port 4400): every scenario in Base, Head and Diff, with Works, Doesn't and a note (kept in .rehearse/tries.jsonl, schema try).
+- `rehearse open <scenario> [--json]`: the stage's address for a scenario (schema open), starting the stage if none runs.
+- `rehearse clean [--all]`: removes old base checkouts, runs and comparisons (schema clean).
+- `rehearse validate <schema> [file]`: checks a JSON or YAML file, or stdin, against a v1 schema (schema validate).
+
+## Kinds
+
+- piece: Storybook CSF beside the component. Id `<file>#<Export>`. Rendered in the package's own Vite and React with the preview; Storybook hooks and storybook/test are shimmed; play is not run. Observed: accessibility tree, errors, axe violations (screenshot kept as an artifact).
+- flow: `*.flow.yaml` (name, service or piece, start, world, person, steps) or a reach module `export default {name, steps}` read as data. Steps: `{click: name, role?}`, `{fill: name, with: text}`, `{type: text}`, `{key: Enter}`, `{snapshot: name, role?}`. Observed: the tree after each step. A service with `drive:` is driven through its own driver.
+- call: Hurl's plain part. Each call is a scenario named by the comment above it: `<file>#<name>`. `Authorization: Bearer {{person}}` sends as that person; none is nobody. `{{api}}` is the calls service's URL.
+- file: `*.rehearse.yaml` with input (file, or a command writing {{input}}), run (writing into {{output}}), output (file, layout csv|tsv|json|lines|fixed|zip; zip entries by glob: csv|tsv|json|lines|zip|skip).
+
+## Verdicts
+
+- same: as on the base. said: changed and said so (announced, or its own definition edited; announced wins). unsaid: changed without saying so. new: not on the base. fails: fails on the head (failsOnBase: it fails on the base too, so not this change's doing).
+- Ids, times and opaque tokens are set aside before comparing; arrays keep their order unless a scenario says unordered; a comparison counts what it set aside.
+- A change announces what it expects to change in .rehearse/announce.yaml beside rehearse.yaml (schema announce): changes: [{scenario: <id or glob>, why: <one line>}].
+- The base's observations are cached by commit under .rehearse/cache, so each base commit runs once; scenarios that share services in a world are cached and run as a group; --fresh runs again.
+
+## Schemas (schema/v1/)
+
+- manifest.schema.json: rehearse.yaml. flow.schema.json: *.flow.yaml. file-scenario.schema.json: *.rehearse.yaml. announce.schema.json: announcements.
+- check, init, services, people, worlds, list, up, observation, comparison, drive, open, try, clean, validate, error: one per command's --json output, each with a sample in schema/v1/samples/.
+- dependents.schema.json: what Rehearse reads from an import graph (`ashlar dependents <files> --json`, or the manifest's affected.graph).
+- Within v1 an output only gains optional fields, and open string fields may gain values: readers ignore what they don't know.
+
+## Optional
+
+- skill/rehearse/SKILL.md: the agent skill.
+- docs/: the documentation site (Astro Starlight).
+- examples/kurvball/: Rehearse on Kurvball (https://www.kurvball.ca), from a scratch clone.
+- docs/plans/v1.md: the decisions v1 rests on.

@@ -1,0 +1,110 @@
+import path from 'node:path';
+import type { Command } from './command.ts';
+import { checkoutOf, manifestOf, said } from './command.ts';
+import { many, one } from '../args.ts';
+import { compare as compareSides, type Comparison } from '../compare/index.ts';
+
+const VERDICT_WORDS = {
+  fails: 'fails on the head',
+  new: 'new',
+  unsaid: 'changed without saying so',
+  said: 'changed and said so',
+  same: 'as on the base',
+} as const;
+
+export function comparisonText(c: Comparison): string {
+  const lines = [c.line];
+  if (!c.base.ok) return `${lines.join('\n')}\n`;
+  for (const verdict of ['unsaid', 'fails', 'said', 'new'] as const) {
+    const these = c.scenarios.filter((s) => s.verdict === verdict);
+    if (!these.length) continue;
+    lines.push('', `${VERDICT_WORDS[verdict]}:`);
+    for (const s of these) {
+      const where = `${s.scenario.file}${s.scenario.line ? `:${s.scenario.line}` : ''}`;
+      lines.push(
+        `  ${s.scenario.name}  (${where})${s.said === 'announced' && s.why ? ` — announced: ${s.why}` : s.said === 'edited' ? ' — its definition was edited' : ''}`,
+      );
+      for (const d of s.differences.slice(0, 4))
+        lines.push(`    ${d.path}: ${d.base} → ${d.head}${d.count > 1 ? `  (${d.count} places)` : ''}`);
+      if (s.differences.length > 4) lines.push(`    … ${s.differences.length - 4} more`);
+      if (verdict === 'fails') {
+        if (s.failsOnBase) lines.push("    fails on the base too: not this change's doing");
+        for (const f of s.failures.slice(0, 4))
+          lines.push(
+            `    ${f.line ? `line ${f.line}: ` : f.step ? `step ${f.step}: ` : ''}${f.text} · expected ${f.expected ?? '—'}, got ${f.got ?? '—'}`,
+          );
+      }
+    }
+  }
+  if (c.byChange.length) {
+    lines.push('', 'unannounced, by what changed:');
+    for (const b of c.byChange)
+      lines.push(`  ${b.path} — in ${b.scenarios.length} scenario${b.scenarios.length === 1 ? '' : 's'}`);
+  }
+  if (c.gone.length) lines.push('', 'gone from the head:', ...c.gone.map((g) => `  ${g.name}  (${g.file})`));
+  if (c.notRun.length)
+    lines.push(
+      '',
+      'not run:',
+      ...c.notRun.map((n) => `  ${n.scenario.name} on the ${n.side} (${n.step}): ${n.says}`),
+    );
+  if (c.announcedUnchanged.length)
+    lines.push(
+      '',
+      'announced, but as on the base:',
+      ...c.announcedUnchanged.map((a) => `  ${a.scenario} — ${a.why}`),
+    );
+  if (c.refused.length)
+    lines.push(
+      '',
+      'not read:',
+      ...c.refused.map((r) => `  ${r.file}${r.line ? `:${r.line}` : ''} (${r.side}): ${r.says}`),
+    );
+  const aside = c.scenarios.reduce(
+    (n, s) => n + Object.values(s.setAside).reduce((a, b) => a + (b ?? 0), 0),
+    0,
+  );
+  if (aside)
+    lines.push(
+      '',
+      `${aside} ${aside === 1 ? 'id, time or opaque value was' : 'ids, times and opaque values were'} set aside before comparing.`,
+    );
+  if (c.standins.length)
+    lines.push(
+      `Stand-ins: ${c.standins.map((s) => `${s.name}${s.real ? ' (real)' : ` (${s.fidelity}, for ${s.replaces})`}`).join(', ')}.`,
+    );
+  if (c.base.cached)
+    lines.push(
+      `${c.base.cached} base observation${c.base.cached === 1 ? '' : 's'} came from the cache (${c.base.checkout.commit?.slice(0, 12)}).`,
+    );
+  return `${lines.join('\n')}\n`;
+}
+
+export const compare: Command = {
+  name: 'compare',
+  summary: 'Runs scenarios on the base and on the head, compares them, and sorts each into a verdict.',
+  usage:
+    "rehearse compare [<scenario>…] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--announce <file>] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--json]\n\nThe base defaults to the manifest's base branch; the head to this checkout as it is now.\nScenario ids may be globs: 'apps/api/**'. It exits 0 when nothing fails on the head or changed without saying so.",
+  spec: { valued: ['base', 'head', 'announce', 'said', 'world', 'as', 'real'], bare: ['affected', 'fresh'] },
+  async run(args, ctx) {
+    const m = manifestOf(ctx);
+    const repo = checkoutOf(m, null, ctx.cwd);
+    const announce = one(args, 'announce');
+    const c = await compareSides(m, {
+      repo,
+      cwd: ctx.cwd,
+      head: one(args, 'head'),
+      base: one(args, 'base'),
+      ids: args.positional,
+      affected: args.flags.has('affected'),
+      announce: announce ? path.resolve(ctx.cwd, announce) : null,
+      said: many(args, 'said'),
+      fresh: args.flags.has('fresh'),
+      world: one(args, 'world'),
+      as: one(args, 'as'),
+      real: new Set(many(args, 'real')),
+      progress: ctx.progress,
+    });
+    return said(c, comparisonText(c), c.ok ? 0 : 1);
+  },
+};

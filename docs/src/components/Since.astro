@@ -1,0 +1,26 @@
+---
+// "Added in" on a reference entry: <Since v="1.1.0" />, or <Since v="unreleased" /> for an entry no release holds
+// yet. Releasing fills in "unreleased" (docs/scripts/since.ts). A stand-in for the shared Since component Ashlar is
+// writing: swap the import for that one when it lands, the props stay the same.
+import { Badge } from '@astrojs/starlight/components';
+
+interface Props {
+  v: string;
+}
+
+const { v } = Astro.props;
+const unreleased = v === 'unreleased';
+---
+
+<Badge
+  class="since"
+  text={unreleased ? 'Added in: unreleased' : `Added in: v${v}`}
+  variant={unreleased ? 'caution' : 'note'}
+  size="small"
+/>
+
+<style>
+  .since {
+    white-space: nowrap;
+  }
+</style>

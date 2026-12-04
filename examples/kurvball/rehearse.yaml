@@ -1,0 +1,55 @@
+# Kurvball on Rehearse. Kurvball keeps no rehearse.yaml yet, so this one sits outside it and runs over a scratch
+# clone at .scratch/kurvball, which prove.sh makes. The files Kurvball would commit to adopt Rehearse are in adopt/,
+# at the paths they would take; prove.sh commits them on the clone's main, never pushed.
+version: 1
+base: main
+checkout: .scratch/kurvball
+prepare: pnpm install --frozen-lockfile
+
+services:
+  api:
+    describe: Kurvball's real API (routes, schemas, JWT verifier) on its in-memory test runtime, without Docker
+    up: node --conditions=development --import tsx rehearse/serve.ts
+    cwd: apps/api
+    port: auto
+    env: { STANDIN_PORT: '{{port}}', STANDIN_STATE: 'rehearse/state-{{port}}' }
+    ready: http://127.0.0.1:{{port}}/livez
+    timeout: 90
+
+# The stand-in writes its people and its signing key; sign-in.mjs signs a token for each.
+signIn:
+  command: node apps/api/rehearse/sign-in.mjs apps/api/rehearse/state-{{api_port}}/people.json
+  service: api
+
+people:
+  owner:
+    describe: The organization's owner, an administrator and a creator
+    default: true
+  administrator: { describe: An administrator who doesn't create }
+  creator: { describe: 'A creator, without administration' }
+  member: { describe: 'A member, with no capability' }
+
+worlds:
+  seeded:
+    describe: The seed's organization and its four people, as the stand-in holds them
+    default: true
+
+standins:
+  identity:
+    replaces: GoTrue, and Postgres's identity tables
+    by: apps/api/rehearse/serve.ts (a signing key made at start, the seed's four people, activated)
+    services: [api]
+  directory:
+    replaces: Postgres's member directory and profiles
+    by: apps/api/rehearse/serve.ts (in memory)
+    services: [api]
+
+scenarios:
+  pieces:
+    paths: ['apps/desktop/src/stories/auth-components-*.stories.tsx']
+    preview: .storybook/preview.ts
+  flows: ['apps/desktop/src/stories/*.flow.yaml']
+  calls:
+    paths: ['apps/api/src/routes/v1/*.hurl']
+    service: api
+  files: ['packages/modules/handoff/rehearse/*.rehearse.yaml']

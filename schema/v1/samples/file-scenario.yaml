@@ -1,0 +1,13 @@
+name: A weekly batch of orders becomes one export file
+world: one-shop
+input:
+  command: node scripts/make-orders.mjs --config {{here}}/weekly.json --out {{input}}
+run: poetry run export --in {{input}} --out {{output}}
+output:
+  file: export.txt
+  layout: fixed
+  columns:
+    - { name: customer, start: 1, width: 10 }
+    - { name: item_quantity, start: 11, width: 6 }
+setAside:
+  columns: [batch_id]

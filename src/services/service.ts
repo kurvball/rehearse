@@ -1,0 +1,356 @@
+import { spawn } from 'node:child_process';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { connect, createServer } from 'node:net';
+import path from 'node:path';
+import { RehearseError } from '../errors.ts';
+import { sh, tail } from '../exec.ts';
+import { fill, fillEnv, type Manifest, type Service, type Standin } from '../manifest/index.ts';
+import { alive, checkoutKey, forget, remember, runningServices, stateDir, type Running } from './registry.ts';
+
+const POLL_MS = 250;
+const STOP_MS = 5_000;
+
+export function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.unref();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+const portTaken = (port: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    const socket = connect({ port, host: '127.0.0.1' });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => resolve(false));
+  });
+
+export function standinsFor(
+  m: Manifest,
+  service: string,
+  real: ReadonlySet<string>,
+): { standin: Standin; real: boolean }[] {
+  for (const name of real)
+    if (!m.standins[name])
+      throw new RehearseError('usage', `There is no stand-in “${name}” to replace with the real one.`, {
+        exit: 2,
+      });
+  return Object.values(m.standins)
+    .filter((s) => s.services === null || s.services.includes(service))
+    .map((standin) => {
+      const isReal = real.has(standin.name);
+      if (isReal && standin.real === null)
+        throw new RehearseError(
+          'no_real',
+          `The stand-in ${standin.name} has no real one to choose locally: its manifest entry names no \`real\`.`,
+        );
+      return { standin, real: isReal };
+    });
+}
+
+export interface UpOptions {
+  world: string | null;
+  real: ReadonlySet<string>;
+  vars: Record<string, string>;
+  progress?: (line: string) => void;
+}
+
+const logDir = (m: Manifest) => path.join(stateDir(m.dir), 'logs');
+
+export const logOf = (m: Manifest, name: string, checkout: string): string =>
+  path.join(logDir(m), `${name}@${checkoutKey(checkout)}.log`);
+
+function signalledIfStillThere(pid: number, signal: NodeJS.Signals): boolean {
+  try {
+    process.kill(pid, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function killGroup(pid: number, signal: NodeJS.Signals): void {
+  if (!signalledIfStillThere(-pid, signal)) signalledIfStillThere(pid, signal);
+}
+
+async function readyNow(
+  ready: Service['ready'],
+  vars: Record<string, string>,
+  env: Record<string, string>,
+  cwd: string,
+  log: string,
+  port: number | null,
+): Promise<boolean> {
+  if (ready === null) return port === null ? true : portTaken(port);
+  if ('http' in ready) {
+    try {
+      const r = await fetch(fill(ready.http, vars), {
+        signal: AbortSignal.timeout(2_000),
+        redirect: 'manual',
+      });
+      await r.body?.cancel();
+      return r.status < 500;
+    } catch {
+      return false;
+    }
+  }
+  if ('command' in ready)
+    return (await sh(fill(ready.command, vars), { cwd, env, timeoutMs: 15_000 })).code === 0;
+  try {
+    return new RegExp(ready.log).test(readFileSync(log, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+export async function liveServices(m: Manifest, checkout: string | null = null): Promise<Running[]> {
+  const out: Running[] = [];
+  for (const r of runningServices(m.dir)) {
+    if (checkout !== null && path.resolve(r.checkout) !== path.resolve(checkout)) continue;
+    if (alive(r.pid)) {
+      out.push(r);
+      continue;
+    }
+    const s = m.services[r.name];
+    const vars = readyVarsOf(m, r);
+    const answers = s?.ready
+      ? await readyNow(
+          s.ready,
+          vars,
+          r.env ?? {},
+          s.cwd ? path.resolve(r.checkout, s.cwd) : r.checkout,
+          '',
+          r.port,
+        )
+      : r.port !== null
+        ? await portTaken(r.port)
+        : false;
+    if (answers) out.push(r);
+    else forget(m.dir, r.name, r.checkout);
+  }
+  return out;
+}
+
+export const restartable = (r: Running): boolean => !!(r.up && r.down && r.daemon);
+
+function readyVarsOf(m: Manifest, r: Running): Record<string, string> {
+  return {
+    checkout: r.checkout,
+    manifest: m.dir,
+    ...(r.scratch && { scratch: r.scratch }),
+    ...(r.world && { world: r.world }),
+    ...(r.port !== null && { port: String(r.port) }),
+    ...(r.url && { url: r.url }),
+  };
+}
+
+export async function restart(m: Manifest, r: Running): Promise<string | null> {
+  const s = m.services[r.name];
+  if (!s || !restartable(r)) return null;
+  const cwd = s.cwd ? path.resolve(r.checkout, s.cwd) : r.checkout;
+  const env = r.env ?? {};
+  await sh(r.down!, { cwd, env, timeoutMs: 60_000 });
+  const up = await sh(r.up!, { cwd, env, timeoutMs: s.timeoutMs });
+  const upSaidThisTime = logOf(m, s.name, r.checkout);
+  writeFileSync(upSaidThisTime, `${up.stdout}${up.stderr}`);
+  if (up.code !== 0)
+    return `${s.name} didn't come up again (exit ${up.code}): ${tail(up.stderr || up.stdout)}`;
+  const vars = readyVarsOf(m, r);
+  const begun = Date.now();
+  while (!(await readyNow(s.ready, vars, env, cwd, upSaidThisTime, r.port))) {
+    if (Date.now() - begun > s.timeoutMs)
+      return `${s.name} wasn't ready again after ${Math.round(s.timeoutMs / 1000)} seconds.`;
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+  return null;
+}
+
+const startedHereNotHandedOver = new Map<string, { m: Manifest; r: Running }>();
+const keyOf = (r: Running) => `${r.name}@${path.resolve(r.checkout)}`;
+
+export const release = (r: Running): boolean => startedHereNotHandedOver.delete(keyOf(r));
+
+export async function downStartedHere(): Promise<void> {
+  for (const { m, r } of [...startedHereNotHandedOver.values()].toReversed())
+    await bringDown(m, r).catch(() => undefined);
+}
+
+export async function bringUp(
+  m: Manifest,
+  s: Service,
+  checkout: string,
+  options: UpOptions,
+): Promise<Running> {
+  const already = runningServices(m.dir).find(
+    (r) => r.name === s.name && path.resolve(r.checkout) === path.resolve(checkout),
+  );
+  if (already) {
+    if (alive(already.pid) || !s.ready) return already;
+    if (
+      await readyNow(
+        s.ready,
+        {
+          ...(already.url && { url: already.url }),
+          ...(already.port !== null && { port: String(already.port) }),
+        },
+        already.env ?? {},
+        s.cwd ? path.resolve(checkout, s.cwd) : checkout,
+        '',
+        already.port,
+      )
+    )
+      return already;
+    forget(m.dir, already.name, already.checkout);
+  }
+  let port: number | null = null;
+  if (s.port === 'auto') port = await freePort();
+  else if (typeof s.port === 'number') {
+    port = s.port;
+    if (await portTaken(port))
+      throw new RehearseError(
+        'service',
+        `${s.name} listens on port ${port}, and something already answers there. Stop it, or give the service port: auto.`,
+      );
+  }
+  const standins = standinsFor(m, s.name, options.real);
+  const cwd = s.cwd ? path.resolve(checkout, s.cwd) : checkout;
+  if (!existsSync(cwd)) throw new RehearseError('service', `${s.name} runs in ${cwd}, which isn't there.`);
+  mkdirSync(path.join(stateDir(m.dir), 'scratch'), { recursive: true });
+  const scratch = mkdtempSync(path.join(stateDir(m.dir), 'scratch', `${s.name}-${checkoutKey(checkout)}-`));
+  const vars: Record<string, string> = {
+    ...options.vars,
+    checkout,
+    manifest: m.dir,
+    scratch,
+    ...(options.world !== null && { world: options.world }),
+    ...(port !== null && { port: String(port) }),
+  };
+  const url = s.url === null ? null : fill(s.url, vars);
+  if (url !== null) vars.url = url;
+  const env: Record<string, string> = {
+    ...fillEnv(s.env, vars),
+    ...Object.assign(
+      {},
+      ...standins.map(({ standin, real }) => fillEnv(real ? standin.real!.env : standin.env, vars)),
+    ),
+    ...(s.isolate && { [s.isolate.env]: scratch }),
+    ...(port !== null && { PORT: String(port) }),
+    REHEARSE_SCRATCH: scratch,
+  };
+  mkdirSync(logDir(m), { recursive: true });
+  const log = logOf(m, s.name, checkout);
+  const out = openSync(log, 'w');
+  const command = fill(s.up, vars);
+  options.progress?.(`Bringing ${s.name} up in ${checkout}: ${command}`);
+  const child = spawn('/bin/sh', ['-c', command], {
+    cwd,
+    env: { ...process.env, ...env },
+    stdio: ['ignore', out, out],
+    detached: true,
+  });
+  closeSync(out);
+  let exited: number | null | undefined;
+  child.on('exit', (code) => (exited = code));
+  child.on('error', () => (exited = 127));
+  child.unref();
+  const pid = child.pid;
+  if (pid === undefined) {
+    rmSync(scratch, { recursive: true, force: true });
+    throw new RehearseError('service', `${s.name} didn't start: \`${command}\`.`);
+  }
+  const running: Running = {
+    name: s.name,
+    checkout,
+    pid,
+    port,
+    url,
+    since: new Date().toISOString(),
+    down: s.down === null ? null : fill(s.down, vars),
+    scratch,
+    standins: standins.map(({ standin, real }) => (real ? `${standin.name}:real` : standin.name)),
+    up: command,
+    env,
+    world: options.world,
+    starting: true,
+  };
+  remember(m.dir, running);
+  startedHereNotHandedOver.set(keyOf(running), { m, r: running });
+  const begun = Date.now();
+  const said = () => tail(readFileSync(log, 'utf8'), 4);
+  const giveUp = async (why: string): Promise<never> => {
+    await bringDown(m, running);
+    throw new RehearseError('service', why);
+  };
+  for (;;) {
+    if (exited !== undefined && exited !== 0)
+      return giveUp(
+        `${s.name} stopped before it was ready (exit ${exited}): ${said() || 'it said nothing'}. Its log: ${log}`,
+      );
+    if (await readyNow(s.ready, vars, env, cwd, log, port)) break;
+    if (Date.now() - begun > s.timeoutMs)
+      return giveUp(
+        `${s.name} wasn't ready after ${Math.round(s.timeoutMs / 1000)} seconds. ${said() ? `It last said: ${said()}. ` : ''}Its log: ${log}`,
+      );
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+  running.starting = false;
+  running.daemon = exited === 0;
+  remember(m.dir, running);
+  options.progress?.(`${s.name} is ready${url ? ` at ${url}` : ''} (${Date.now() - begun} ms).`);
+  return running;
+}
+
+export async function bringDown(m: Manifest, r: Running, progress?: (line: string) => void): Promise<void> {
+  if (r.down) {
+    const s = m.services[r.name];
+    const cwd = s?.cwd ? path.resolve(r.checkout, s.cwd) : r.checkout;
+    await sh(r.down, {
+      cwd,
+      timeoutMs: 30_000,
+      env: r.env ?? (r.scratch && s?.isolate ? { [s.isolate.env]: r.scratch } : {}),
+    });
+  }
+  killGroup(r.pid, 'SIGTERM');
+  const begun = Date.now();
+  while (alive(r.pid) && Date.now() - begun < STOP_MS)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  if (alive(r.pid)) killGroup(r.pid, 'SIGKILL');
+  if (r.scratch) rmSync(r.scratch, { recursive: true, force: true });
+  forget(m.dir, r.name, r.checkout);
+  startedHereNotHandedOver.delete(keyOf(r));
+  progress?.(`${r.name} is down (${r.checkout}).`);
+}
+
+export async function makeRoom(
+  m: Manifest,
+  checkout: string,
+  progress?: (line: string) => void,
+): Promise<void> {
+  const others = runningServices(m.dir).filter((r) => path.resolve(r.checkout) !== path.resolve(checkout));
+  const sets = [...new Set(others.map((r) => path.resolve(r.checkout)))];
+  const over = sets.length + 1 - m.budget.services;
+  if (over <= 0) return;
+  for (const set of sets.slice(0, over)) {
+    progress?.(
+      `The budget allows ${m.budget.services} set${m.budget.services === 1 ? '' : 's'} of services at once: stopping those in ${set}.`,
+    );
+    for (const r of others.filter((x) => path.resolve(x.checkout) === set)) await bringDown(m, r, progress);
+  }
+}

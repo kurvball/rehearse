@@ -1,0 +1,83 @@
+{
+  "v": 1,
+  "ok": false,
+  "base": {
+    "checkout": {
+      "path": "/work/acme/.rehearse/checkouts/2d24f5e1",
+      "ref": "main",
+      "commit": "2d24f5e1aaaa0000000000000000000000000000",
+      "dirty": false
+    },
+    "ok": true,
+    "step": null,
+    "says": null,
+    "cached": 17
+  },
+  "head": {
+    "checkout": {
+      "path": "/work/acme",
+      "ref": null,
+      "commit": "b4a57d57d0000000000000000000000000000000",
+      "dirty": true
+    },
+    "ok": true,
+    "step": null,
+    "says": null,
+    "cached": 0
+  },
+  "line": "11 as on the base · 1 new · 1 changed and said so · 4 changed without saying so · 1 fails on the head",
+  "counts": {
+    "same": 11,
+    "said": 1,
+    "announced": 1,
+    "edited": 0,
+    "unsaid": 4,
+    "new": 1,
+    "fails": 1,
+    "failsOnBoth": 0,
+    "gone": 0,
+    "notRun": 0
+  },
+  "scenarios": [
+    {
+      "scenario": {
+        "id": "apps/api/src/routes/members.hurl#The owner sees every member",
+        "kind": "call",
+        "name": "The owner sees every member",
+        "file": "apps/api/src/routes/members.hurl",
+        "line": 6,
+        "area": "@acme/api",
+        "from": "checkout",
+        "definition": "aa11"
+      },
+      "verdict": "unsaid",
+      "changed": true,
+      "said": null,
+      "why": null,
+      "failsOnBase": false,
+      "failsOnHead": false,
+      "differences": [
+        {
+          "path": "$.items[*].activeCapabilityCodes",
+          "base": "[\"identity.account_state.manage\",…",
+          "head": "[]",
+          "count": 4
+        }
+      ],
+      "setAside": { "ids": 6, "times": 2 },
+      "cached": true,
+      "edited": false
+    }
+  ],
+  "gone": [],
+  "announcedUnchanged": [],
+  "byChange": [
+    {
+      "path": "$.items[*].activeCapabilityCodes",
+      "scenarios": ["apps/api/src/routes/members.hurl#The owner sees every member"]
+    }
+  ],
+  "standins": [],
+  "ms": 2300,
+  "notRun": []
+}

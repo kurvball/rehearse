@@ -1,0 +1,10 @@
+# Keeps the workflows' actions current: each is pinned to a commit, and Dependabot proposes the next one.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: CI
+    labels: []

@@ -1,0 +1,97 @@
+import path from 'node:path';
+import type { Command } from './command.ts';
+import { checkoutOf, manifestOf, said } from './command.ts';
+import { many, one } from '../args.ts';
+import { RehearseError } from '../errors.ts';
+import {
+  bringDown,
+  bringUp,
+  liveServices,
+  makeRoom,
+  release,
+  runningServices,
+  type Running,
+} from '../services/index.ts';
+import { baseVars } from '../run/index.ts';
+import { applyWorld } from '../worlds/index.ts';
+import { overlay } from '../git/index.ts';
+
+const rowOf = (r: Running) => ({
+  name: r.name,
+  checkout: r.checkout,
+  url: r.url,
+  port: r.port,
+  pid: r.pid,
+  since: r.since,
+  standins: r.standins,
+});
+
+export const up: Command = {
+  name: 'up',
+  summary: 'Brings services up and leaves them running, with a world built on them.',
+  usage: 'rehearse up [<service>…] [--on <checkout>] [--world <name>] [--real <stand-in>]… [--json]',
+  spec: { valued: ['on', 'world', 'real'], bare: [] },
+  async run(args, ctx) {
+    const m = manifestOf(ctx);
+    const checkout = checkoutOf(m, one(args, 'on'), ctx.cwd);
+    const names = args.positional.length ? args.positional : Object.keys(m.services);
+    for (const n of names)
+      if (!m.services[n])
+        throw new RehearseError(
+          'no_service',
+          `There is no service “${n}”: there is ${Object.keys(m.services).join(', ') || 'none'}.`,
+        );
+    const world = one(args, 'world') ?? m.defaults.world;
+    overlay(m, checkout);
+    await makeRoom(m, checkout, ctx.progress);
+    let running = await liveServices(m, checkout);
+    const fresh = names.filter((n) => !running.some((r) => r.name === n));
+    if (world && fresh.length) await applyWorld(m, world, 'before', checkout, baseVars(m, checkout, running));
+    for (const n of fresh) {
+      const r = await bringUp(m, m.services[n]!, checkout, {
+        world,
+        real: new Set(many(args, 'real')),
+        vars: baseVars(m, checkout, running),
+        progress: ctx.progress,
+      });
+      running = [...running, r];
+    }
+    for (const r of running) release(r);
+    if (world && fresh.length) await applyWorld(m, world, 'add', checkout, baseVars(m, checkout, running));
+    const out = {
+      v: 1 as const,
+      checkout,
+      world,
+      services: running.filter((r) => names.includes(r.name)).map(rowOf),
+    };
+    return said(
+      out,
+      `${out.services.map((s) => `${s.name} is up${s.url ? ` at ${s.url}` : ''} (pid ${s.pid})`).join('\n')}\n${world ? `World: ${world}.\n` : ''}Stop with \`rehearse down\`.\n`,
+    );
+  },
+};
+
+export const down: Command = {
+  name: 'down',
+  summary: 'Stops services Rehearse brought up: in one checkout, or everywhere with --all.',
+  usage: 'rehearse down [<service>…] [--on <checkout>] [--all] [--json]',
+  spec: { valued: ['on'], bare: ['all'] },
+  async run(args, ctx) {
+    const m = manifestOf(ctx);
+    const all = args.flags.has('all');
+    const checkout = all ? null : checkoutOf(m, one(args, 'on'), ctx.cwd);
+    const these = runningServices(m.dir).filter(
+      (r) =>
+        (checkout === null || path.resolve(r.checkout) === path.resolve(checkout)) &&
+        (args.positional.length === 0 || args.positional.includes(r.name)),
+    );
+    for (const r of these) await bringDown(m, r, ctx.progress);
+    const out = { v: 1 as const, checkout, world: null, services: these.map(rowOf) };
+    return said(
+      out,
+      these.length
+        ? `${these.map((r) => `${r.name} is down (${r.checkout})`).join('\n')}\n`
+        : 'Nothing Rehearse brought up is running.\n',
+    );
+  },
+};

@@ -1,0 +1,13 @@
+name: The owner opens the member directory
+service: api
+start: /members
+world: one-org
+person: owner
+steps:
+  - click: Members
+    role: link
+  - fill: Search
+    with: creator
+  - key: Enter
+  - snapshot: Members
+    role: table

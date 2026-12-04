@@ -1,0 +1,10 @@
+main {
+  font-family: sans-serif;
+  padding: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  main {
+    background: #111;
+    color: #eee;
+  }
+}

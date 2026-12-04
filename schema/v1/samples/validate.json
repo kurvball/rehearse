@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "ok": false,
+  "schema": "comparison",
+  "file": "compare.json",
+  "errors": [{ "at": "scenarios[0]", "says": "scenarios[0] needs “verdict”." }]
+}

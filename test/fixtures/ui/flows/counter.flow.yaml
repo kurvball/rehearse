@@ -1,0 +1,8 @@
+name: Adding to the basket counts up
+piece: src/Counter.stories.tsx#Default
+steps:
+  - click: Add one
+    role: button
+  - click: Add one
+  - snapshot: Counter
+    role: region

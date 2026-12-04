@@ -1,0 +1,7 @@
+name: The shop's scenarios are read and listed
+describe: Every kind's reader, on the shop fixture's base, as rehearse list --json prints it.
+covers: ['src/commands/list.ts']
+run: node src/cli.ts list --manifest test/fixtures/shop/base/rehearse.yaml --json > {{output}}/list.json
+output:
+  file: list.json
+  layout: json

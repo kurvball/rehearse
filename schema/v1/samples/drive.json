@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "ok": true,
+  "command": "snapshot",
+  "ms": 41,
+  "file": null,
+  "tree": "- button \"Settings\"",
+  "driver": "browser",
+  "said": null
+}

@@ -1,0 +1,55 @@
+# A sample rehearse.yaml with every block, for the schema's tests and the docs.
+version: 1
+base: main
+prepare: pnpm install --frozen-lockfile --offline
+services:
+  api:
+    describe: The API, on its in-memory runtime
+    up: pnpm --filter @acme/api exec tsx test/serve.ts --port {{port}}
+    port: auto
+    ready: http://127.0.0.1:{{port}}/health
+    env: { NODE_ENV: test }
+    isolate: { env: ACME_STATE_DIR }
+  app:
+    up: pnpm drive start --scenario {{world}}
+    ready: { command: pnpm drive snapshot --json }
+    down: pnpm drive stop
+    drive: pnpm drive
+signIn:
+  command: node scripts/people.mjs --api {{api_url}}
+  service: api
+people:
+  owner: { describe: The organisation's owner, default: true }
+  member: { describe: A member without administration, real: local }
+  nobody-in-particular:
+    real: stand-in
+    browser: { headers: { Authorization: 'Bearer {{token}}' } }
+worlds:
+  empty: { describe: Nothing but the schema }
+  one-org:
+    extends: empty
+    add: node scripts/seed.mjs one-org --api {{api_url}}
+    default: true
+standins:
+  ai:
+    replaces: The model provider
+    by: test/fixtures/ai-fake.ts
+    fidelity: fake
+    services: [api]
+    env: { AI_PROVIDER: fixture }
+    real: { env: { AI_PROVIDER: anthropic } }
+scenarios:
+  pieces:
+    paths: ['packages/ui/src/**/*.stories.tsx']
+    preview: .storybook/preview.ts
+    schemes: [light, dark]
+  flows: ['apps/web/features/*/reach.ts', '**/*.flow.yaml']
+  calls:
+    paths: ['apps/api/src/**/*.hurl', { path: ./calls/*.hurl, covers: ['apps/api/src/routes/**'] }]
+    service: api
+  files: ['**/*.rehearse.yaml']
+defaults: { world: one-org, person: owner }
+setAside:
+  keys: ['^requestId$']
+  keep: ['$.expiresAt']
+budget: { services: 1, checkouts: 3 }

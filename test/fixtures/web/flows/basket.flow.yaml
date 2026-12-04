@@ -1,0 +1,10 @@
+name: The owner adds two things to the basket
+service: web
+steps:
+  - fill: Search
+    with: pens
+  - click: Add to basket
+    role: button
+  - click: Add to basket
+  - snapshot: Basket
+    role: status

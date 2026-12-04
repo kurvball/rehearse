@@ -1,0 +1,6 @@
+# Every change is reviewed by the maintainer. The workflows and the release scripts are the release's security
+# boundary: nothing that can publish or tag merges without that review.
+* @daguenette
+/.github/ @daguenette
+/scripts/release.ts @daguenette
+/scripts/changelog.ts @daguenette

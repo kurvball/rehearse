@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rehearse.kurvball.ca/schema/v1/open.schema.json",
+  "title": "Rehearse v1: rehearse open --json",
+  "description": "Where a person tries a scenario on the stage.",
+  "type": "object",
+  "required": ["v", "url", "scenario", "started"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/v" },
+    "url": { "type": "string" },
+    "scenario": { "type": "string" },
+    "started": { "description": "Whether this command started the stage.", "type": "boolean" }
+  }
+}

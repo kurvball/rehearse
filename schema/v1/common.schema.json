@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rehearse.kurvball.ca/schema/v1/common.schema.json",
+  "title": "Rehearse v1: shared definitions",
+  "description": "Definitions the other v1 schemas share. Not an output on its own. Within v1 an output only gains optional fields, and a field typed as a plain string with examples may gain new values: readers ignore fields they don't know and treat an unknown value as 'something else', never as an error. A verdict stays one of its five values.",
+  "$defs": {
+    "v": {
+      "description": "The contract's major version. Every output carries it.",
+      "const": 1
+    },
+    "kind": {
+      "description": "A scenario's kind. v1 runs piece, flow, call and file; job, agent and plan are reserved for later; a repository may add its own.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "examples": ["piece", "flow", "call", "file", "job", "agent", "plan"]
+    },
+    "verdict": {
+      "description": "same: as on the base. said: changed and said so. unsaid: changed without saying so. new: not on the base. fails: fails on the head.",
+      "enum": ["same", "said", "unsaid", "new", "fails"]
+    },
+    "scenarioRef": {
+      "type": "object",
+      "required": ["id", "kind", "name", "file"],
+      "properties": {
+        "id": {
+          "description": "The scenario's id: its file, then # and its name within the file when the file holds more than one.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "$ref": "#/$defs/kind"
+        },
+        "name": {
+          "description": "What the scenario tries, in plain words.",
+          "type": "string"
+        },
+        "file": {
+          "description": "The file it is written in, relative to its root.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The line it starts on, when the file holds more than one.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "area": {
+          "description": "Where it is grouped: its package, or its folder.",
+          "type": "string"
+        },
+        "from": {
+          "description": "checkout: read from each checkout. manifest: read beside rehearse.yaml, the same on both sides.",
+          "enum": ["checkout", "manifest"]
+        },
+        "definition": {
+          "description": "A hash of the scenario's parsed definition. It changes when the scenario itself is edited.",
+          "type": "string"
+        }
+      }
+    },
+    "checkout": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": {
+          "description": "The checkout's folder.",
+          "type": "string"
+        },
+        "ref": {
+          "description": "The ref it was asked for, when one was.",
+          "type": ["string", "null"]
+        },
+        "commit": {
+          "description": "The commit it holds.",
+          "type": ["string", "null"]
+        },
+        "dirty": {
+          "description": "Whether it holds uncommitted changes. A dirty checkout is never cached.",
+          "type": "boolean"
+        }
+      }
+    },
+    "standin": {
+      "description": "A stand-in a run used, or the real dependency chosen in its place.",
+      "type": "object",
+      "required": ["name", "replaces", "fidelity", "real"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "replaces": {
+          "description": "What it stands in for.",
+          "type": "string"
+        },
+        "by": {
+          "description": "What plays it.",
+          "type": ["string", "null"]
+        },
+        "fidelity": {
+          "description": "How real it is: fake (written by hand), recorded (replays real answers), local (the real thing, run locally). More may come.",
+          "type": "string",
+          "examples": ["fake", "recorded", "local"]
+        },
+        "real": {
+          "description": "True when the real dependency was chosen in its place (--real).",
+          "type": "boolean"
+        }
+      }
+    },
+    "failure": {
+      "description": "One way a scenario failed: the line or step, what was expected and what came back.",
+      "type": "object",
+      "required": ["text", "expected", "got"],
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "description": "The line, assert or step that failed.",
+          "type": "string"
+        },
+        "expected": {
+          "type": ["string", "null"]
+        },
+        "got": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "difference": {
+      "description": "One thing that differs between the base and the head, after what is set aside.",
+      "type": "object",
+      "required": ["path", "base", "head", "count"],
+      "properties": {
+        "path": {
+          "description": "Where it differs: status, a JSON path with indices folded ($.items[*].name), a column (column 5 \"item_quantity\"), a step (step 3), or tree.",
+          "type": "string"
+        },
+        "base": {
+          "description": "What the base had there, clipped.",
+          "type": "string"
+        },
+        "head": {
+          "description": "What the head has there, clipped.",
+          "type": "string"
+        },
+        "count": {
+          "description": "In how many places, rows or items it differs.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "setAside": {
+      "description": "What was set aside before comparing, by kind and count, so a person can see why two answers matched.",
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "times": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "opaque": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "custom": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "refused": {
+      "description": "A scenario file Rehearse could not read, and why.",
+      "type": "object",
+      "required": ["file", "says"],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "says": {
+          "type": "string"
+        }
+      }
+    },
+    "person": {
+      "description": "A person's name, or nobody.",
+      "type": ["string", "null"]
+    }
+  }
+}

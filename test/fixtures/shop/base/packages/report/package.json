@@ -1,0 +1,8 @@
+{
+  "name": "@shop/report",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@shop/api": "workspace:*"
+  }
+}

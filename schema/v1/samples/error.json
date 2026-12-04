@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "ok": false,
+  "error": {
+    "code": "manifest",
+    "says": "rehearse.yaml:4: services.api has no field “readdy”.",
+    "file": "/work/acme/rehearse.yaml",
+    "line": 4
+  }
+}

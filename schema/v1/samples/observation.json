@@ -1,0 +1,49 @@
+{
+  "v": 1,
+  "ok": false,
+  "scenario": {
+    "id": "apps/api/src/routes/members.hurl#A member isn't told the directory exists",
+    "kind": "call",
+    "name": "A member isn't told the directory exists",
+    "file": "apps/api/src/routes/members.hurl",
+    "line": 48,
+    "area": "@acme/api",
+    "from": "checkout",
+    "definition": "3f2a9c0d1e2b4a5c"
+  },
+  "checkout": {
+    "path": "/work/acme",
+    "ref": null,
+    "commit": "b4a57d57d0000000000000000000000000000000",
+    "dirty": false
+  },
+  "world": "one-org",
+  "person": "member",
+  "standins": [
+    {
+      "name": "ai",
+      "replaces": "The model provider",
+      "by": "test/fixtures/ai-fake.ts",
+      "fidelity": "fake",
+      "real": false
+    }
+  ],
+  "failures": [{ "line": 52, "text": "HTTP 404", "expected": "404", "got": "403" }],
+  "broke": null,
+  "observed": {
+    "kind": "call",
+    "request": "GET /v1/organizations/{{organization}}/members",
+    "who": "member",
+    "status": 403,
+    "contentType": "application/json",
+    "body": { "error": { "code": "forbidden", "correlationId": "9b2f6a1e-1c1d-4c4e-9a52-0f6b1d2c3e4f" } },
+    "tries": []
+  },
+  "artifacts": [],
+  "ms": 12,
+  "at": "2026-12-03T14:00:00.000Z",
+  "rehearse": "0.1.0",
+  "cached": false,
+  "runner": "call/1",
+  "cacheKey": null
+}

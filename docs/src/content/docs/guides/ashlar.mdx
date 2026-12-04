@@ -1,0 +1,173 @@
+---
+title: Rehearse with Ashlar, or any import graph
+description: Let an import graph tell Rehearse which files a change reaches, through Ashlar or any command that prints the dependents contract.
+type: guide
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Name an import graph in `rehearse.yaml`, and Rehearse asks it which files depend on what a change touches.
+
+```yaml title="rehearse.yaml"
+affected:
+  graph: node ../graph.mjs
+```
+
+The graph prints who imports each file, and `rehearse list --affected` reaches only those.
+
+```text title="Terminal"
+$ node ../graph.mjs packages/api/server.mjs README.md --json
+{"v":1,"dependents":{"packages/api/server.mjs":["packages/api/routes.mjs"]},"unknown":["README.md"]}
+
+$ rehearse list --affected packages/api/server.mjs
+7 of 8 scenarios are reached by 1 file (import graph: node ../graph.mjs).
+  call   packages/api/items.hurl#The shop says it is up
+           it is in @shop/api, which the change touches; it is in @shop/api, which the change reaches (packages/api/routes.mjs, which depends on packages/api/server.mjs)
+  …
+```
+
+Without an import graph, `rehearse list --affected` reaches every scenario in a touched package and in every package
+that depends on it. That is safe, and often too much. An import graph knows which files actually import the touched
+one, so Rehearse can reach less and still miss nothing. Above, the graph says only `routes.mjs` imports `server.mjs`,
+so the report in another package isn't reached, where the package fallback reached it.
+
+Ashlar is never required. When it is present, Rehearse uses its graph. Any other tool can print the same contract.
+
+## Use Ashlar
+
+[Ashlar](https://github.com/kurvball/ashlar) is the package `@kurvball/ashlar`; its command is `ashlar`. It isn't on
+npm, so install it from its release's tarball, pinned to a version.
+
+```sh title="Terminal"
+pnpm add -D "@kurvball/ashlar@https://github.com/kurvball/ashlar/releases/download/v1.1.0/kurvball-ashlar-1.1.0.tgz"
+```
+
+Then follow Ashlar's own guide to adopt it: a config, a baseline, and `ashlar check` in CI. Rehearse uses Ashlar's graph
+when the checkout has both:
+
+- an Ashlar config: `ashlar.config.ts`, `.mts`, `.js`, `.mjs` or `.json`;
+- Ashlar installed: `node_modules/.bin/ashlar` in the checkout, else `ashlar` on `PATH`.
+
+It then runs `ashlar dependents` in the checkout, with the touched files and `--json`.
+
+```sh title="Terminal"
+ashlar dependents <file>… --json
+```
+
+Nothing to configure. A manifest's `affected.graph` wins over Ashlar when both are there.
+
+Rehearse does this on its own code. Its `ashlar.config.ts` names `src`, `test` and `scripts`, and its two file
+scenarios cover the CLI's entry and `list` command. A change to the stage's command reaches only the scenario whose
+covered file imports it.
+
+```text title="Terminal"
+$ rehearse list --affected src/commands/stage.ts
+1 of 2 scenarios are reached by 1 file (import graph: "…/node_modules/.bin/ashlar" dependents).
+  file   scenarios/help.rehearse.yaml
+           it covers src/cli.ts, which depends on src/commands/stage.ts
+```
+
+## Use any import graph
+
+<Steps>
+
+1. **Write a command that prints the dependents contract.** Rehearse appends the touched files and `--json`, and runs
+   it at the checkout's root.
+
+2. **Name it in the manifest.** Rehearse runs whatever `affected.graph` says.
+
+   ```yaml title="rehearse.yaml"
+   affected:
+     graph: node scripts/dependents.mjs
+   ```
+
+3. **Check what it prints** against the dependents schema, with `rehearse validate`.
+
+   ```text title="Terminal"
+   $ node ../graph.mjs packages/api/server.mjs README.md --json | rehearse validate dependents
+   It meets the dependents schema.
+   ```
+
+</Steps>
+
+## Print the dependents contract
+
+`schema/v1/dependents.schema.json` describes what the command prints.
+
+```json title="Terminal"
+{
+  "v": 1,
+  "dependents": {
+    "packages/ui/src/Badge.tsx": ["packages/ui/src/Badge.stories.tsx", "apps/web/src/Header.tsx"]
+  },
+  "unknown": ["README.md"]
+}
+```
+
+| Rule             | Says                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| Every file given | appears either as a key of `dependents` or in `unknown`                                                       |
+| A key's list     | every file that reaches it through imports, directly or not; the file itself left out; `[]` when nothing does |
+| `unknown`        | files the graph doesn't hold: not source, or outside what it reads                                            |
+| Paths            | relative to the repository's root, with forward slashes                                                       |
+| Output           | the command exits 0 and prints this one object on stdout                                                      |
+| `v`              | the version of Rehearse's contract, not of the tool                                                           |
+
+`rehearse validate` refuses a list that isn't a list.
+
+```text title="Terminal"
+$ echo '{"v":1,"dependents":{"a.ts":"b.ts"}}' | rehearse validate dependents
+✗ dependents.a.ts should be array.
+```
+
+## Understand how Rehearse uses the graph
+
+For each touched file the graph holds, Rehearse applies the [covering rule](/concepts/affected/#the-covering-rule) to
+the file itself and to every file that reaches it:
+
+| A scenario is reached when                                  | reachedBy says                                                                                                     |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| its own file is the touched file                            | `its own file changed`                                                                                             |
+| its own file reaches the touched file                       | `it depends on <file>, directly or not`                                                                            |
+| it is in the package of a file that reaches the touched one | `it is in @shop/api, which the change reaches (packages/api/routes.mjs, which depends on packages/api/server.mjs)` |
+| its `covers` match such a file                              | `it covers <file>, which depends on <touched file>`                                                                |
+
+That is why the graph and the covering rule are joined, never one or the other: nothing imports a `.hurl` file or a
+`.flow.yaml`, so the graph alone would reach no call and no flow. A call beside a handler that imports the touched file
+is reached because it sits in the handler's package.
+
+With a graph, packages that depend on a touched package aren't walked: the graph says what reaches what.
+
+A file the graph lists in `unknown`, or doesn't list at all, gets the package fallback, for that file only, and the
+result says so.
+
+```text title="Terminal"
+8 of 8 scenarios are reached by 2 files (import graph: node ../graph.mjs).
+The graph doesn't hold README.md: for it, Rehearse took the package and the packages that depend on it.
+```
+
+`README.md` is outside every package here, so it reaches every scenario. A file the graph holds never reaches every
+scenario only for being outside a package: in a repository that is one package, every file is, and the graph says what
+each one reaches.
+
+## Expect a fallback when the graph fails
+
+If the command exits with anything but 0, prints something that isn't JSON, or prints JSON that doesn't meet the
+contract, Rehearse doesn't guess. It takes the touched packages and the packages that depend on them, for every file,
+and says why.
+
+```text title="Terminal"
+$ rehearse list --affected packages/report/report.mjs
+1 of 8 scenarios are reached by 1 file.
+`node ../missing-graph.mjs` failed (exit 1: }  Node.js v26.13.1), so Rehearse took the touched packages and the packages that depend on them. v1 reads workspace links for JavaScript packages only: other languages’ packages count as folders.
+  file   packages/report/weekly.rehearse.yaml
+           it is in @shop/report, which the change touches
+```
+
+With `--json`, `by` is `packages`, `graph` is `null`, and `said` holds the same words. With a graph that worked, `by`
+is `graph` and `graph` is the command.
+
+<Aside>
+  `rehearse compare --affected` uses the same graph, on the files that differ between the base commit and the
+  head. A graph that fails makes the comparison reach more, never less.
+</Aside>

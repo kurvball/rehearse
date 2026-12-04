@@ -1,0 +1,12 @@
+packages:
+  - '.'
+  - docs
+
+allowBuilds:
+  # Vite and Astro ship esbuild's binary prebuilt; its install script only checks it.
+  esbuild: true
+  # Astro's image service; the docs use no remote images, so its prebuilt binary is enough.
+  sharp: false
+
+minimumReleaseAgeExclude:
+  - prettier@3.10.2

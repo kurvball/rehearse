@@ -1,0 +1,51 @@
+---
+title: Get started
+description: Install Rehearse in a repository with one command, then build your first comparison, solve a task, or look something up.
+type: get-started
+---
+
+import { CardGrid, Code, LinkCard, TabItem, Tabs } from '@astrojs/starlight/components';
+import { tarball, version } from '../../release';
+
+Rehearse tries a change before it ships: it compares any scenario on the base and on the head.
+
+## Install Rehearse
+
+Rehearse isn't on npm yet. Each release attaches its package to its GitHub Release, so add Rehearse {version} to your
+repository from there, with Node 22.18 or later.
+
+<Tabs syncKey="package-managers">
+  <TabItem label="pnpm">
+    <Code code={`pnpm add -D ${tarball}`} lang="sh" title="Terminal" />
+  </TabItem>
+  <TabItem label="npm">
+    <Code code={`npm install -D ${tarball}`} lang="sh" title="Terminal" />
+  </TabItem>
+  <TabItem label="Yarn">
+    <Code code={`yarn add -D ${tarball}`} lang="sh" title="Terminal" />
+  </TabItem>
+</Tabs>
+
+To build it yourself instead, clone [kurvball/rehearse](https://github.com/kurvball/rehearse) and run `pnpm install`
+and `pnpm build`: the command is `node dist/cli.js`. [Versions and releases](/reference/versioning/) says how to pin a
+release.
+
+## Where to go next
+
+<CardGrid>
+  <LinkCard
+    title="Tutorial"
+    description="Build a service, compare a change with its base, and see a slip, in ten minutes."
+    href="/tutorial/1-compare/"
+  />
+  <LinkCard
+    title="Guides"
+    description="Write each kind of scenario, announce a change, gate a pull request."
+    href="/guides/pieces/"
+  />
+  <LinkCard
+    title="Reference"
+    description="Every command and flag, rehearse.yaml, the scenario files, the JSON contract."
+    href="/reference/cli/"
+  />
+</CardGrid>

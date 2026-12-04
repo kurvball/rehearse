@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "people": { "owner": { "token": "eyJ.sample.token", "membershipId": "m-1" } },
+  "variables": { "organization": "org-1", "owner_membershipId": "m-1" },
+  "about": {
+    "owner": { "real": "local", "default": true, "describe": "The organisation's owner", "signedIn": true },
+    "member": { "real": "local", "default": false, "describe": null, "signedIn": false }
+  },
+  "signedIn": true,
+  "said": null
+}

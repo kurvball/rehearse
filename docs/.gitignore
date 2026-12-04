@@ -1,0 +1,10 @@
+# Copied in by scripts/sync.mjs before each build and dev run. The originals live at the repository's root
+# (CHANGELOG.md, skill/rehearse/SKILL.md, schema/v1/): edit those, never these.
+src/content/docs/changelog.md
+public/SKILL.md
+public/schema/
+
+# Written by scripts/generate.ts before each build and dev run, from the code, schema/v1/ and docs/reference/: edit
+# those, never these. Every build writes them again, so they can't drift from the code.
+src/content/docs/reference/cli.mdx
+src/content/docs/reference/json.mdx

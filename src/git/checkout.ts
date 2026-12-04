@@ -1,0 +1,112 @@
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import path from 'node:path';
+import { RehearseError } from '../errors.ts';
+import { sh, tail } from '../exec.ts';
+import type { Manifest } from '../manifest/index.ts';
+import type { CheckoutInfo } from '../run/index.ts';
+import { stateDir } from '../services/index.ts';
+import { commitOf, git, gitOr, topOf } from './git.ts';
+
+export const checkoutsDir = (m: Manifest): string => path.join(stateDir(m.dir), 'checkouts');
+
+export function dirtyOf(m: Manifest, checkout: string): boolean {
+  const status = gitOr(checkout, ['status', '--porcelain', '--untracked-files=all']);
+  if (status === null) return true;
+  const rehearsesOwnFiles = [
+    ...m.overlay.map((o) => o.to.replace(/\/+$/, '')),
+    path.relative(checkout, stateDir(m.dir)).split(path.sep).join('/'),
+  ];
+  return status
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.slice(3).replace(/^"|"$/g, ''))
+    .some((file) => !rehearsesOwnFiles.some((i) => i && (file === i || file.startsWith(`${i}/`))));
+}
+
+export function infoOf(m: Manifest, checkout: string, ref: string | null): CheckoutInfo {
+  return { path: checkout, ref, commit: commitOf(checkout), dirty: dirtyOf(m, checkout) };
+}
+
+export function overlay(m: Manifest, checkout: string): void {
+  for (const o of m.overlay) {
+    if (!existsSync(o.from)) throw new RehearseError('overlay', `The overlay ${o.from} isn't there.`);
+    const to = path.resolve(checkout, o.to);
+    mkdirSync(path.dirname(to), { recursive: true });
+    cpSync(o.from, to, { recursive: true });
+  }
+}
+
+const preparedMark = (dir: string) => `${dir}.prepared`;
+
+const NAMED_AS_A_FOLDER = /^(?:\.{1,2}(?:\/|$)|\/|~\/)/;
+
+export async function checkoutFor(
+  m: Manifest,
+  repo: string,
+  given: string,
+  progress: (line: string) => void,
+  keep: readonly string[] = [],
+  cwd: string = process.cwd(),
+): Promise<{ path: string; ref: string | null }> {
+  if (NAMED_AS_A_FOLDER.test(given)) {
+    const asPath = path.resolve(cwd, given.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
+    if (!existsSync(asPath) || !statSync(asPath).isDirectory())
+      throw new RehearseError('no_checkout', `There is no checkout at ${asPath}.`);
+    return { path: topOf(asPath) ?? asPath, ref: null };
+  }
+  const commit = commitOf(repo, given);
+  if (!commit)
+    throw new RehearseError(
+      'git',
+      `${given} isn't a commit Rehearse can find in ${repo}.${existsSync(path.resolve(cwd, given)) ? ` To mean the folder, write ./${given}.` : ''}`,
+    );
+  const dir = path.join(checkoutsDir(m), commit.slice(0, 12));
+  if (!existsSync(dir)) {
+    mkdirSync(checkoutsDir(m), { recursive: true });
+    progress(`Checking out ${given} (${commit.slice(0, 12)}) into ${dir}`);
+    gitOr(repo, ['worktree', 'prune']);
+    git(repo, ['worktree', 'add', '--detach', dir, commit]);
+  }
+  if (m.prepare && !existsSync(preparedMark(dir))) {
+    progress(`Preparing ${dir}: ${m.prepare}`);
+    const ran = await sh(m.prepare, { cwd: dir, timeoutMs: 30 * 60_000 });
+    if (ran.code !== 0)
+      throw new RehearseError(
+        'prepare',
+        `Preparing ${given} failed (${m.prepare}): ${tail(ran.stderr || ran.stdout) || `exit ${ran.code}`}`,
+      );
+    writeFileSync(preparedMark(dir), `${new Date().toISOString()}\n`);
+  }
+  const now = new Date();
+  utimesSync(dir, now, now);
+  evict(m, repo, [dir, ...keep]);
+  return { path: dir, ref: given };
+}
+
+export function evict(m: Manifest, repo: string, keep: readonly string[] = []): string[] {
+  const root = checkoutsDir(m);
+  if (!existsSync(root)) return [];
+  const dirs = readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => path.join(root, d.name))
+    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  const gone: string[] = [];
+  for (const dir of dirs.slice(m.budget.checkouts)) {
+    if (keep.some((k) => path.resolve(k) === path.resolve(dir))) continue;
+    gitOr(repo, ['worktree', 'remove', '--force', dir]);
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(preparedMark(dir), { force: true });
+    gone.push(dir);
+  }
+  gitOr(repo, ['worktree', 'prune']);
+  return gone;
+}

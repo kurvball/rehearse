@@ -1,0 +1,15 @@
+name: An approved definition becomes a handoff package, readable as Markdown and JSON
+describe: Kurvball's handoff renderer, run on a fixed definition. A Word file is read as the archive it is, its times set aside; a PDF carries its render time in ways that can't be set aside, so only its presence is compared.
+input:
+  file: proposal.json
+run: node --conditions=development --import tsx rehearse/render-handoff.ts {{input}} {{output}}/handoff.zip
+cwd: packages/modules/handoff
+timeout: 180
+output:
+  file: handoff.zip
+  layout: zip
+  entries:
+    '**/*.md': lines
+    '*.json': json
+    '**/*.docx': zip
+    '**/*.pdf': skip

@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.6.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- A file scenario's `setAside` takes `keys`, regular expressions over a JSON output's keys whose values are set aside, such as `^ms$` or `^version$`. A new recipe shows how to protect a command's `--json` output with file scenarios, so a shape change fails CI unless a changeset announces it.
+
 ## 1.5.0
 
 _Released 2026-12-04._

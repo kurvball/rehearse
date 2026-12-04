@@ -1,6 +1,6 @@
 {
   "name": "@kurvball/rehearse",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Rehearse a change before it ships: bring the product up, sign in as named people, start from named worlds, and compare any scenario on the base and on the head.",
   "homepage": "https://rehearse.kurvball.ca/",
   "repository": {

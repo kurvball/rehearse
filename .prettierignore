@@ -14,3 +14,6 @@ docs/onboarding/
 # Written by docs/scripts/generate.ts at every docs build, and ignored by git.
 docs/src/content/docs/reference/cli.mdx
 docs/src/content/docs/reference/json.mdx
+
+# Copied unchanged from another project: never reformat it.
+schema/vendor/

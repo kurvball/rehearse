@@ -350,7 +350,7 @@ const cantBeBroughtUpAfresh = (service: string, afterAnotherFlow: boolean): stri
 
 registerRunner({
   kind: 'flow',
-  version: 'flow/4',
+  version: 'flow/5',
   services: (s) => (s.service ? [s.service] : []),
   async run(scenarios, asGiven) {
     let ctx = asGiven;

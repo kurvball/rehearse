@@ -128,6 +128,22 @@ function seenOf(v: unknown): Seen | null {
   };
 }
 
+const EDITS_OR_MOVES_THE_CARET = new Set([
+  'Backspace',
+  'Delete',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
+
+const onlyEdits = (seen: Seen): boolean =>
+  seen.kind === 'key' && seen.inField && EDITS_OR_MOVES_THE_CARET.has(seen.key);
+
 const ANOTHER_PAGE =
   'What you did in another tab or window was left out: a flow drives one page. Record it as a flow of its own.';
 
@@ -242,8 +258,8 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
   const keepTyped = async (seen: Seen, typed: Promise<string | null> | null): Promise<void> => {
     const value = typed ? await typed : null;
     if (value && seen.kind === 'text') typedSecrets.set(seen.field, value);
-    if (seen.kind !== 'text' && seen.kind !== 'unseen')
-      for (const v of typedSecrets.values()) knownSecrets.add(v);
+    if (seen.kind === 'text' || seen.kind === 'unseen' || onlyEdits(seen)) return;
+    for (const v of typedSecrets.values()) knownSecrets.add(v);
   };
   const beforeNow = (): PickerBefore => {
     const tree = before;

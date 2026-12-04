@@ -97,6 +97,31 @@ describe('a password typed key by key before the page navigates', () => {
   });
 });
 
+describe('a password typed key by key and edited with Backspace', () => {
+  it('leaves a name that holds a piece of it as it is, and hides it whole', async () => {
+    const dir = web();
+    const heard: string[] = [];
+    const out = await asThePerson(
+      dir,
+      ['flows/edited.flow.yaml', '--start', '/card', '--json'],
+      async (page) => {
+        const field = page.getByRole('textbox', { name: 'Password' });
+        await field.pressSequentially('testpass8');
+        for (let i = 0; i < 6; i += 1) await field.press('Backspace');
+        await field.pressSequentially('word1');
+        await page.getByRole('button', { name: 'Run tests' }).click();
+      },
+      2,
+      heard,
+    );
+    const recorded = out.json as Recorded;
+    expect(recorded.steps).toEqual([{ fill: 'Password', with: '<password>' }, { click: 'Run tests' }]);
+    expect(recorded.warnings.some((w) => w.step === 2)).toBe(false);
+    const all = `${readFileSync(path.join(dir, 'flows/edited.flow.yaml'), 'utf8')}\n${JSON.stringify(out.json)}\n${out.text}\n${heard.join('\n')}`;
+    expect(all).not.toContain('tesword1');
+  });
+});
+
 describe('a password a flow types key by key', () => {
   it('leaves a name that holds a piece of it as it is in the trees, and hides it whole', async () => {
     const dir = web();

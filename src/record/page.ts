@@ -6,12 +6,13 @@ export const BINDING = '__rehearseRecorded';
 export const SHOWS_ITS_ACCESSIBILITY_TREE = '--enable-blink-features=ComputedAccessibilityInfo';
 
 export type Seen =
-  | { kind: 'click'; role: string; name: string }
+  | { kind: 'click'; role: string; name: string; nameNote?: string }
   | {
       kind: 'text';
       field: string;
       role: string;
       name: string;
+      nameNote?: string;
       identities: string[];
       plain: boolean;
       secret: boolean;
@@ -23,13 +24,16 @@ export type Seen =
       field: string;
       role: string;
       name: string;
+      nameNote?: string;
+      identities: string[];
+      secret: boolean;
       value: string;
       repeated: boolean;
       several: boolean;
     }
   | ({ kind: 'secret' } & BecameSecret)
   | { kind: 'unseen' }
-  | { kind: 'frame'; name: string }
+  | { kind: 'frame'; name: string; nameNote?: string }
   | ({ kind: 'key' } & KeySeen);
 
 export interface Listening {
@@ -186,11 +190,15 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
       const el = targetOf(event);
       if (!(el instanceof HTMLSelectElement)) return;
       const chosen = el.selectedOptions[0];
+      const looked = secrets?.lookAt(el);
+      const secret = !looked || looked.typed === 'password';
       send({
         kind: 'choice',
-        field: secrets?.keyOf(el) ?? '',
+        field: looked?.key ?? '',
         ...said(el),
-        value: chosen?.label ?? '',
+        identities: looked?.identities ?? [],
+        secret,
+        value: secret ? '' : (chosen?.label ?? ''),
         repeated: chosen ? [...el.options].filter((o) => o.label === chosen.label).length > 1 : false,
         several: el.selectedOptions.length > 1,
       });

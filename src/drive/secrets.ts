@@ -4,7 +4,7 @@ export const HIDDEN_VALUE = '‹secret›';
 
 export const TREE_WITHHELD = '‹withheld: Rehearse could not read which fields hold secrets on this page›';
 
-const SECRET_AUTOCOMPLETE = [
+export const SECRET_AUTOCOMPLETE: readonly string[] = [
   'current-password',
   'new-password',
   'one-time-code',

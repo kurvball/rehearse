@@ -1,5 +1,8 @@
 import {
   calm,
+  HIDDEN_VALUE,
+  secretsHiddenInWords,
+  TREE_WITHHELD,
   keptText,
   openPage,
   pickedIn,
@@ -15,7 +18,15 @@ import {
 import { RehearseError, usage } from '../errors.ts';
 import type { Manifest } from '../manifest/index.ts';
 import { scrubDeep } from '../people/index.ts';
-import { TOKEN_NOTE, TRIMMED_NOTE, UNSEEN, type FlowHead, type Taken } from './flow.ts';
+import {
+  NAME_HELD_NOTE,
+  NAME_UNCHECKED_NOTE,
+  TOKEN_NOTE,
+  TRIMMED_NOTE,
+  UNSEEN,
+  type FlowHead,
+  type Taken,
+} from './flow.ts';
 import { BINDING, listenAsThePersonActs, SHOWS_ITS_ACCESSIBILITY_TREE, type Seen } from './page.ts';
 import { Taking, type PickerBefore } from './taking.ts';
 
@@ -74,12 +85,22 @@ function seenOf(v: unknown): Seen | null {
   const it = roleAndName(s);
   if (!it) return null;
   if (s.kind === 'click') return { kind: 'click', ...it };
-  if (s.kind === 'choice' && isField(s.field) && isText(s.value) && yesOrNo(s.repeated) && yesOrNo(s.several))
+  if (
+    s.kind === 'choice' &&
+    isField(s.field) &&
+    isIdentities(s.identities) &&
+    yesOrNo(s.secret) &&
+    isText(s.value) &&
+    yesOrNo(s.repeated) &&
+    yesOrNo(s.several)
+  )
     return {
       kind: 'choice',
       field: s.field,
       ...it,
-      value: s.value,
+      identities: s.identities,
+      secret: s.secret,
+      value: s.secret ? '' : s.value,
       repeated: s.repeated,
       several: s.several,
     };
@@ -109,10 +130,24 @@ const ANOTHER_PAGE =
   'What you did in another tab or window was left out: a flow drives one page. Record it as a flow of its own.';
 
 const toldWords = (s: Step): string => {
-  if (s.fill !== undefined) return `fill “${s.fill}”${s.role ? ` (${s.role})` : ''}`;
-  if (s.type !== undefined) return 'type';
-  return stepWords(s);
+  const said =
+    s.fill !== undefined
+      ? `fill “${s.fill}”${s.role ? ` (${s.role})` : ''}`
+      : s.type !== undefined
+        ? 'type'
+        : stepWords(s);
+  const name = s.click ?? s.fill ?? s.snapshot ?? '';
+  return name.includes(HIDDEN_VALUE)
+    ? `${said}: its name held a secret value, so edit it before the flow runs`
+    : said;
 };
+
+async function namedSafely(seen: Seen, hidden: Promise<string> | null): Promise<Seen> {
+  if (!hidden || !('name' in seen)) return seen;
+  const name = await hidden;
+  if (name === TREE_WITHHELD) return { ...seen, nameNote: NAME_UNCHECKED_NOTE } as Seen;
+  return name === seen.name ? seen : ({ ...seen, name, nameNote: NAME_HELD_NOTE } as Seen);
+}
 
 export function interruptsUntilWritten(): Interrupts {
   let others: ((...args: unknown[]) => void)[] = [];
@@ -222,9 +257,10 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
             return;
           }
           const asItWas = beforeNow();
+          const hidden = 'name' in seen && seen.name ? secretsHiddenInWords(source.page, seen.name) : null;
           waiting += 1;
           queue = queue
-            .then(() => taking.take(seen, asItWas))
+            .then(async () => taking.take(await namedSafely(seen, hidden), asItWas))
             .catch(() => undefined)
             .then(lookAgainWhenIdle)
             .catch(() => undefined);

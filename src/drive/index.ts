@@ -37,7 +37,13 @@ export {
 } from './grammar.ts';
 export { findNamed, namedIn, pickedIn, type Picked } from './names.ts';
 export { openPage, type OpenedPage, type Opening, type Showing } from './open.ts';
-export { HIDDEN_VALUE, secretsHidden, TREE_WITHHELD, withValuesHidden } from './secrets.ts';
+export {
+  HIDDEN_VALUE,
+  secretsHidden,
+  secretsHiddenInWords,
+  TREE_WITHHELD,
+  withValuesHidden,
+} from './secrets.ts';
 export { StepLog } from './log.ts';
 export {
   SECRETS,

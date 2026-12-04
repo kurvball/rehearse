@@ -16,7 +16,7 @@ import {
   signInOf,
   type Launching,
 } from './browser.ts';
-import { noteSecretsOn } from './secrets.ts';
+import { noteSecretsOn, SECRET_AUTOCOMPLETE } from './secrets.ts';
 import { SECRETS, watchForSecrets } from './watcher.ts';
 
 export interface Opening {
@@ -106,7 +106,7 @@ export async function openPage(
     const signedIn = signInOf(m, person, tokens);
     browser = await launch(showing);
     context = await contextFor(browser, url, signedIn, o.scheme === 'dark' ? 'dark' : 'light');
-    await context.addInitScript(watchForSecrets, SECRETS);
+    await context.addInitScript(watchForSecrets, { key: SECRETS, autocomplete: [...SECRET_AUTOCOMPLETE] });
     await showing.prepare?.(context);
     const page = await context.newPage();
     await page.clock.setFixedTime(FIXED_TIME);

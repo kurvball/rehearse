@@ -14,6 +14,12 @@ export const UNSEEN_NOTE = `Rehearse keeps typed text only for plain fields it c
 
 export const NOT_PLAIN_NOTE = `Rehearse keeps typed text only for plain fields it can see, and this field isn't one: write what the flow types in place of ${UNSEEN}.`;
 
+export const NAME_HELD_NOTE =
+  'This step’s name held a secret value, so Rehearse wrote ‹secret› in its place: the step won’t match until you edit the name.';
+
+export const NAME_UNCHECKED_NOTE =
+  'Rehearse couldn’t check this step’s name for secret values: check it before you commit the flow.';
+
 export const PENDING_NOTE = `The drive stopped before Rehearse checked this text again, so it didn't keep it: write what the flow types in place of ${UNSEEN}.`;
 
 export const TRIMMED_NOTE =

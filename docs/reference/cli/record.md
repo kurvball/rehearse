@@ -77,7 +77,8 @@ a label), and when it writes the step, so a field masked after you typed in it i
 any of these holds:
 
 - it is, or ever was, of type password, or another field with its name, id or accessible name was;
-- its `autocomplete` is `current-password`, `new-password`, `one-time-code`, `cc-number`, `cc-csc` or `cc-exp`;
+- its `autocomplete` is `current-password`, `new-password`, `one-time-code`, `cc-number`, `cc-csc`, `cc-exp`,
+  `cc-exp-month` or `cc-exp-year`;
 - CSS masks it, with `-webkit-text-security` or a `text-security` font;
 - its accessible name, `aria-labelledby`, placeholder, title, name, id or label says pass, pwd, secret or token; has
   the word otp, totp, pin, pincode, nip, key, apikey, cvv, cvv2, cvc, ssn, iban or securitycode; or says security
@@ -85,10 +86,16 @@ any of these holds:
 
 Any other text gets a placeholder, and a warning at its line, so you fill it in:
 
-- `<password>` for a secret field;
+- `<password>` for a secret field, and for the option chosen in a secret select, such as one whose `autocomplete` is
+  `cc-exp`, even when it becomes secret after you chose;
 - `<not recorded>` for everything else: a custom element, an element with `role="textbox"` that isn't an input,
   `contenteditable`, a closed shadow root, keys typed with nothing focused, text longer than 100,000 characters, and
   text holding a token the flow can't fill in.
+
+A flow file gets committed, so it never carries a secret value, even in a name. When the name of an element you used
+holds the value of a secret field, such as a button named "Copy hunter2" beside a password field holding `hunter2`,
+Rehearse writes `‹secret›` in its place (`click: Copy ‹secret›`) and says so at its line and as it records. That step
+won't match until you edit its name, which is the safe way for it to fail.
 
 A warning never quotes what was typed: for a field with no name, it says how many characters. Named keys, such as
 Enter, Escape, Tab, the arrows and shortcuts with Control or Meta, are kept as `key` steps wherever they are pressed.

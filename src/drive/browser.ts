@@ -241,7 +241,11 @@ async function acted(page: Page, command: Command, at: number): Promise<DriveRes
           if (options === null) await target.fill(command.text, { timeout: ACT_MS });
           else if (options.includes(command.text))
             await target.selectOption({ label: command.text }, { timeout: ACT_MS });
-          else throw new Stopped('not_found', noOptionWords(named.name, command.text, options));
+          else
+            throw new Stopped(
+              'not_found',
+              await secretsHiddenInWords(page, noOptionWords(named.name, command.text, options)),
+            );
         } catch (error) {
           if (timedOut(error)) throw new Stopped('timed_out', FAILURE_WORDS.timed_out(named.name));
           throw error;

@@ -25,17 +25,15 @@ export interface SecretsInPage {
   onSecret(listener: (became: BecameSecret) => void): void;
 }
 
-export function watchForSecrets(key: string): void {
+export interface Watching {
+  key: string;
+  autocomplete: readonly string[];
+}
+
+export function watchForSecrets({ key, autocomplete }: Watching): void {
   if (Symbol.for(key) in window) return;
   const PLAIN_TYPES = new Set(['text', 'email', 'search', 'url', 'tel', 'number']);
-  const AUTOCOMPLETE = new Set([
-    'current-password',
-    'new-password',
-    'one-time-code',
-    'cc-number',
-    'cc-csc',
-    'cc-exp',
-  ]);
+  const AUTOCOMPLETE = new Set(autocomplete);
   const SAYS_SECRET = /pass|secret|token|pwd/i;
   const SECRET_WORDS = new Set([
     'otp',

@@ -30,6 +30,18 @@ interface FieldTaken {
   about: Field;
 }
 
+interface Choice {
+  taken: Taken;
+  field: string;
+  identities: string[];
+  name: string;
+  same: string | null;
+  secret: boolean;
+  value: string;
+  repeated: boolean;
+  several: boolean;
+}
+
 interface NamelessNote {
   note: number;
   after: number;
@@ -57,11 +69,11 @@ export const frameWords = (n: number, name: string): string =>
 
 export const LONG_NOTE = `The text was longer than 100,000 characters, so Rehearse didn’t record it: write what the flow types in place of ${UNSEEN}.`;
 
-export const repeatedWords = (field: string, label: string): string =>
-  `More than one option of “${field}” is labelled “${label}”, so the flow chooses the first: give each its own label.`;
+export const repeatedWords = (field: string, label: string | null): string =>
+  `More than one option of “${field}” is labelled ${label === null ? 'as the chosen one is' : `“${label}”`}, so the flow chooses the first: give each its own label.`;
 
-export const severalWords = (field: string, label: string): string =>
-  `“${field}” had more than one option chosen, and a fill chooses one: the flow keeps “${label}”.`;
+export const severalWords = (field: string, label: string | null): string =>
+  `“${field}” had more than one option chosen, and a fill chooses one: the flow keeps ${label === null ? 'the first' : `“${label}”`}.`;
 
 const joined = (...notes: (string | null | false)[]): string | null =>
   [...new Set(notes.filter((n): n is string => Boolean(n)))].join(' ') || null;
@@ -86,7 +98,7 @@ export class Taking {
   private readonly nameless: NamelessNote[] = [];
   private readonly secretIdentities = new Set<string>();
   private readonly secretFields = new Set<string>();
-  private readonly sameNameOf = new WeakMap<Taken, string | null>();
+  private readonly choices: Choice[] = [];
   private readonly pick: Picker;
   private readonly told: (step: Step) => void;
 
@@ -127,7 +139,11 @@ export class Taking {
   }
 
   fieldKeys(): string[] {
-    return [...this.texts.map((t) => t.about.field), ...this.nameless.map((n) => n.field)];
+    return [
+      ...this.texts.map((t) => t.about.field),
+      ...this.choices.map((c) => c.field),
+      ...this.nameless.map((n) => n.field),
+    ];
   }
 
   becameSecret(field: string | null, identities: readonly string[]): void {
@@ -138,6 +154,12 @@ export class Taking {
         t.about.secret = true;
         t.taken.step.with = PASSWORD;
         t.taken.note = notesFor(t.about);
+      }
+    for (const c of this.choices)
+      if (!c.secret && this.known(c.field, c.identities)) {
+        c.secret = true;
+        c.value = '';
+        this.chosen(c);
       }
     for (const n of this.nameless)
       if (n.chars !== null && this.known(n.field, n.identities)) {
@@ -190,7 +212,7 @@ export class Taking {
     const field: Field = {
       field: seen.field,
       identities: seen.identities,
-      same: joined(note, this.sharesItsName(seen.role, seen.name, seen.field)),
+      same: joined(note, this.sharesItsName(seen.role, seen.name, seen.field), seen.nameNote ?? null),
       ...about,
     };
     const taken: Taken = {
@@ -201,25 +223,41 @@ export class Taking {
     this.push(taken, { field: `field ${seen.field}`, nameless: null });
   }
 
+  private chosen(c: Choice): void {
+    const label = c.secret ? null : c.value;
+    c.taken.step.with = c.secret ? PASSWORD : c.value;
+    c.taken.note = joined(
+      c.same,
+      c.secret && PASSWORD_NOTE,
+      c.repeated && repeatedWords(c.name, label),
+      c.several && severalWords(c.name, label),
+    );
+  }
+
   private async choice(seen: Extract<Seen, { kind: 'choice' }>, before: PickerBefore): Promise<void> {
     const key = `field ${seen.field}`;
-    const notes = joined(
-      seen.repeated && repeatedWords(seen.name, seen.value),
-      seen.several && severalWords(seen.name, seen.value),
-    );
-    const folded = this.folding?.field === key ? this.folding.taken : null;
+    const secret = seen.secret || this.known(seen.field, seen.identities);
+    if (secret) this.becameSecret(seen.field, seen.identities);
+    const now = { secret, value: secret ? '' : seen.value, repeated: seen.repeated, several: seen.several };
+    const folded =
+      this.folding?.field === key ? this.choices.find((c) => c.taken === this.folding?.taken) : null;
     if (folded) {
-      folded.step.with = seen.value;
-      folded.note = joined(this.sameNameOf.get(folded) ?? null, notes);
+      Object.assign(folded, now, { secret: folded.secret || secret });
+      this.chosen(folded);
       return;
     }
     const { role, note } = await this.named(seen.role, seen.name, before);
-    const taken = {
-      step: { fill: seen.name, ...(role && { role }), with: seen.value },
-      note: joined(note, notes),
+    const c: Choice = {
+      taken: { step: { fill: seen.name, ...(role && { role }) }, note: null },
+      field: seen.field,
+      identities: seen.identities,
+      name: seen.name,
+      same: joined(note, seen.nameNote ?? null),
+      ...now,
     };
-    this.sameNameOf.set(taken, note);
-    this.push(taken, { field: key, nameless: null });
+    this.chosen(c);
+    this.choices.push(c);
+    this.push(c.taken, { field: key, nameless: null });
   }
 
   private unseen(): void {
@@ -236,7 +274,10 @@ export class Taking {
           return;
         }
         const { role, note } = await this.named(seen.role, seen.name, before);
-        this.push({ step: { click: seen.name, ...(role && { role }) }, note }, null);
+        this.push(
+          { step: { click: seen.name, ...(role && { role }) }, note: joined(note, seen.nameNote ?? null) },
+          null,
+        );
         return;
       }
       case 'text':

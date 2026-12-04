@@ -18,6 +18,19 @@ createServer((req, res) => {
 </main></body></html>`);
     return;
   }
+  if (req.url === '/card') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><html lang="en"><head><title>Card</title></head><body><main>
+<h1>Card</h1>
+<label>Expiry <select name="expiry" autocomplete="cc-exp"><option>Jan-2031</option><option>Mar-2031</option><option>Mar-2031</option></select></label>
+<label>Month <select name="month" autocomplete="cc-exp-month"><option>May-2032</option><option>Jun-2032</option></select></label>
+<input aria-label="Month typed" autocomplete="cc-exp-month">
+<label>Later <select name="later" id="later"><option>Ant-2033</option><option>Bee-2033</option></select></label>
+<label>Password <input type="password" name="password"></label>
+<button type="button" aria-label="Copy hunter2xyz">Copy</button>
+</main></body></html>`);
+    return;
+  }
   if (req.url === '/masks') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><html lang="en"><head><title>Masks</title>

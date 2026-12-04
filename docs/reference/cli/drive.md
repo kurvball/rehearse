@@ -93,7 +93,8 @@ log only once Rehearse has looked at its field again, before the next step or at
 Every step answers in the [`drive`](/reference/json/#drive) shape, even a usage error: `{ok, command, ms, file, tree}`
 or `{ok: false, command, ms, failure, says}`, plus `v` and `driver`. A refusal outside the steps, such as a manifest
 Rehearse can't read or a service that doesn't come up for its own driver, prints the
-[`error`](/reference/json/#error) shape. It exits 0 when the step is done; 1 when it failed (`not_found`, `ambiguous`,
+[`error`](/reference/json/#error) shape. A step that names an element waits up to 5 seconds for it to appear before it
+answers `not_found`. It exits 0 when the step is done; 1 when it failed (`not_found`, `ambiguous`,
 `not_running`, `timed_out`, `crashed`); and 2 for usage.
 
 The shop's API has no web page, so the following opens one of its JSON answers.

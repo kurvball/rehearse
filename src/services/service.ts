@@ -14,9 +14,19 @@ import path from 'node:path';
 import { RehearseError } from '../errors.ts';
 import { sh, tail } from '../exec.ts';
 import { fill, fillEnv, type Manifest, type Service, type Standin } from '../manifest/index.ts';
-import { alive, checkoutKey, forget, remember, runningServices, stateDir, type Running } from './registry.ts';
+import {
+  alive,
+  checkoutKey,
+  forget,
+  remember,
+  rememberIfStillUp,
+  runningServices,
+  stateDir,
+  type Running,
+} from './registry.ts';
 
 const POLL_MS = 250;
+const HANDOVER_MS = 1_000;
 const STOP_MS = 5_000;
 const TRIES_FOR_A_PORT_NOT_YET_HANDED_OUT = 20;
 
@@ -178,6 +188,18 @@ export async function liveServices(m: Manifest, checkout: string | null = null):
 
 export const restartable = (r: Running): boolean => !!(r.up && r.down && r.daemon);
 
+const upsStillExiting = new WeakMap<Running, { exiting: Promise<void>; until: number }>();
+
+export async function handoverSettled(r: Running): Promise<void> {
+  const still = upsStillExiting.get(r);
+  if (!still) return;
+  let timer: NodeJS.Timeout | undefined;
+  const windowCloses = new Promise((resolve) => (timer = setTimeout(resolve, still.until - Date.now())));
+  await Promise.race([still.exiting, windowCloses]);
+  clearTimeout(timer);
+  upsStillExiting.delete(r);
+}
+
 function readyVarsOf(m: Manifest, r: Running): Record<string, string> {
   return {
     checkout: r.checkout,
@@ -310,8 +332,10 @@ export async function bringUp(
   });
   closeSync(out);
   let exited: number | null | undefined;
-  child.on('exit', (code) => (exited = code));
-  child.on('error', () => (exited = 127));
+  const exit = new Promise<number | null>((resolve) => {
+    child.on('exit', (code) => resolve((exited = code)));
+    child.on('error', () => resolve((exited = 127)));
+  });
   child.unref();
   const pid = child.pid;
   if (pid === undefined) {
@@ -356,6 +380,16 @@ export async function bringUp(
   running.starting = false;
   running.daemon = exited === 0;
   remember(m.dir, running);
+  const until = Date.now() + HANDOVER_MS;
+  if (exited === undefined)
+    upsStillExiting.set(running, {
+      until,
+      exiting: exit.then((code) => {
+        if (code !== 0 || Date.now() > until) return;
+        running.daemon = true;
+        rememberIfStillUp(m.dir, running);
+      }),
+    });
   options.progress?.(`${s.name} is ready${url ? ` at ${url}` : ''} (${Date.now() - begun} ms).`);
   return running;
 }

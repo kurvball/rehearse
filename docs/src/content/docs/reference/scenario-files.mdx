@@ -188,8 +188,9 @@ Each step has exactly one verb.
   ``, . / ; ' ` [ ] \ = -``. Modifiers come first, joined by `+`: `ControlOrMeta`, `Meta`, `Control`, `Alt`, `Shift`.
   So `Meta+k` and `ControlOrMeta+Shift+p`.
 
-Each action may take 5 seconds. After each step, Rehearse waits until the page's tree stops changing (up to 4 seconds),
-then observes it.
+Each action may take 5 seconds, and a step that names an element waits up to as long for it to appear, so a page that
+shows it only once its data loads is acted on once it does. After each step, Rehearse waits until the page's tree stops
+changing (up to 4 seconds), then observes it.
 
 ### Reach modules
 
@@ -233,7 +234,8 @@ export default {
   through and takes a nameless snapshot after each action. `fill` is refused: click the field, then type. The driver
   can't sign in as a person, and the result says so. Between flows, Rehearse runs the world's `before`, brings the
   app up afresh, then runs the world's `add`, so each flow starts where its world starts. That needs a `down` command
-  and an `up` that hands over to a daemon; without them, flows share the app, and `said` says so.
+  and an `up` that hands over to a daemon, which is an `up` that exits 0, at most a second after the app is ready; without
+  them, flows share the app, and `said` says so.
 
 A comparison compares the number of steps, whether each step held, each step's tree, and the errors the page logged
 (in Rehearse's browser), after what is set aside.

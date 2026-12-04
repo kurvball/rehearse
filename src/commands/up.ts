@@ -6,6 +6,7 @@ import { RehearseError } from '../errors.ts';
 import {
   bringDown,
   bringUp,
+  handoverSettled,
   liveServices,
   makeRoom,
   release,
@@ -56,6 +57,7 @@ export const up: Command = {
       });
       running = [...running, r];
     }
+    await Promise.all(running.filter((r) => m.services[r.name]?.drive).map(handoverSettled));
     for (const r of running) release(r);
     if (world && fresh.length) await applyWorld(m, world, 'add', checkout, baseVars(m, checkout, running));
     const out = {

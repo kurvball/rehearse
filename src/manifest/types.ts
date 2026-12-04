@@ -18,7 +18,7 @@ export interface RawManifest {
   };
   defaults?: { service?: string; world?: string; person?: string };
   setAside?: SetAsideRules;
-  affected?: { graph?: string };
+  affected?: { graph?: string; inert?: string[] };
   budget?: { services?: number; checkouts?: number };
 }
 
@@ -192,7 +192,7 @@ export interface Manifest {
   scenarios: Scenarios;
   defaults: { service: string | null; world: string | null; person: string | null };
   setAside: Required<SetAsideRules>;
-  affected: { graph: string | null };
+  affected: { graph: string | null; inert: string[] };
   budget: { services: number; checkouts: number };
   lineOf(at: readonly string[], key?: string): number | undefined;
 }

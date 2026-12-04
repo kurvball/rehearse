@@ -21,6 +21,13 @@
         "type": "string"
       }
     },
+    "inert": {
+      "description": "With --affected, the touched files outside every package that change no behaviour (affected.inert in rehearse.yaml), such as a changeset: they don't reach every scenario. Left out when there are none.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "said": {
       "description": "Anything the reader should know, such as why Ashlar wasn't used.",
       "type": ["string", "null"]

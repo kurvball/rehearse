@@ -75,6 +75,7 @@ export interface Affected {
   by: 'all' | 'graph' | 'packages';
   graph: string | null;
   files: string[];
+  inert: string[];
   said: string | null;
   reached: Reached[];
 }
@@ -136,6 +137,13 @@ export async function affected(
   const files = [
     ...new Set(given.map((f) => toPosix(path.relative(checkout, path.resolve(checkout, f))))),
   ].sort();
+  const neverInert = new Set([
+    toPosix(path.relative(checkout, m.file)),
+    ...scenarios.map((s) =>
+      toPosix(path.relative(checkout, path.resolve(s.from === 'manifest' ? m.dir : checkout, s.file))),
+    ),
+  ]);
+  const inert = files.filter((f) => !neverInert.has(f) && matches(f, m.affected.inert));
   const pkgs = workspaceOf(checkout);
   const graph = graphCommand(m, checkout);
   let said: string | null = null;
@@ -180,7 +188,7 @@ export async function affected(
       if (s.covers.length && matches(r, s.covers)) why.add(`it covers ${r}${via}`);
       const p = pkgOf(r);
       if (!p) {
-        if (!graphHolds && (!through || through === r))
+        if (!graphHolds && (!through || through === r) && !inert.includes(r))
           why.add(`${r} is outside every package, so it reaches every scenario`);
         return;
       }
@@ -204,15 +212,20 @@ export async function affected(
     if (why.size) reached.push({ scenario: s, reachedBy: [...why] });
   }
   const unknown = graphRead?.unknown.filter((f) => files.includes(f)) ?? [];
+  const howItReached = graphRead
+    ? unknown.length
+      ? `The graph doesn't hold ${unknown.join(', ')}: for ${unknown.length === 1 ? 'it' : 'those'}, Rehearse took the package and the packages that depend on it.`
+      : null
+    : [said, jsOnly].filter(Boolean).join(' ') || null;
+  const inertSaid = inert.length
+    ? `${inert.length === 1 ? `${inert[0]} is` : `${inert.length} files (${inert.join(', ')}) are`} outside every package but change no behaviour, so ${inert.length === 1 ? 'it reaches' : 'they reach'} only what covers ${inert.length === 1 ? 'it' : 'them'} or what the graph says (affected.inert).`
+    : null;
   return {
     by: graphRead ? 'graph' : 'packages',
     graph: graphRead ? graph : null,
     files,
-    said: graphRead
-      ? unknown.length
-        ? `The graph doesn't hold ${unknown.join(', ')}: for ${unknown.length === 1 ? 'it' : 'those'}, Rehearse took the package and the packages that depend on it.`
-        : null
-      : [said, jsOnly].filter(Boolean).join(' ') || null,
+    inert,
+    said: [howItReached, inertSaid].filter(Boolean).join(' ') || null,
     reached,
   };
 }

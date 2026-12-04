@@ -57,6 +57,7 @@ export const list: Command = {
       by: reach.by,
       graph: reach.graph,
       files: reach.files,
+      ...(reach.inert.length && { inert: reach.inert }),
       said: reach.said,
       scenarios: reach.reached.map((r) => row(r.scenario, r.reachedBy)),
       refused: read.refused,

@@ -133,6 +133,27 @@ A file in the root package, beside the root `package.json`, counts as outside ev
 that holds the file, the graph says what it reaches instead: in a repository that is one package, every file is
 outside every package, and the graph is what keeps a change from reaching everything.
 
+## Files that change no behaviour
+
+Some files outside every package change nothing a scenario tries: a changeset, a CI workflow, the README at the root.
+Without a rule, each would reach every scenario, and nearly every pull request carries a changeset. So a touched file
+that `affected.inert` names doesn't reach every scenario for being outside every package.
+
+```text title="Terminal"
+$ rehearse list --affected .changeset/two-decimals.md README.md
+0 of 8 scenarios are reached by 2 files.
+No import graph is here (no Ashlar, no affected.graph), so Rehearse took the touched packages and the packages that depend on them. … 2 files (.changeset/two-decimals.md, README.md) are outside every package but change no behaviour, so they reach only what covers them or what the graph says (affected.inert).
+```
+
+That is all it loses. An inert file still reaches a scenario that covers it, and still goes to the import graph, so a
+page that includes the README is still reached through it. A file inside a package is never inert in effect: it
+reaches its package like any other. The manifest and every scenario file are never inert.
+
+By default the inert files are changesets (`.changeset/*.md`), GitHub's workflows, issue and pull request templates,
+`CODEOWNERS` and `dependabot.yml`, editor folders (`.vscode/**`, `.idea/**`), markdown at the repository's root
+(`*.md`) and the licence. A repository whose product is its root markdown, such as a docs site at the root, should
+take `*.md` out of the list. See [affected](/reference/manifest/#affected).
+
 ## Scenarios beside the manifest
 
 A scenario read beside the manifest (a path starting with `./`) sits in no package of the product. Without `covers`,

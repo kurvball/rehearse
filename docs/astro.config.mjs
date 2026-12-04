@@ -80,6 +80,7 @@ const sidebar = [
           { label: 'rehearse.yaml', link: '/reference/manifest/' },
           { label: 'Scenario files', link: '/reference/scenario-files/' },
           { label: 'JSON contract', link: '/reference/json/' },
+          { label: 'The changeset as intent', link: '/reference/changesets/' },
           { label: 'Versions and releases', link: '/reference/versioning/' },
         ],
       },

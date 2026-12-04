@@ -106,7 +106,15 @@ function release(): void {
       act('gh', ['release', 'create', tag, tarball, ...flags]);
     }
     if (npm && !published) {
-      act('npm', ['publish', tarball, '--tag', distTagOf(branch, manifest.version), '--access', 'public']);
+      act('npm', [
+        'publish',
+        tarball,
+        '--tag',
+        distTagOf(branch, manifest.version),
+        '--access',
+        'public',
+        '--provenance',
+      ]);
     }
     if (!npm)
       process.stdout.write('npm: off (set the repository variable NPM_PUBLISH to true to publish).\n');

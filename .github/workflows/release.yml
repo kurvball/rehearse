@@ -21,6 +21,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      id-token: write
     outputs:
       published: ${{ steps.changesets.outputs.published }}
       version: ${{ steps.version.outputs.version }}
@@ -35,6 +36,8 @@ jobs:
           cache: pnpm
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
+      - name: An npm that publishes through trusted publishing (11.5.1 or later)
+        run: npm install --global npm@^11.5.1
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

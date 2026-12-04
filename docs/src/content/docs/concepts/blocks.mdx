@@ -148,7 +148,8 @@ those it brought up in any other checkout:
 The budget allows 1 set of services at once: stopping those in …/shop/.rehearse/checkouts/c68f00d9431f
 ```
 
-Set `budget.services: 2` to allow two. A comparison runs the base, then the head, never both at once.
+Set `budget.services: 2` to allow two. A comparison runs the base, then the head, unless you pass `--parallel 2`:
+then, with room for two sets, it runs both at once.
 
 ### Interrupted runs
 

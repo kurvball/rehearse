@@ -91,6 +91,7 @@ rehearse.yaml:5: services.api has no field “readdy”.
 | `base`                    | string         | `main`                                                     | The branch production runs. `compare` and `stage` use it as the base.                                      |
 | `checkout`                | path           | the git repository holding this file                       | The checkout to run in when none is given, relative to this file. For a manifest kept outside the product. |
 | `prepare`                 | command        | none                                                       | Runs once in each fresh base checkout, before anything else: install, build.                               |
+| `seed`                    | boolean        | `true`                                                     | Seeds a new base checkout's `node_modules` from one prepared with the same lockfile. See below.            |
 | `overlay`                 | list           | none                                                       | Files copied into each checkout before a run.                                                              |
 | [`services`](#services)   | map            | none                                                       | What can come up.                                                                                          |
 | [`signIn`](#signin)       | command or map | none                                                       | Prints the people you can sign in as, with their tokens.                                                   |
@@ -114,6 +115,21 @@ prepare: pnpm install --frozen-lockfile --offline
 `prepare` runs in a base checkout the first time Rehearse makes it (from a ref, under `.rehearse/checkouts/`), with up
 to 30 minutes. Rehearse marks the checkout prepared and doesn't run it again there. It never runs in a folder you name,
 nor in your own checkout. When it fails, the comparison says the base didn't come up, at the step `prepare`.
+
+Before `prepare` runs in a new base checkout, Rehearse seeds it from the newest prepared one whose lockfile
+(`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock` or `bun.lock`) is the same: each package's `node_modules` is
+copied over, hard-linked where its files are already shared with a store such as pnpm's, and with the old checkout's
+path written as the new one's in `.bin` and in `node_modules`' own dot files. `prepare` then has little left to do.
+When `prepare` fails on what was seeded, Rehearse removes it and runs `prepare` again from nothing.
+
+An install that finds everything in place runs no install scripts. If one of them generates code from your source,
+such as Prisma's client from your schema, the seeded copy is the other commit's. Run the generator in `prepare`
+(`pnpm install --frozen-lockfile && pnpm prisma generate`), or turn seeding off:
+
+```yaml title="rehearse.yaml"
+prepare: pnpm install --frozen-lockfile --offline
+seed: false
+```
 
 ### overlay
 
@@ -570,6 +586,9 @@ budget: { services: 1, checkouts: 3 }
 | ----------- | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `services`  | 1–4       | 1       | Sets of services up at once, one set per checkout. To make room, Rehearse stops another checkout's services.                      |
 | `checkouts` | 1 or more | 3       | Base checkouts kept under `.rehearse/checkouts/`. Older ones are removed when Rehearse checks out a ref, and by `rehearse clean`. |
+
+With `services` of 2 or more, `rehearse compare --parallel 2` runs the base and the head at once, one set of services
+each.
 
 ## Placeholders
 

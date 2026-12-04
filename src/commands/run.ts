@@ -1,6 +1,6 @@
 import type { Command } from './command.ts';
 import { runnerOf } from '../kinds/index.ts';
-import { checkoutOf, manifestOf, said } from './command.ts';
+import { checkoutOf, manifestOf, parallelOf, said } from './command.ts';
 import { many, one } from '../args.ts';
 import { RehearseError, usage } from '../errors.ts';
 import { readScenarios, refOf } from '../scenarios/index.ts';
@@ -33,11 +33,12 @@ export const run: Command = {
   name: 'run',
   summary: 'Runs one scenario on a checkout and prints what it observed.',
   usage:
-    'rehearse run <scenario> [--on <checkout|ref>] [--world <name>] [--as <person>] [--real <stand-in>]… [--keep] [--json]',
-  spec: { valued: ['on', 'world', 'as', 'real'], bare: ['keep'] },
+    'rehearse run <scenario> [--on <checkout|ref>] [--world <name>] [--as <person>] [--real <stand-in>]… [--keep] [--parallel <n>] [--json]',
+  spec: { valued: ['on', 'world', 'as', 'real', 'parallel'], bare: ['keep'] },
   async run(args, ctx) {
     const id = args.positional[0];
     if (!id) throw usage('Name the scenario to run: rehearse list shows their ids.');
+    const parallel = parallelOf(args);
     const m = manifestOf(ctx);
     const repo = checkoutOf(m, null, ctx.cwd);
     const on = one(args, 'on');
@@ -62,6 +63,7 @@ export const run: Command = {
       keepUp: args.flags.has('keep'),
       progress: ctx.progress,
       ref: target.ref,
+      parallel,
     });
     let o = side.observations.get(s.id);
     if (!o) {

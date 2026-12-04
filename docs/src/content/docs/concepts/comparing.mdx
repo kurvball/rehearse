@@ -61,7 +61,9 @@ record today's behaviour the day you adopt Rehearse.
 **The base is a git worktree, prepared once.** A ref becomes a detached worktree of its commit under
 `.rehearse/checkouts/<commit>`. Rehearse runs `prepare` there once (installing dependencies, building) and marks it
 prepared. The next comparison against the same commit reuses it. Rehearse keeps the newest three (`budget.checkouts`)
-and `rehearse clean` removes the rest. Rehearse says when it checks a base out.
+and `rehearse clean` removes the rest. Rehearse says when it checks a base out. When the base moves to a new commit
+with the same lockfile, Rehearse first seeds the new checkout's `node_modules` from the newest prepared one, so
+`prepare` has little left to do.
 
 ```text title="Terminal"
 Checking out main (c68f00d9431f) into …/shop/.rehearse/checkouts/c68f00d9431f
@@ -75,7 +77,9 @@ folder. The base and the head can't be the same checkout.
 If the manifest names an `overlay`, its files are copied into each checkout before anything runs there. See
 [keeping the manifest outside the product](/guides/adopt/#keep-the-manifest-outside-the-product).
 
-Scenarios run on the base, then on the head, never both at once. The base runs only the scenarios the head still has.
+Scenarios run on the base, then on the head. With `--parallel 2` or more and `budget.services` of 2 or more, both
+sides run at once, and scenarios that share no service run at the same time; the verdicts and their order stay the
+same. The base runs only the scenarios the head still has.
 
 ## What is set aside
 

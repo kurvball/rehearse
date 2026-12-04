@@ -18,9 +18,10 @@ import { alive, checkoutKey, forget, remember, runningServices, stateDir, type R
 
 const POLL_MS = 250;
 const STOP_MS = 5_000;
+const TRIES_FOR_A_PORT_NOT_YET_HANDED_OUT = 20;
 
-export function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+const anyFreePort = (): Promise<number> =>
+  new Promise((resolve, reject) => {
     const server = createServer();
     server.unref();
     server.once('error', reject);
@@ -30,6 +31,33 @@ export function freePort(): Promise<number> {
       server.close(() => resolve(port));
     });
   });
+
+const LONG_ENOUGH_FOR_ITS_SERVICE_TO_LISTEN_MS = 120_000;
+const handedOutAt = new Map<number, number>();
+
+export async function freePort(): Promise<number> {
+  const now = Date.now();
+  for (const [port, at] of handedOutAt)
+    if (now - at > LONG_ENOUGH_FOR_ITS_SERVICE_TO_LISTEN_MS) handedOutAt.delete(port);
+  let port = await anyFreePort();
+  for (let i = 0; i < TRIES_FOR_A_PORT_NOT_YET_HANDED_OUT && handedOutAt.has(port); i += 1)
+    port = await anyFreePort();
+  handedOutAt.set(port, now);
+  return port;
+}
+
+const checkoutsInUseHere = new Map<string, number>();
+
+export async function inUse<T>(checkout: string, work: () => Promise<T>): Promise<T> {
+  const key = path.resolve(checkout);
+  checkoutsInUseHere.set(key, (checkoutsInUseHere.get(key) ?? 0) + 1);
+  try {
+    return await work();
+  } finally {
+    const left = (checkoutsInUseHere.get(key) ?? 1) - 1;
+    if (left > 0) checkoutsInUseHere.set(key, left);
+    else checkoutsInUseHere.delete(key);
+  }
 }
 
 const portTaken = (port: number): Promise<boolean> =>
@@ -161,12 +189,17 @@ function readyVarsOf(m: Manifest, r: Running): Record<string, string> {
   };
 }
 
-export async function restart(m: Manifest, r: Running): Promise<string | null> {
+export async function restart(
+  m: Manifest,
+  r: Running,
+  whileDown: () => Promise<void> = async () => undefined,
+): Promise<string | null> {
   const s = m.services[r.name];
   if (!s || !restartable(r)) return null;
   const cwd = s.cwd ? path.resolve(r.checkout, s.cwd) : r.checkout;
   const env = r.env ?? {};
   await sh(r.down!, { cwd, env, timeoutMs: 60_000 });
+  await whileDown();
   const up = await sh(r.up!, { cwd, env, timeoutMs: s.timeoutMs });
   const upSaidThisTime = logOf(m, s.name, r.checkout);
   writeFileSync(upSaidThisTime, `${up.stdout}${up.stderr}`);
@@ -347,7 +380,8 @@ export async function makeRoom(
   const sets = [...new Set(others.map((r) => path.resolve(r.checkout)))];
   const over = sets.length + 1 - m.budget.services;
   if (over <= 0) return;
-  for (const set of sets.slice(0, over)) {
+  const notInUseHere = sets.filter((set) => !checkoutsInUseHere.has(set));
+  for (const set of notInUseHere.slice(0, over)) {
     progress?.(
       `The budget allows ${m.budget.services} set${m.budget.services === 1 ? '' : 's'} of services at once: stopping those in ${set}.`,
     );

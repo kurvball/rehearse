@@ -20,6 +20,10 @@
       "description": "Run once in a fresh checkout of a base commit, before anything else: installing dependencies, building.",
       "$ref": "#/$defs/command"
     },
+    "seed": {
+      "description": "Whether a new base checkout starts from the node_modules of the newest one prepared with the same lockfile, before prepare runs. Default true. Turn it off when an install script generates code from your source and prepare doesn't run it again.",
+      "type": "boolean"
+    },
     "overlay": {
       "description": "Files copied into each checkout after prepare, for a manifest kept outside the product. In a repository that adopts Rehearse, commit them instead.",
       "type": "array",

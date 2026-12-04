@@ -38,6 +38,11 @@ export interface StandinUse {
   real: boolean;
 }
 
+export interface SignedInAgain {
+  tokens: Record<string, string>;
+  variables: Record<string, string>;
+}
+
 export interface RunContext {
   manifest: Manifest;
   checkout: string;
@@ -46,6 +51,8 @@ export interface RunContext {
   tokens: Record<string, string>;
   variables: Record<string, string>;
   running: Running[];
+  broughtUpAndUnused: ReadonlySet<string>;
+  signInAgain(): Promise<SignedInAgain>;
   keep: string;
   progress(line: string): void;
 }

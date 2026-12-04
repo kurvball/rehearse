@@ -1,3 +1,4 @@
+export { readAnnouncement } from './announce.ts';
 export { changedFiles, compare, type CompareOptions, type Compared, type Comparison } from './compare.ts';
 export { clip, jsonDifferences, lineHunks, textDifferences, type Difference } from './diff.ts';
 export {

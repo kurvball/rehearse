@@ -22,6 +22,7 @@ function meetsTheGateAnswer(value: unknown): void {
   if (!isAnAnswer(value)) throw new Error(JSON.stringify(isAnAnswer.errors, null, 2));
 }
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const PRICES = 'packages/api/items.hurl#The owner sees every item';
 const REPORT = 'packages/report/weekly.rehearse.yaml';
 
@@ -206,7 +207,7 @@ describe('a gate answer from a large comparison', () => {
     expect(answer.details).not.toMatch(/@robin|@octocat|@team/);
     expect(answer.summary).not.toMatch(/@team/);
     expect(answer.details).not.toMatch(/\r/);
-    expect(answer.details.isWellFormed()).toBe(true);
-    expect(answer.summary.isWellFormed()).toBe(true);
+    expect(answer.details).not.toMatch(LONE_SURROGATE);
+    expect(answer.summary).not.toMatch(LONE_SURROGATE);
   });
 });

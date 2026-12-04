@@ -48,6 +48,13 @@ flags:
     added: 1.3.0
     default: 1, one thing at a time
     says: Runs up to this many groups of scenarios at once, and the base beside the head when `budget.services` allows two sets of services. The verdicts, and their order in the JSON, are the same as one at a time.
+  gate:
+    added: unreleased
+    default: off
+    says: "Prints the gate answer instead of the comparison, one JSON object a pull request report reads. It exits 0 when ok, 1 when not, and 2 when it can't compare: a refusal, or a base that doesn't come up. See [Use Rehearse at a gate](/guides/gates/#answer-a-pull-request-report)."
+  preview:
+    added: unreleased
+    says: With `--gate`, the address of the stage preview, linked first in the answer.
 ---
 
 Each scenario gets one verdict. When more than one applies, the first in this list wins.

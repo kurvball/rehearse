@@ -74,6 +74,7 @@ const withoutTimes = (json: unknown): unknown =>
     ),
   );
 
+const NOT_ARGUMENTS = ['format', 'gate', 'preview'];
 describe('the tools rehearse mcp serves', () => {
   it('mirror the commands: their words and options as arguments, their schema as output', async () => {
     const { client } = await connected(scratch());
@@ -92,7 +93,7 @@ describe('the tools rehearse mcp serves', () => {
       });
       expect(tool.description).toContain(`schema/v1/${schemaOf[name]}.schema.json`);
       const keys = Object.keys(tool.inputSchema.properties ?? {});
-      for (const never of ['json', 'help', 'format']) expect(keys).not.toContain(never);
+      for (const never of ['json', 'help', ...NOT_ARGUMENTS]) expect(keys).not.toContain(never);
       const command = COMMANDS.find((c) => c.name === tool.name)!;
       const expected =
         name === 'drive'
@@ -104,7 +105,9 @@ describe('the tools rehearse mcp serves', () => {
             ]
           : [
               ...synopsisOf(command.usage, command.spec.valued).words.map((w) => w.name),
-              ...[...command.spec.valued, ...command.spec.bare, 'manifest'].filter((f) => f !== 'format'),
+              ...[...command.spec.valued, ...command.spec.bare, 'manifest'].filter(
+                (f) => !NOT_ARGUMENTS.includes(f),
+              ),
             ].map(camelCase);
       expect(new Set(keys)).toEqual(new Set(expected));
     }

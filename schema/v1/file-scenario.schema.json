@@ -33,6 +33,10 @@
         "type": "string"
       }
     },
+    "contract": {
+      "description": "A contract, such as a command's JSON: editing the scenario doesn't say its output changed on purpose, so a change still needs an announcement, such as a rehearse: line in a changeset.",
+      "type": "boolean"
+    },
     "input": {
       "description": "The input: a file beside this one, or a command that writes {{input}}.",
       "type": "object",

@@ -34,7 +34,7 @@ export function comparisonText(c: Comparison): string {
     for (const s of these) {
       const where = `${s.scenario.file}${s.scenario.line ? `:${s.scenario.line}` : ''}`;
       lines.push(
-        `  ${s.scenario.name}  (${where})${s.said === 'announced' && s.why ? ` — announced: ${s.why}` : s.said === 'edited' ? ' — its definition was edited' : ''}`,
+        `  ${s.scenario.name}  (${where})${s.said === 'announced' && s.why ? ` — announced: ${s.why}` : s.said === 'edited' ? ' — its definition was edited' : s.verdict === 'unsaid' && s.edited ? ' — its definition was edited too, but it is a contract: announce what changed' : ''}`,
       );
       for (const d of s.differences.slice(0, 4))
         lines.push(`    ${d.path}: ${d.base} → ${d.head}${d.count > 1 ? `  (${d.count} places)` : ''}`);

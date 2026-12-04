@@ -398,7 +398,8 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     const edited =
       s.from === 'checkout' && baseScenario !== undefined && baseScenario.definition !== s.definition;
     const announcement = announcementFor(s.id, announced);
-    const said = announcement ? 'announced' : edited ? 'edited' : null;
+    const aContract = s.contract === true || baseScenario?.contract === true;
+    const said = announcement ? 'announced' : edited && !aContract ? 'edited' : null;
     const changed = differences.length > 0;
     const failsOnHead = !h.ok;
     const failsOnBase = b ? !b.ok : false;

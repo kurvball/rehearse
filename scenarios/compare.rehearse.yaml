@@ -1,6 +1,7 @@
 name: A comparison of the shop, as rehearse compare --json prints it
 describe: Every verdict, the counts, the differences and what was set aside, on the shop fixture's change. A field that changes here changes for every reader of the comparison schema. How long it took, and the folder of the run that made it, change every run and are set aside.
 covers: ['src/compare/index.ts', 'src/commands/compare.ts']
+contract: true
 run: node scenarios/shop-repository.mjs test/fixtures/shop {{output}}/shop && node src/cli.ts compare --manifest {{output}}/shop/rehearse.yaml --base main --json > {{output}}/comparison.json || test $? -eq 1
 timeout: 300
 output:

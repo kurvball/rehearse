@@ -15,6 +15,7 @@ export interface Scenario {
   person: string | null;
   service: string | null;
   covers: string[];
+  contract?: boolean;
   spec: unknown;
 }
 

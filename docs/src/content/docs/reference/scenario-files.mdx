@@ -395,6 +395,7 @@ The schema is `schema/v1/file-scenario.schema.json`. The scenario's id is its fi
 | `person`   | person name           | `defaults.person` | Who it runs as: their token is `{{token}}` and `$REHEARSE_TOKEN`.                                                                |
 | `services` | service names         | none              | Services that must be up while it runs.                                                                                          |
 | `covers`   | globs                 | none              | Files whose change reaches it, for `--affected`.                                                                                 |
+| `contract` | boolean               | `false`           | A contract, such as a command's JSON: editing it doesn't say its output changed on purpose, so a change still needs announcing.  |
 | `input`    | map                   | none              | `file`: a file beside this one. Or `command`: a command that writes `{{input}}`, and `name`, that file's name (default `input`). |
 | `run`      | command, required     |                   | Turns the input into the output.                                                                                                 |
 | `cwd`      | path                  | the checkout      | Where `input.command` and `run` run, relative to the checkout.                                                                   |

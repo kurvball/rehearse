@@ -45,6 +45,7 @@ export interface FileSpec {
   person?: string;
   services?: string[];
   covers?: string[];
+  contract?: boolean;
   input?: { file?: string; command?: string; name?: string };
   run: string;
   cwd?: string;
@@ -100,6 +101,7 @@ registerReader({
         person: spec.person ?? m.defaults.person,
         service: spec.services?.[0] ?? null,
         covers: [...f.covers, ...(spec.covers ?? [])],
+        ...(spec.contract === true && { contract: true }),
         spec,
       } satisfies Scenario,
     ];

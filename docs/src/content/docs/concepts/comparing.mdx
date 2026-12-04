@@ -191,6 +191,11 @@ A change can say what it changes in two ways. They are kept apart:
 When both apply, announced wins: the why is what a reviewer wants to read. The line counts the two apart:
 `4 changed and said so (3 announced, 1 edited)`. See [announcing what a change changes](/guides/announce/).
 
+A file scenario marked `contract: true`, such as a command's JSON, is the exception: an edit to it doesn't count. Only
+an announcement says its output changed on purpose, so a change that edits the scenario and its output together, with
+nothing announcing it, is **changed without saying so**, with `— its definition was edited too, but it is a contract:
+announce what changed`. It counts as a contract when either side says so, so taking the flag away doesn't dodge it.
+
 "Edited" is decided per scenario, never per file. Rehearse hashes each scenario's own parsed definition:
 
 | Kind  | Its definition                                                                                                                         |

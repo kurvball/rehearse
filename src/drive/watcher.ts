@@ -22,6 +22,7 @@ export interface SecretsInPage {
   lookAt(el: Element): Looked;
   focused(): Looked;
   recheck(keys: readonly string[]): BecameSecret[];
+  secretValueOf(key: string): string | null;
   onSecret(listener: (became: BecameSecret) => void): void;
 }
 
@@ -266,6 +267,12 @@ export function watchForSecrets({ key, autocomplete }: Watching): void {
       lookAt,
       focused,
       recheck,
+      secretValueOf: (wanted: string) => {
+        const el = byKey.get(wanted);
+        return el && isSecret(el) && 'value' in el && typeof el.value === 'string' && el.value
+          ? el.value
+          : null;
+      },
       onSecret: (listener: (became: BecameSecret) => void) => listeners.push(listener),
     },
   });

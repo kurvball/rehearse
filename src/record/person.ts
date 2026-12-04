@@ -1,8 +1,8 @@
-import type { Page } from 'playwright-core';
 import {
   calm,
   HIDDEN_VALUE,
   hiddenInWords,
+  secretValueOf,
   secretValuesNow,
   TREE_WITHHELD,
   keptText,
@@ -231,12 +231,19 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
     (step) => w.progress(`  ${toldWords(step)}`),
   );
   const knownSecrets = new Set<string>();
-  const namesHidden = async (from: Page, seen: Seen): Promise<string | null> => {
+  const typedSecrets = new Map<string, string>();
+  const namesHidden = async (seen: Seen, read: Promise<string[] | null>): Promise<string | null> => {
     if (!('name' in seen)) return null;
-    const now = await secretValuesNow(from);
+    const now = await read;
     if (now === null) return null;
     if (seen.kind !== 'text') for (const value of now) knownSecrets.add(value);
     return hiddenInWords(seen.name, [...knownSecrets, ...now]);
+  };
+  const keepTyped = async (seen: Seen, typed: Promise<string | null> | null): Promise<void> => {
+    const value = typed ? await typed : null;
+    if (value && seen.kind === 'text') typedSecrets.set(seen.field, value);
+    if (seen.kind !== 'text' && seen.kind !== 'unseen')
+      for (const v of typedSecrets.values()) knownSecrets.add(v);
   };
   const beforeNow = (): PickerBefore => {
     const tree = before;
@@ -270,10 +277,15 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
             return;
           }
           const asItWas = beforeNow();
-          const hidden = 'name' in seen && seen.name ? namesHidden(source.page, seen) : null;
+          const read = 'name' in seen && seen.name ? secretValuesNow(source.page) : null;
+          const typed = seen.kind === 'text' ? secretValueOf(source.page, seen.field) : null;
           waiting += 1;
           queue = queue
-            .then(async () => taking.take(await namedSafely(seen, hidden), asItWas))
+            .then(async () => {
+              await keepTyped(seen, typed);
+              const hidden = read ? namesHidden(seen, read) : null;
+              await taking.take(await namedSafely(seen, hidden), asItWas);
+            })
             .catch(() => undefined)
             .then(lookAgainWhenIdle)
             .catch(() => undefined);

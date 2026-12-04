@@ -13,6 +13,7 @@ export {
   fieldNow,
   focusedNow,
   recheckNow,
+  secretValueOf,
   treeOf,
   type Launching,
   type SignIn,

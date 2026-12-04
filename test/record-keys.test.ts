@@ -55,6 +55,48 @@ describe('a password a person types key by key', () => {
   });
 });
 
+describe('a password typed key by key before the page navigates', () => {
+  let dir: string;
+  let out: Said;
+  let recorded: Recorded;
+  const heard: string[] = [];
+
+  beforeAll(async () => {
+    dir = web(true);
+    out = await asThePerson(
+      dir,
+      ['flows/reload.flow.yaml', '--start', '/card', '--json'],
+      async (page) => {
+        await page.getByRole('textbox', { name: 'Password' }).pressSequentially('hunter2xyz');
+        await page.getByRole('textbox', { name: 'Password' }).press('Enter');
+        await page.reload();
+        await page.getByRole('textbox', { name: 'Long key' }).pressSequentially('testpass9');
+        await page.getByRole('textbox', { name: 'Long key' }).press('Enter');
+        await page.reload();
+        await page.getByRole('button', { name: 'Run tests' }).click();
+        await page.getByRole('button', { name: 'Copy hunter2xyz' }).click();
+      },
+      6,
+      heard,
+    );
+    recorded = out.json as Recorded;
+  });
+
+  it('still hides it in a name on the next page', () => {
+    expect(out.code).toBe(0);
+    expect(recorded.steps[5]).toEqual({ click: 'Copy ‹secret›', role: 'button' });
+    expect(recorded.warnings.find((w) => w.step === 6)?.says).toContain('secret value');
+    const all = `${readFileSync(path.join(dir, 'flows/reload.flow.yaml'), 'utf8')}\n${JSON.stringify(out.json)}\n${out.text}\n${heard.join('\n')}`;
+    expect(all).not.toContain('hunter2xyz');
+    expect(all).not.toContain('testpass9');
+  });
+
+  it('leaves a name that holds only a piece of one as it is', () => {
+    expect(recorded.steps[4]).toEqual({ click: 'Run tests' });
+    expect(recorded.warnings.some((w) => w.step === 5)).toBe(false);
+  });
+});
+
 describe('a password a flow types key by key', () => {
   it('leaves a name that holds a piece of it as it is in the trees, and hides it whole', async () => {
     const dir = web();

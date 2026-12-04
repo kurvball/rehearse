@@ -166,6 +166,18 @@ export async function fieldNow(page: Page, name: string, role: string | null): P
   }
 }
 
+export async function secretValueOf(page: Page, key: string): Promise<string | null> {
+  try {
+    return await page.evaluate(
+      ({ secrets, wanted }) =>
+        (window as unknown as InPage)[Symbol.for(secrets)]?.secretValueOf(wanted) ?? null,
+      { secrets: SECRETS, wanted: key },
+    );
+  } catch {
+    return null;
+  }
+}
+
 export async function recheckNow(page: Page, keys: readonly string[]): Promise<BecameSecret[]> {
   if (keys.length === 0) return [];
   const each = await Promise.all(

@@ -67,6 +67,10 @@ importers:
       starlight-llms-txt:
         specifier: 0.12.0
         version: 0.12.0(@astrojs/markdown-satteri@0.4.10)(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1))(typescript@7.0.2))(astro@7.4.14(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1))
+    devDependencies:
+      '@kurvball/starlight-theme':
+        specifier: https://github.com/kurvball/brand/releases/download/starlight-theme-v0.1.1/kurvball-starlight-theme-0.1.1.tgz
+        version: https://github.com/kurvball/brand/releases/download/starlight-theme-v0.1.1/kurvball-starlight-theme-0.1.1.tgz(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1))(typescript@7.0.2))
 
 packages:
 
@@ -574,6 +578,15 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.4':
     resolution: {integrity: sha512-cfjqsNh4oYikxFeylXKhZ0BxvrwIIztu+g5JFFObYMO3YTmHwv66DrHCh91wTgTGz0q4+Tj/iTIYkngqCpX0Cg==}
 
+  '@fontsource-variable/geist-mono@5.3.0':
+    resolution: {integrity: sha512-vBbuwDEo9AkrqADMXOrlAR3DFcJi4/JxeuU43FoiQERnNwsfXNnvxvReZG02cQKmyk4DZkZdBZX3oTDvy2zBAw==}
+
+  '@fontsource-variable/geist@5.3.0':
+    resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
+
+  '@fontsource-variable/source-serif-4@5.3.1':
+    resolution: {integrity: sha512-4Rtay22SC4lMvw11r/+9kxANB6P3M0X8s1NudBC2v0J1KU2y3DcMoNcT3lBoZ/CqLirzf+StlO6UlJilyrvaUg==}
+
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
     engines: {node: '>=18'}
@@ -744,6 +757,13 @@ packages:
     version: 1.1.0
     engines: {node: '>=22.18'}
     hasBin: true
+
+  '@kurvball/starlight-theme@https://github.com/kurvball/brand/releases/download/starlight-theme-v0.1.1/kurvball-starlight-theme-0.1.1.tgz':
+    resolution: {integrity: sha512-7gKdRzuSF4GyM8nVqqrJdeEOEABK+3GdXnMNBauU8qbYhsVnk43V2RtA4LHn7Z2+Xxu4Mvlfy3URFfls3UJJJg==, tarball: https://github.com/kurvball/brand/releases/download/starlight-theme-v0.1.1/kurvball-starlight-theme-0.1.1.tgz}
+    version: 0.1.1
+    engines: {node: '>=22.18'}
+    peerDependencies:
+      '@astrojs/starlight': '>=0.43.0'
 
   '@manypkg/find-root@3.1.0':
     resolution: {integrity: sha512-BcSqCyKhBVZ5YkSzOiheMCV41kqAFptW6xGqYSTjkVTl9XQpr+pqHhwgGCOHQtjDCv7Is6EFyA14Sm5GVbVABA==}
@@ -3323,6 +3343,12 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.4
 
+  '@fontsource-variable/geist-mono@5.3.0': {}
+
+  '@fontsource-variable/geist@5.3.0': {}
+
+  '@fontsource-variable/source-serif-4@5.3.1': {}
+
   '@img/colour@1.1.0':
     optional: true
 
@@ -3438,6 +3464,13 @@ snapshots:
     transitivePeerDependencies:
       - oxlint-tsgolint
       - vite-plus
+
+  '@kurvball/starlight-theme@https://github.com/kurvball/brand/releases/download/starlight-theme-v0.1.1/kurvball-starlight-theme-0.1.1.tgz(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1))(typescript@7.0.2))':
+    dependencies:
+      '@astrojs/starlight': 0.43.2(astro@7.4.14(@types/node@22.20.7)(esbuild@0.28.2)(yaml@2.9.1))(typescript@7.0.2)
+      '@fontsource-variable/geist': 5.3.0
+      '@fontsource-variable/geist-mono': 5.3.0
+      '@fontsource-variable/source-serif-4': 5.3.1
 
   '@manypkg/find-root@3.1.0':
     dependencies:

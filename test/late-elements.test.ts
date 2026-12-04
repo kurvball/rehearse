@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { launch, picks } from '../src/drive/index.ts';
 import { cli, scratch } from './helpers.ts';
 
 const SERVER = `import { createServer } from 'node:http';
@@ -78,5 +79,21 @@ steps:
     };
     expect(run.ok).toBe(false);
     expect(run.failures[0]!.got).toContain('Tail');
+  });
+});
+
+describe('a recording’s look at the names on the page now', () => {
+  it('answers at once for a name the page no longer shows, without waiting for it', async () => {
+    const browser = await launch();
+    try {
+      const page = await browser.newPage();
+      await page.setContent('<main><button type="button">Head</button></main>');
+      const begun = Date.now();
+      expect(await picks(page, 'Tail', 'button')).toBe('none');
+      expect(Date.now() - begun).toBeLessThan(2_000);
+      expect(await picks(page, 'Head', 'button')).toBe('one');
+    } finally {
+      await browser.close();
+    }
   });
 });

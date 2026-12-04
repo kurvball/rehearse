@@ -109,8 +109,15 @@ async function shownWithin(page: Page, name: string, role: string | null): Promi
   }
 }
 
-async function theOne(page: Page, name: string, role: string | null): Promise<{ named: Named; at: Locator }> {
-  const found = await shownWithin(page, name, role);
+async function theOne(
+  page: Page,
+  name: string,
+  role: string | null,
+  waits = true,
+): Promise<{ named: Named; at: Locator }> {
+  const found = waits
+    ? await shownWithin(page, name, role)
+    : findNamed(namedIn(await treeOf(page)), name, role);
   if (found.found === 'none')
     throw new Stopped('not_found', await secretsHiddenInWords(page, notFoundWords(name, role, found.near)));
   if (found.found === 'many')
@@ -141,7 +148,7 @@ const noOptionWords = (field: string, wanted: string, options: readonly string[]
 
 export async function picks(page: Page, name: string, role: string | null): Promise<Picked> {
   try {
-    await theOne(page, name, role);
+    await theOne(page, name, role, false);
     return 'one';
   } catch (error) {
     return error instanceof Stopped && error.failure === 'ambiguous' ? 'many' : 'none';

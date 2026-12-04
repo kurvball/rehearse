@@ -230,6 +230,11 @@ headers, storage and cookies apply; sign-in steps don't, since a canvas has no s
 
 A step's `with:` can use `{{token}}` too. The step kept in the result is the one you wrote, never the filled one.
 
+A secret field's value never shows in a tree: a password field, a field whose `autocomplete` is a password, a
+one-time code or a card's number, expiry or code, and a field a text-security style masks all read `‹secret›`, as in
+`textbox "Password": ‹secret›`. That holds for every tree Rehearse keeps: a flow's steps, a piece's schemes, and
+`rehearse drive snapshot`. A service's own driver makes its own trees, so it decides what they show.
+
 ## Drive through a service's own driver
 
 Some products already have a driver: a command that runs the app and takes one step at a time, such as `pnpm drive`.

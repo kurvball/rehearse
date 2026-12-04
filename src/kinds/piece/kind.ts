@@ -12,7 +12,7 @@ import {
   type Difference,
   type Rules,
 } from '../../compare/index.ts';
-import { calm, contextFor, errorsOf, FIXED_TIME, launch } from '../../drive/index.ts';
+import { calm, contextFor, errorsOf, FIXED_TIME, launch, secretsHidden } from '../../drive/index.ts';
 import { errorText } from '../../errors.ts';
 import { hashOf, type Manifest } from '../../manifest/index.ts';
 import { registerReader, toPosix, type Scenario } from '../../scenarios/index.ts';
@@ -180,7 +180,8 @@ async function observe(page: Page, url: string, shot: string, errors: string[]):
       ? null
       : `It never rendered${errors.length ? `: ${errors[0]}` : ' within 20 seconds'}`;
   const root = page.locator(`#${ROOT_ID}`);
-  const tree = threw ? null : await root.ariaSnapshot({ timeout: 5_000 }).catch(() => null);
+  const seen = threw ? null : await root.ariaSnapshot({ timeout: 5_000 }).catch(() => null);
+  const tree = seen === null ? null : await secretsHidden(root, seen);
   let violations: SchemeSeen['violations'] = [];
   if (!threw) {
     await page.addScriptTag({ content: axe() });
@@ -331,7 +332,7 @@ export async function runPieces(
 
 registerRunner({
   kind: 'piece',
-  version: 'piece/2',
+  version: 'piece/3',
   services: () => [],
   run: (scenarios, ctx) => runPieces(scenarios, ctx),
   compare(base, head, rules: Rules, counts: Counts, _s, m: Manifest) {

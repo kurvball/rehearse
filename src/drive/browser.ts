@@ -65,6 +65,55 @@ export class Stopped extends Error {
 
 export const treeOf = (page: Page): Promise<string> => page.locator('body').ariaSnapshot({ timeout: ACT_MS });
 
+const SECRET_AUTOCOMPLETE = [
+  'current-password',
+  'new-password',
+  'one-time-code',
+  'cc-number',
+  'cc-csc',
+  'cc-exp',
+];
+
+export const HIDDEN_VALUE = '‹secret›';
+
+const HELD = /^(\s*- [\w-]+(?: "(?:[^"\\]|\\.)*")?(?: \[[^\]]*\])*): (.+)$/;
+
+async function linesOfSecretFields(scope: Locator): Promise<Set<string>> {
+  const lines = new Set<string>();
+  const itself = await scope.evaluate((el) => el.matches('input, textarea')).catch(() => false);
+  const fields = itself ? [scope] : await scope.locator('input, textarea').all();
+  for (const field of fields) {
+    const secret = await field
+      .evaluate((el, autocomplete) => {
+        const input = el as HTMLInputElement;
+        const style = getComputedStyle(input) as CSSStyleDeclaration & { webkitTextSecurity?: string };
+        return (
+          input.type === 'password' ||
+          autocomplete.includes((input.autocomplete || '').toLowerCase()) ||
+          (style.webkitTextSecurity ?? 'none') !== 'none' ||
+          /text-security/i.test(style.fontFamily)
+        );
+      }, SECRET_AUTOCOMPLETE)
+      .catch(() => true);
+    if (!secret) continue;
+    const own = (await field.ariaSnapshot({ timeout: ACT_MS }).catch(() => '')).split('\n')[0]?.trim() ?? '';
+    if (HELD.test(own)) lines.add(own);
+  }
+  return lines;
+}
+
+export async function secretsHidden(scope: Locator, tree: string): Promise<string> {
+  const secret = await linesOfSecretFields(scope);
+  if (secret.size === 0) return tree;
+  return tree
+    .split('\n')
+    .map((line) => (secret.has(line.trim()) ? line.replace(HELD, `$1: ${HIDDEN_VALUE}`) : line))
+    .join('\n');
+}
+
+export const seenTree = async (page: Page): Promise<string> =>
+  secretsHidden(page.locator('body'), await calm(page));
+
 export async function calm(page: Page): Promise<string> {
   const begun = Date.now();
   let last = await treeOf(page).catch(() => '');
@@ -87,7 +136,9 @@ async function theOne(page: Page, name: string, role: string | null): Promise<{ 
   if (count === 1) return { named: one, at };
   if (count === 0) throw new Stopped('not_found', notFoundWords(name, role, []));
   const lines = await Promise.all(
-    (await at.all()).map(async (each) => (await each.ariaSnapshot()).split('\n')[0]!.trim()),
+    (await at.all()).map(async (each) =>
+      (await secretsHidden(each, await each.ariaSnapshot())).split('\n')[0]!.trim(),
+    ),
   );
   throw new Stopped('ambiguous', sameWords(one, lines));
 }
@@ -154,10 +205,12 @@ export async function act(page: Page, command: Command, at: number = Date.now())
         await calm(page);
         return done('key', at);
       case 'snapshot': {
-        if (command.name === null) return done('snapshot', at, { tree: await calm(page) });
+        if (command.name === null) return done('snapshot', at, { tree: await seenTree(page) });
         await calm(page);
         const { at: target } = await theOne(page, command.name, command.role);
-        return done('snapshot', at, { tree: await target.ariaSnapshot({ timeout: ACT_MS }) });
+        return done('snapshot', at, {
+          tree: await secretsHidden(target, await target.ariaSnapshot({ timeout: ACT_MS })),
+        });
       }
       case 'screenshot': {
         mkdirSync(path.dirname(path.resolve(command.file)), { recursive: true });

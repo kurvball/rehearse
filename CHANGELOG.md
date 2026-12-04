@@ -6,6 +6,18 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.5.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- `rehearse announce` prints what a change announces, and with `--draft` proposes an announcement for each scenario that changed without saying so, as YAML or as a changeset's `announce` block. `rehearse mcp` serves `list`, `compare`, `drive` and `announce` as MCP tools on stdio, each answering with its command's `--json` object.
+
+### Patch Changes
+
+- Stopping a comparison with Ctrl-C no longer leaves running a service that came up while Rehearse was stopping. A `--json` given before `--` is no longer read as a word after it.
+
 ## 1.4.0
 
 _Released 2026-12-04._

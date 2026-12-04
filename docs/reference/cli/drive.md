@@ -87,7 +87,8 @@ five names close to it. When more than one element matches, give `--role`.
 One drive runs at a time per manifest. Each step it takes is kept in `.rehearse/drive-steps.jsonl` until the next
 `start`, so [`record --from-drive`](#record) can write the walk as a flow. Rehearse keeps typed text only for plain
 fields it can see: a step's text is kept out when its field isn't plain, may hold a secret or later becomes one, when
-focus moved while it typed, when it went through a service's own driver, and when it failed.
+focus moved while it typed, when it went through a service's own driver, and when it failed. Text is written to the
+log only once Rehearse has looked at its field again, before the next step or at `stop`.
 
 Every step answers in the [`drive`](/reference/json/#drive) shape, even a usage error: `{ok, command, ms, file, tree}`
 or `{ok: false, command, ms, failure, says}`, plus `v` and `driver`. A refusal outside the steps, such as a manifest

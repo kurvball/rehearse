@@ -28,10 +28,37 @@ export interface SecretsInPage {
 export function watchForSecrets(key: string): void {
   if (Symbol.for(key) in window) return;
   const PLAIN_TYPES = new Set(['text', 'email', 'search', 'url', 'tel', 'number']);
-  const AUTOCOMPLETE = new Set(['current-password', 'new-password', 'one-time-code', 'cc-number', 'cc-csc']);
+  const AUTOCOMPLETE = new Set([
+    'current-password',
+    'new-password',
+    'one-time-code',
+    'cc-number',
+    'cc-csc',
+    'cc-exp',
+  ]);
   const SAYS_SECRET = /pass|secret|token|pwd/i;
-  const SECRET_WORDS = new Set(['otp', 'pin', 'key', 'cvv', 'cvc', 'ssn']);
-  const SECRET_PHRASES = ['security code', 'verification code'];
+  const SECRET_WORDS = new Set([
+    'otp',
+    'totp',
+    'pin',
+    'pincode',
+    'nip',
+    'key',
+    'apikey',
+    'cvv',
+    'cvv2',
+    'cvc',
+    'ssn',
+    'iban',
+    'securitycode',
+  ]);
+  const SECRET_PHRASES = [
+    'security code',
+    'verification code',
+    'authentication code',
+    'recovery code',
+    'card number',
+  ];
   const secret = new WeakSet<Element>();
   const secretIdentities = new Set<string>();
   const watched = new WeakSet<Node>();
@@ -108,8 +135,10 @@ export function watchForSecrets(key: string): void {
     ['textbox', 'searchbox', 'combobox', 'spinbutton'].includes(el.getAttribute('role') ?? '');
   const masked = (el: Element): boolean => {
     const view = el.ownerDocument.defaultView;
-    const said = view ? view.getComputedStyle(el).getPropertyValue('-webkit-text-security') : '';
-    return Boolean(said) && said !== 'none';
+    if (!view) return false;
+    const style = view.getComputedStyle(el);
+    const security = style.getPropertyValue('-webkit-text-security');
+    return (Boolean(security) && security !== 'none') || /text-security/i.test(style.fontFamily);
   };
   const looksSecret = (el: Element): boolean =>
     (el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'password') ||
@@ -142,10 +171,21 @@ export function watchForSecrets(key: string): void {
       if (el.shadowRoot) watch(el.shadowRoot);
     }
   };
+  let recheckWaiting = false;
+  const recheckAll = (): void => {
+    recheckWaiting = false;
+    for (const el of byKey.values()) mark(el);
+  };
+  const recheckSoon = (): void => {
+    if (recheckWaiting) return;
+    recheckWaiting = true;
+    queueMicrotask(recheckAll);
+  };
   const watch = (root: Document | ShadowRoot): void => {
     if (watched.has(root)) return;
     watched.add(root);
     new MutationObserver((records) => {
+      recheckSoon();
       for (const r of records) {
         if (r.type === 'attributes' && r.target instanceof Element) {
           if (r.attributeName === 'type' && r.oldValue?.toLowerCase() === 'password') markForGood(r.target);
@@ -156,6 +196,7 @@ export function watchForSecrets(key: string): void {
     }).observe(root, {
       subtree: true,
       childList: true,
+      characterData: true,
       attributes: true,
       attributeOldValue: true,
       attributeFilter: [
@@ -214,13 +255,9 @@ export function watchForSecrets(key: string): void {
     for (const node of event.composedPath()) if (node instanceof ShadowRoot) watch(node);
   };
   for (const type of ['pointerdown', 'focusin', 'keydown']) window.addEventListener(type, watchPath, true);
-  window.addEventListener(
-    'focusout',
-    () => {
-      for (const el of byKey.values()) mark(el);
-    },
-    true,
-  );
+  for (const type of ['focusout', 'load', 'transitionend', 'animationend'])
+    window.addEventListener(type, recheckSoon, true);
+  window.addEventListener('pagehide', recheckAll, true);
   watch(document);
   Object.defineProperty(window, Symbol.for(key), {
     value: {

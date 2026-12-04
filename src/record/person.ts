@@ -249,10 +249,11 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
       });
     });
     recording = true;
+    const where = startWithoutTokens(opened.url, opened.tokens).start;
     w.progress(
       w.devtoolsPort === null
-        ? `Recording ${svc.name} at ${opened.url} in a Chromium window. Close it, or press Ctrl-C, to write the flow.`
-        : `Recording ${svc.name} at ${opened.url}, headless, open to the DevTools protocol on 127.0.0.1:${w.devtoolsPort}. Close the page to write the flow.`,
+        ? `Recording ${svc.name} at ${where} in a Chromium window. Close it, or press Ctrl-C, to write the flow.`
+        : `Recording ${svc.name} at ${where}, headless, open to the DevTools protocol on 127.0.0.1:${w.devtoolsPort}. Close the page to write the flow.`,
     );
     await untilClosedOrInterrupted(opened, w.interrupts.hold());
     recording = false;

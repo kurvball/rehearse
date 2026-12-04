@@ -18,6 +18,50 @@ createServer((req, res) => {
 </main></body></html>`);
     return;
   }
+  if (req.url === '/masks') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><html lang="en"><head><title>Masks</title>
+<style>.hide input { -webkit-text-security: disc; }</style></head><body><main>
+<h1>Masks</h1>
+<form id="words"><label>Word <input name="word"></label></form>
+<button type="button" id="hide">Hide</button>
+<label><span id="nickname-says">Nickname</span> <input name="nickname"></label>
+<button type="button" id="rename">Rename</button>
+<input aria-label="Motto" class="later">
+<button type="button" id="mask">Mask</button>
+<input aria-label="TOTP">
+<input aria-label="Recovery code">
+<input aria-label="IBAN">
+<input aria-label="Card number">
+<input aria-label="Expiry" autocomplete="cc-exp">
+<input aria-label="Shade" style="font-family: text-security-disc">
+<input aria-label="Access" name="apikey">
+<input aria-label="Note">
+</main>
+<script>
+document.getElementById('hide').addEventListener('click', () => {
+  document.getElementById('words').className = 'hide';
+});
+document.getElementById('rename').addEventListener('click', () => {
+  document.getElementById('nickname-says').textContent = 'PIN';
+});
+document.getElementById('mask').addEventListener('click', () => {
+  const sheet = document.createElement('style');
+  sheet.textContent = '.later { -webkit-text-security: disc; }';
+  document.head.append(sheet);
+});
+</script>
+</body></html>`);
+    return;
+  }
+  if (req.url === '/inner') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><html lang="en"><head><title>Inner</title></head><body><main>
+<h1>Inner</h1>
+<iframe title="Inner" srcdoc="<style>.hide input { -webkit-text-security: disc; }</style><form id='f'><label>Inner word <input></label></form><button type='button' onclick='document.getElementById(&quot;f&quot;).className = &quot;hide&quot;'>Hide inner</button>"></iframe>
+</main></body></html>`);
+    return;
+  }
   if (req.url === '/vault') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><html lang="en"><head><title>Vault</title></head><body><main>

@@ -14,6 +14,8 @@ export const UNSEEN_NOTE = `Rehearse keeps typed text only for plain fields it c
 
 export const NOT_PLAIN_NOTE = `Rehearse keeps typed text only for plain fields it can see, and this field isn't one: write what the flow types in place of ${UNSEEN}.`;
 
+export const PENDING_NOTE = `The drive stopped before Rehearse checked this text again, so it didn't keep it: write what the flow types in place of ${UNSEEN}.`;
+
 export const TRIMMED_NOTE =
   'The start path held a token, so Rehearse left out its query and fragment: put back what the flow needs, without the token.';
 

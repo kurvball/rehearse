@@ -47,7 +47,7 @@ export {
   type SecretsInPage,
   type Typed,
 } from './watcher.ts';
-export { forgetDriving, readDriving, writeDriving } from './state.ts';
+export { flushDriving, forgetDriving, readDriving, writeDriving } from './state.ts';
 export {
   addToWalk,
   beginWalk,

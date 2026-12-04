@@ -40,3 +40,15 @@ export function writeDriving(manifestDir: string, d: Driving): void {
 }
 
 export const forgetDriving = (manifestDir: string): void => rmSync(fileOf(manifestDir), { force: true });
+
+export const FLUSH = '/flush';
+
+export async function flushDriving(manifestDir: string): Promise<void> {
+  const d = readDriving(manifestDir);
+  if (d?.driver !== 'browser' || !d.port) return;
+  await fetch(`http://127.0.0.1:${d.port}${FLUSH}`, {
+    method: 'POST',
+    headers: { 'x-rehearse-drive': d.secret ?? '' },
+    signal: AbortSignal.timeout(30_000),
+  }).catch(() => undefined);
+}

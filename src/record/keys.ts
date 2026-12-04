@@ -94,7 +94,7 @@ export function keyOf(k: KeySeen): KeyTaken {
   const printable = k.key.length === 1 && !chord;
   if (k.choosing && !chord && !LEAVES_A_CHOICE.has(k.key)) return { as: 'nothing' };
   if (k.inField) {
-    if (printable) return { as: 'nothing' };
+    if (printable || (!k.control && !k.meta && !NAMED[k.key])) return { as: 'nothing' };
     if (!chord && MOVES_THE_CARET.has(k.key)) return { as: 'nothing' };
     if (k.multiline && k.key === 'Enter' && !chord) return { as: 'nothing' };
     if ((k.control || k.meta) && !k.alt && EDITS_THE_TEXT.test(baseOf(k) ?? '')) return { as: 'nothing' };
@@ -103,5 +103,6 @@ export function keyOf(k: KeySeen): KeyTaken {
   const name = [k.control && 'Control', k.alt && 'Alt', k.shift && 'Shift', k.meta && 'Meta', base]
     .filter(Boolean)
     .join('+');
-  return base && isKey(name) ? { as: 'key', key: name } : { as: 'unknown', key: name || k.key };
+  if (base && isKey(name)) return { as: 'key', key: name };
+  return k.inField ? { as: 'nothing' } : { as: 'unknown', key: name || k.key };
 }

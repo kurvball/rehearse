@@ -168,14 +168,19 @@ export async function fieldNow(page: Page, name: string, role: string | null): P
 
 export async function recheckNow(page: Page, keys: readonly string[]): Promise<BecameSecret[]> {
   if (keys.length === 0) return [];
-  try {
-    return await page.evaluate(
-      ({ key, wanted }) => (window as unknown as InPage)[Symbol.for(key)]?.recheck(wanted) ?? [],
-      { key: SECRETS, wanted: [...keys] },
-    );
-  } catch {
-    return [];
-  }
+  const each = await Promise.all(
+    page
+      .frames()
+      .map((frame) =>
+        frame
+          .evaluate(
+            ({ key, wanted }) => (window as unknown as InPage)[Symbol.for(key)]?.recheck(wanted) ?? [],
+            { key: SECRETS, wanted: [...keys] },
+          )
+          .catch((): BecameSecret[] => []),
+      ),
+  );
+  return each.flat();
 }
 
 const timedOut = (error: unknown): boolean => error instanceof Error && error.name === 'TimeoutError';

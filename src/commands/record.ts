@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Command, Context, Said } from './command.ts';
 import { checkoutOf, manifestOf, said } from './command.ts';
 import { one, type Args } from '../args.ts';
-import { readWalk } from '../drive/index.ts';
+import { flushDriving, readWalk } from '../drive/index.ts';
 import { RehearseError, usage } from '../errors.ts';
 import type { Manifest } from '../manifest/index.ts';
 import {
@@ -43,7 +43,8 @@ function portOf(env: NodeJS.ProcessEnv): number | null {
 
 const counted = (n: number, single: string, plural: string) => `${n} ${n === 1 ? single : plural}`;
 
-function fromTheDrive(m: Manifest): Recorded {
+async function fromTheDrive(m: Manifest): Promise<Recorded> {
+  await flushDriving(m.dir);
   const walk = readWalk(m.dir);
   if (!walk)
     throw new RehearseError(
@@ -122,7 +123,7 @@ Either way it writes <file> as a flow, prints it, and says what to check in it.`
       throw new RehearseError('exists', `${file} is already there. Give --force to replace it.`);
     const interrupts = interruptsUntilWritten();
     try {
-      const recorded = fromDrive ? fromTheDrive(m) : await fromAPerson(m, args, ctx, interrupts);
+      const recorded = fromDrive ? await fromTheDrive(m) : await fromAPerson(m, args, ctx, interrupts);
       return await writeTheFlow(m, ctx, { file, abs, name, force, there }, recorded);
     } finally {
       interrupts.release();

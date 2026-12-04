@@ -3,6 +3,7 @@ import {
   DRIVER_NOTE,
   PASSWORD,
   PASSWORD_NOTE,
+  PENDING_NOTE,
   TOKEN_NOTE,
   TRIMMED_NOTE,
   UNSEEN,
@@ -26,6 +27,7 @@ function textOf(w: Walked, typed: string, driver: WalkWith): { text: string; not
     password: { text: PASSWORD, note: PASSWORD_NOTE },
     unseen: { text: UNSEEN, note: driver === 'service' ? DRIVER_NOTE : UNSEEN_NOTE },
     token: { text: UNSEEN, note: TOKEN_NOTE },
+    pending: { text: UNSEEN, note: PENDING_NOTE },
   };
   return w.hid ? hidden[w.hid] : { text: typed, note: null };
 }

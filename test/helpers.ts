@@ -109,6 +109,7 @@ export async function asThePerson(
   argv: string[],
   act: (page: Page) => Promise<void>,
   steps = 0,
+  heard: string[] = [],
 ): Promise<Awaited<ReturnType<typeof main>>> {
   const port = await freePort();
   let told = 0;
@@ -121,6 +122,7 @@ export async function asThePerson(
     cwd: dir,
     env: { ...process.env, REHEARSE_MANIFEST: '', REHEARSE_RECORD_CDP_PORT: String(port) },
     progress: (line) => {
+      heard.push(line);
       if (line.startsWith('Recording')) recording();
       if (line.startsWith('  ') && ++told === steps) taken();
     },

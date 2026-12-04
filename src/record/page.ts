@@ -105,6 +105,22 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
     const root = el.getRootNode();
     return root instanceof ShadowRoot ? root.host : null;
   };
+  const NAMED_KEYS = new Set([
+    'Enter',
+    'Escape',
+    'Tab',
+    'Backspace',
+    'Delete',
+    'ArrowUp',
+    'ArrowDown',
+    'ArrowLeft',
+    'ArrowRight',
+    'Home',
+    'End',
+    'PageUp',
+    'PageDown',
+    ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
+  ]);
   const typesACharacter = (event: KeyboardEvent): boolean =>
     event.key.length === 1 && !event.metaKey && (!event.ctrlKey || event.altKey);
   secrets?.onSecret((became) => send({ kind: 'secret', ...became }));
@@ -191,6 +207,7 @@ export function listenAsThePersonActs({ binding, secrets: secretsKey }: Listenin
         if (!nativeText(el)) send({ kind: 'unseen' });
         return;
       }
+      if (editable(el) && !event.ctrlKey && !event.metaKey && !NAMED_KEYS.has(event.key)) return;
       send({
         kind: 'key',
         key: event.key,

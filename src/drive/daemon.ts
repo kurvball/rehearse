@@ -10,7 +10,7 @@ import { driveArgv, parseDrive, type Command, type DriveResult } from './grammar
 import { StepLog } from './log.ts';
 import { openPage, type OpenedPage } from './open.ts';
 import { SECRETS, type BecameSecret, type SecretsInPage } from './watcher.ts';
-import { forgetDriving, writeDriving } from './state.ts';
+import { FLUSH, forgetDriving, writeDriving } from './state.ts';
 import { beginWalk, startWithoutTokens } from './walk.ts';
 
 const { values } = parseArgs({
@@ -64,7 +64,7 @@ function heard(became: unknown): void {
 }
 
 async function lookAgain(now: OpenedPage, steps: StepLog): Promise<void> {
-  steps.became(await recheckNow(now.page, steps.keys()));
+  steps.settle(await recheckNow(now.page, steps.keys()));
 }
 
 async function stop(): Promise<void> {
@@ -148,6 +148,11 @@ async function main(): Promise<void> {
         const at = Date.now();
         if (req.headers['x-rehearse-drive'] !== secret) {
           res.writeHead(403).end();
+          return;
+        }
+        if (req.url === FLUSH) {
+          await lookAgain(now, steps);
+          res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
           return;
         }
         let command: Command;

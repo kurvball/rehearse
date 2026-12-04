@@ -16,7 +16,7 @@ export interface WalkBegan {
   trimmed?: true;
 }
 
-export type Hidden = 'password' | 'unseen' | 'token';
+export type Hidden = 'password' | 'unseen' | 'token' | 'pending';
 
 export interface Walked {
   command: Command;
@@ -103,7 +103,7 @@ export function startWithoutTokens(
 export function walked(
   command: Command,
   ok: boolean,
-  typed: Typed,
+  typed: Typed | 'pending',
   tokens: Readonly<Record<string, string>> = {},
   person: string | null = null,
 ): Walked {

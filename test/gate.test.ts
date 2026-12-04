@@ -211,3 +211,49 @@ describe('a gate answer from a large comparison', () => {
     expect(answer.summary).not.toMatch(LONE_SURROGATE);
   });
 });
+
+describe('the words a changeset announces, in a gate answer', () => {
+  const detailsFor = (why: string) => {
+    const side = {
+      checkout: { path: '/repo', ref: null, commit: null, dirty: false },
+      ok: true,
+      step: null,
+      says: null,
+      cached: 0,
+    };
+    const said = {
+      scenario: { id: 'api/a.hurl#Prices', kind: 'call', name: 'Prices', file: 'api/a.hurl', line: 3 },
+      verdict: 'said',
+      said: 'announced',
+      why,
+      differences: [],
+    };
+    const c = {
+      v: 1,
+      ok: true,
+      base: side,
+      head: side,
+      line: '1 changed and said so',
+      scenarios: [said],
+      notRun: [],
+      gone: [],
+    } as unknown as Comparison;
+    const answer = gateAnswer(c, { fileOf: (s) => s.file, links: [], version: '1.0.0' });
+    meetsTheGateAnswer(answer);
+    return answer.details;
+  };
+
+  it('keep their code spans, while a stray backtick, HTML and a mention stay plain', () => {
+    expect(
+      detailsFor('Prices show `two decimals`, and ``a ` b`` too; a stray ` stays, <b>bold</b> | @robin'),
+    ).toContain(
+      'announced: Prices show `two decimals`, and ``a ` b`` too; a stray \\` stays, \\<b\\>bold\\</b\\> \\| @\u2060robin',
+    );
+  });
+
+  it('pair backtick runs as Markdown does, so no escape or tag reaches past a span', () => {
+    expect(detailsFor('\\`a`b`')).toContain('announced: \\\\`a`b\\`');
+    expect(detailsFor('`<!-- x` -->')).toContain('announced: `<!-- x` --\\>');
+    expect(detailsFor('``a`')).toContain('announced: \\`\\`a\\`');
+  });
+});

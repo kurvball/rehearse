@@ -104,7 +104,9 @@ You can also write the file by hand:
    itself, so the Release workflow starts CI on it with `gh workflow run ci.yml --ref changeset-release/main`
    right after it opens or updates the pull request. The run shows on the pull request's commit. No personal
    token is needed. GitHub also lists a `pull_request` run on that pull request, held as `action_required` with
-   no jobs, because a bot opened it: ignore it. The dispatched run is the CI that counts.
+   no jobs, because a bot opened it. The ruleset on `main` counts it as a pending check, so approve it once you have
+   read the diff: `gh api -X POST repos/kurvball/rehearse/actions/runs/<run id>/approve` (or **Approve and run** on
+   the pull request). It then runs the same checks, and the pull request can merge.
 4. **Merge it** with a merge commit. The push to `main` runs the Release workflow again. With no changesets
    left, it runs `pnpm release:publish` (`scripts/release.ts`), which:
    - stops with an error if the tag `vX.Y.Z` exists on another line (a release branch already shipped that

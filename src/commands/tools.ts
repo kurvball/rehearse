@@ -68,14 +68,14 @@ const describedAs = (command: Command, output: SchemaName) =>
 export interface ToolChoices {
   output: SchemaName;
   annotations: Annotations;
-  forPeopleOnly?: readonly string[];
+  notArguments?: readonly string[];
 }
 
 export function toolOf(command: Command, choices: ToolChoices): Tool {
   const { flags, words } = synopsisOf(command.usage, command.spec.valued);
   const valued = [...command.spec.valued, ...GLOBAL_VALUED];
   const options = [...command.spec.valued, ...command.spec.bare, ...GLOBAL_VALUED]
-    .filter((name) => !choices.forPeopleOnly?.includes(name))
+    .filter((name) => !choices.notArguments?.includes(name))
     .map((name) => {
       const flag = flags.find((f) => f.name === name) ?? fallbackOf(name);
       return optionOf(flag, valued.includes(name), shownOf(flag, valued.includes(name)));

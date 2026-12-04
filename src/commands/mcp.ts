@@ -14,12 +14,13 @@ export const TOOLS: readonly Tool[] = [
   toolOf(compare, {
     output: 'comparison',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    notArguments: ['gate', 'preview'],
   }),
   stepsToolOf(drive, { output: 'drive', annotations: { readOnlyHint: false, idempotentHint: false } }),
   toolOf(announce, {
     output: 'announce',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-    forPeopleOnly: ['format'],
+    notArguments: ['format'],
   }),
 ];
 

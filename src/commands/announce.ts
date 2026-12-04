@@ -24,6 +24,8 @@ type Format = (typeof FORMATS)[number];
 
 export const NOT_COMPARED = 'not_compared';
 
+const ONLY_FOR_A_GATE: readonly string[] = ['gate', 'preview'];
+
 const ONLY_WITH_A_DRAFT = {
   bare: ['affected', 'fresh'],
   valued: ['world', 'as', 'real', 'parallel'],
@@ -91,8 +93,8 @@ Without --draft it reads what rehearse compare would read: the announcement file
 proposes one entry per scenario that changed without saying so, its why the first thing that changed: rewrite it.
 --format changeset prints an announce block for a changeset instead of YAML. It writes no file.`,
   spec: {
-    valued: [...compare.spec.valued, 'format'],
-    bare: [...compare.spec.bare, 'draft'],
+    valued: [...compare.spec.valued.filter((f) => !ONLY_FOR_A_GATE.includes(f)), 'format'],
+    bare: [...compare.spec.bare.filter((f) => !ONLY_FOR_A_GATE.includes(f)), 'draft'],
   },
   async run(args, ctx) {
     const format = formatOf(args);

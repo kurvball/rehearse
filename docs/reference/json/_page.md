@@ -29,8 +29,10 @@ package exports them as `@kurvball/rehearse/schema/v1/*`, and a schema's `$ref` 
 (`common.schema.json#/$defs/…`) resolves beside it, at either address. [`rehearse validate`](/reference/cli/#validate)
 checks a file or stdin against one.
 
-Two answers fall outside the schemas: `rehearse <command> --help --json` prints `{"v": 1, "usage": "…"}`, and
-`rehearse --version --json` prints `{"v": 1, "version": "…"}`.
+Three answers fall outside the schemas: `rehearse <command> --help --json` prints `{"v": 1, "usage": "…"}`,
+`rehearse --version --json` prints `{"v": 1, "version": "…"}`, and `rehearse compare --gate` prints a gate answer,
+the shape every Kurvball tool answers a pull request report with (see
+[Use Rehearse at a gate](/guides/gates/#answer-a-pull-request-report)).
 
 ## The schemas
 

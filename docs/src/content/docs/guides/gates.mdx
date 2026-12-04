@@ -125,6 +125,53 @@ What to send back to the author (a person or an agent), in order:
 
 With a link to the stage for a scenario (`rehearse open <id> --json`), the reviewer tries it.
 
+## Answer a pull request report
+
+`--gate` prints one object instead of the comparison: whether the change passes, a line saying why, each finding on
+its file and line, and where to see more. A pull request report that runs several tools reads every tool's answer the
+same way.
+
+```sh title="Terminal"
+rehearse compare --base main --gate --preview https://previews.example.com/pr-7/
+```
+
+On the shop's change it answers as follows, shortened here.
+
+```json title="gate.json"
+{
+  "v": 1,
+  "ok": false,
+  "summary": "2 as on the base · 1 new · 2 changed and said so (2 edited) · 2 changed without saying so · 1 fails on the head · 1 gone",
+  "details": "**2 as on the base · …**\n\n### Fails on the head\n\n- **The count is right** · `packages/api/items.hurl:26` — …",
+  "annotations": [
+    {
+      "file": "packages/api/items.hurl",
+      "line": 26,
+      "level": "error",
+      "title": "Fails on the head",
+      "message": "The count is right fails on the head and not on the base: jsonpath \"$.count\" == 3.",
+      "id": "rehearse:fails:packages/api/items.hurl#The count is right"
+    }
+  ],
+  "links": [
+    { "title": "Stage preview", "url": "https://previews.example.com/pr-7/", "kind": "preview" },
+    { "title": "Announce a change", "url": "https://rehearse.kurvball.ca/guides/announce/", "kind": "docs" }
+  ],
+  "tool": { "name": "rehearse", "version": "…" }
+}
+```
+
+| Field         | Holds                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ok`          | The comparison's `ok`                                                                                                                                   |
+| `summary`     | The comparison's line, at most 200 characters                                                                                                           |
+| `details`     | Markdown, at most 10,000 characters: what fails, what changed without saying so, what was said, new and gone, and an `announce` block for the changeset |
+| `annotations` | One per scenario that fails, changed, didn't run or is new, on its file and line. `error` for what sends the change back, most important first          |
+| `links`       | `--preview` as the stage preview; the CI run, on GitHub Actions; how to announce, when something changed without saying so                              |
+| `tool`        | `rehearse` and its version                                                                                                                              |
+
+It exits 0 when `ok`, 1 when not, and 2 when it can't compare, so a refusal is never read as a verdict.
+
 ## Compare only what the change reaches
 
 Add `--affected` to compare only the scenarios the change reaches.

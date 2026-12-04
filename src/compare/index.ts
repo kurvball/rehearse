@@ -12,6 +12,7 @@ export {
   type ChangesetAnnounced,
 } from './changesets.ts';
 export { changedFiles, compare, type CompareOptions, type Compared, type Comparison } from './compare.ts';
+export { gateAnswer, type GateAnnotation, type GateAnswer, type GateLink, type GateOptions } from './gate.ts';
 export { clip, jsonDifferences, lineHunks, textDifferences, type Difference } from './diff.ts';
 export {
   noCounts,

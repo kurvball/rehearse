@@ -2,7 +2,18 @@ import path from 'node:path';
 import type { Command, Context } from './command.ts';
 import { announceFromOf, checkoutOf, manifestOf, parallelOf, said } from './command.ts';
 import { many, one, type Args } from '../args.ts';
-import { compare as compareSides, type CompareOptions, type Comparison } from '../compare/index.ts';
+import {
+  compare as compareSides,
+  gateAnswer,
+  type CompareOptions,
+  type Comparison,
+  type GateLink,
+} from '../compare/index.ts';
+import { RehearseError, usage } from '../errors.ts';
+import { topOf } from '../git/index.ts';
+import type { Manifest } from '../manifest/index.ts';
+import type { ScenarioRef } from '../scenarios/index.ts';
+import { VERSION } from '../version.ts';
 
 const VERDICT_WORDS = {
   fails: 'fails on the head',
@@ -102,17 +113,77 @@ export function compareOptionsOf(args: Args, ctx: Context, repo: string): Compar
   };
 }
 
+function linksOf(args: Args, env: NodeJS.ProcessEnv): GateLink[] {
+  const preview = one(args, 'preview');
+  if (preview !== null && !/^https?:\/\//.test(preview))
+    throw usage(
+      `--preview takes the preview's address, starting with http:// or https://, not “${preview}”.`,
+    );
+  const run =
+    env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY && env.GITHUB_RUN_ID
+      ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`
+      : null;
+  return [
+    ...(preview ? [{ title: 'Stage preview', url: preview, kind: 'preview' }] : []),
+    ...(run ? [{ title: 'The CI run', url: run, kind: 'run' }] : []),
+  ];
+}
+
+function fileInTheRepository(m: Manifest, c: Comparison): (s: ScenarioRef) => string | null {
+  const head = c.head.checkout.path;
+  const root = topOf(head) ?? head;
+  return (s) => {
+    const file = path.relative(root, path.resolve(s.from === 'manifest' ? m.dir : head, s.file));
+    return file === '' || file.startsWith('..') || path.isAbsolute(file)
+      ? null
+      : file.split(path.sep).join('/');
+  };
+}
+
+async function gated(m: Manifest, args: Args, ctx: Context) {
+  const links = linksOf(args, ctx.env);
+  let c: Comparison;
+  try {
+    c = await compareSides(m, compareOptionsOf(args, ctx, checkoutOf(m, null, ctx.cwd)));
+  } catch (error) {
+    if (error instanceof RehearseError)
+      throw new RehearseError(error.code, error.says, {
+        ...(error.file !== undefined && { file: error.file }),
+        ...(error.line !== undefined && { line: error.line }),
+        exit: 2,
+      });
+    throw error;
+  }
+  const answer = gateAnswer(c, { fileOf: fileInTheRepository(m, c), links, version: VERSION });
+  return said(answer, `${JSON.stringify(answer)}\n`, answer.ok ? 0 : 1);
+}
+
 export const compare: Command = {
   name: 'compare',
   summary: 'Runs scenarios on the base and on the head, compares them, and sorts each into a verdict.',
   usage:
-    "rehearse compare [<scenario>…] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--announce <file>] [--announce-from changesets] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--parallel <n>] [--json]\n\nThe base defaults to the manifest's base branch; the head to this checkout as it is now.\nScenario ids may be globs: 'apps/api/**'. It exits 0 when nothing fails on the head or changed without saying so.",
+    "rehearse compare [<scenario>…] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--announce <file>] [--announce-from changesets] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--parallel <n>] [--gate [--preview <url>]] [--json]\n\nThe base defaults to the manifest's base branch; the head to this checkout as it is now.\nScenario ids may be globs: 'apps/api/**'. It exits 0 when nothing fails on the head or changed without saying so.\n--gate prints the gate answer instead, one JSON object a pull request report reads, with --preview as its stage preview link;\nit exits 0 when ok, 1 when not, and 2 when it can't compare.",
   spec: {
-    valued: ['base', 'head', 'announce', 'announce-from', 'said', 'world', 'as', 'real', 'parallel'],
-    bare: ['affected', 'fresh'],
+    valued: [
+      'base',
+      'head',
+      'announce',
+      'announce-from',
+      'said',
+      'world',
+      'as',
+      'real',
+      'parallel',
+      'preview',
+    ],
+    bare: ['affected', 'fresh', 'gate'],
   },
   async run(args, ctx) {
+    const gate = args.flags.has('gate');
+    if (!gate && one(args, 'preview') !== null)
+      throw usage('--preview needs --gate: only the gate answer links it.');
     const m = manifestOf(ctx);
+    if (gate) return gated(m, args, ctx);
     const c = await compareSides(m, compareOptionsOf(args, ctx, checkoutOf(m, null, ctx.cwd)));
     return said(c, comparisonText(c), c.ok ? 0 : 1);
   },

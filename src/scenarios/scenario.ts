@@ -15,6 +15,7 @@ export interface Scenario {
   person: string | null;
   service: string | null;
   covers: string[];
+  contract?: boolean;
   spec: unknown;
 }
 
@@ -33,6 +34,7 @@ export interface ScenarioRef {
   area: string;
   from: 'checkout' | 'manifest';
   definition: string;
+  contract?: true;
 }
 
 export const refOf = (s: Scenario): ScenarioRef => ({
@@ -44,4 +46,5 @@ export const refOf = (s: Scenario): ScenarioRef => ({
   area: s.area,
   from: s.from,
   definition: s.definition,
+  ...(s.contract === true && { contract: true as const }),
 });

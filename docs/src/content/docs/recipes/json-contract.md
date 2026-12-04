@@ -19,6 +19,7 @@ Each scenario runs that side's own build of the command, never an installed copy
 name: The status, as acme status --json prints it
 describe: What a CI job reads after every deploy. A field that changes here changes for every reader of status.schema.json.
 covers: ['src/commands/status.ts']
+contract: true
 run: node src/cli.ts status --manifest test/fixtures/acme.yaml --json > {{output}}/status.json
 output:
   file: status.json
@@ -31,6 +32,11 @@ setAside:
   `|| test $? -eq 1`, so only a crash fails the scenario.
 - `covers` names the files that make the output, so [`rehearse list --affected`](/concepts/affected/) reaches the
   scenario when they change.
+- `contract: true` keeps an edit to the scenario from counting as a statement of intent. Without it, a change that
+  alters the output and edits the scenario in the same pull request is "changed and said so" by the edit alone. With
+  it, the change still needs a `rehearse:` line in its changeset, and so does an edit that blanks the output, a new
+  `setAside` rule in `rehearse.yaml`, or renaming or deleting the scenario. See
+  [Comparing](/concepts/comparing/).
 - A command that needs a git repository gets one built in `{{output}}`, with fixed author, committer and dates, so its
   commits have the same hash on every run. Rehearse's
   [`scenarios/shop-repository.mjs`](https://github.com/kurvball/rehearse/blob/main/scenarios/shop-repository.mjs)

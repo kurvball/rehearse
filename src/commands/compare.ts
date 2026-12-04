@@ -34,7 +34,7 @@ export function comparisonText(c: Comparison): string {
     for (const s of these) {
       const where = `${s.scenario.file}${s.scenario.line ? `:${s.scenario.line}` : ''}`;
       lines.push(
-        `  ${s.scenario.name}  (${where})${s.said === 'announced' && s.why ? ` — announced: ${s.why}` : s.said === 'edited' ? ' — its definition was edited' : ''}`,
+        `  ${s.scenario.name}  (${where})${s.said === 'announced' && s.why ? ` — announced: ${s.why}` : s.said === 'edited' ? ' — its definition was edited' : s.verdict === 'unsaid' && s.edited ? ' — its definition was edited too, but it is a contract: announce what changed' : ''}`,
       );
       for (const d of s.differences.slice(0, 4))
         lines.push(`    ${d.path}: ${d.base} → ${d.head}${d.count > 1 ? `  (${d.count} places)` : ''}`);
@@ -53,7 +53,14 @@ export function comparisonText(c: Comparison): string {
     for (const b of c.byChange)
       lines.push(`  ${b.path} — in ${b.scenarios.length} scenario${b.scenarios.length === 1 ? '' : 's'}`);
   }
-  if (c.gone.length) lines.push('', 'gone from the head:', ...c.gone.map((g) => `  ${g.name}  (${g.file})`));
+  if (c.gone.length)
+    lines.push(
+      '',
+      'gone from the head:',
+      ...c.gone.map(
+        (g) => `  ${g.name}  (${g.file})${g.contract ? ' — a contract: announce it if it was meant' : ''}`,
+      ),
+    );
   if (c.notRun.length)
     lines.push(
       '',

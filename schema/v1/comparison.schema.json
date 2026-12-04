@@ -114,7 +114,7 @@
             "type": "boolean"
           },
           "said": {
-            "description": "announced when the change announced it (this wins, since it carries why), else edited when its own definition changed, else null.",
+            "description": "announced when the change announced it (this wins, since it carries why), else edited when its own definition changed (never for a contract, which only an announcement says), else null.",
             "enum": ["announced", "edited", null]
           },
           "why": {

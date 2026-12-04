@@ -5,7 +5,7 @@ import { affected } from '../affected/index.ts';
 import { RehearseError, errorText } from '../errors.ts';
 import { checkoutFor, infoOf, commitOf, gitOr, topOf } from '../git/index.ts';
 import { runnerOf, type Failure } from '../kinds/index.ts';
-import type { Manifest } from '../manifest/index.ts';
+import { loadManifest, type Manifest } from '../manifest/index.ts';
 import {
   cached,
   cacheKeyOf,
@@ -192,6 +192,18 @@ function bothSidesMayRunAtOnce(m: Manifest, base: CheckoutInfo, head: CheckoutIn
 const latestComparisonFile = (m: Manifest, everyScenario: boolean) =>
   path.join(stateDir(m.dir), 'compare', everyScenario ? 'latest.json' : 'latest-partial.json');
 
+function setAsideChangedOnTheBase(m: Manifest, base: string): boolean {
+  const inTheRepository = path.relative(topOf(m.dir) ?? m.dir, m.file);
+  if (inTheRepository.startsWith('..') || path.isAbsolute(inTheRepository)) return false;
+  try {
+    return (
+      JSON.stringify(loadManifest(path.join(base, inTheRepository)).setAside) !== JSON.stringify(m.setAside)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function compare(m: Manifest, o: CompareOptions): Promise<Comparison> {
   const begun = Date.now();
   const parallel = o.parallel ?? 1;
@@ -363,6 +375,7 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
   notRunOf('base', baseRun.notRun);
   notRunOf('head', headRun.notRun);
   const notRunIds = new Set(out.notRun.map((n) => n.scenario.id));
+  const rulesChanged = setAsideChangedOnTheBase(m, base.path);
   const baseById = new Map(baseScenarios.map((s) => [s.id, s]));
   const allBase = new Map(baseRead.scenarios.map((s) => [s.id, s]));
   const standins = new Map<string, Observation['standins'][number]>();
@@ -395,10 +408,19 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
         },
       ];
     const baseScenario = baseById.get(s.id) ?? allBase.get(s.id);
+    const aContract = s.contract === true || baseScenario?.contract === true;
     const edited =
-      s.from === 'checkout' && baseScenario !== undefined && baseScenario.definition !== s.definition;
+      (s.from === 'checkout' && baseScenario !== undefined && baseScenario.definition !== s.definition) ||
+      (aContract && rulesChanged);
     const announcement = announcementFor(s.id, announced);
-    const said = announcement ? 'announced' : edited ? 'edited' : null;
+    const said = announcement ? 'announced' : edited && !aContract ? 'edited' : null;
+    if (aContract && edited && differences.length === 0)
+      differences.push({
+        path: rulesChanged ? 'set-aside rules in rehearse.yaml' : 'its definition',
+        base: 'as on the base',
+        head: 'edited',
+        count: 1,
+      });
     const changed = differences.length > 0;
     const failsOnHead = !h.ok;
     const failsOnBase = b ? !b.ok : false;
@@ -424,6 +446,9 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     if (verdict === 'fails' && failsOnBase) out.counts.failsOnBoth += 1;
   }
   out.gone = baseScenarios.filter((s) => !headIds.has(s.id)).map(refOf);
+  const goneContractsUnsaid = out.gone.filter(
+    (g) => g.contract === true && !announcementFor(g.id, announced),
+  );
   out.counts.gone = out.gone.length;
   out.counts.notRun = new Set(out.notRun.map((n) => n.scenario.id)).size;
   for (const a of announced) {
@@ -457,7 +482,8 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     out.head.ok &&
     out.counts.notRun === 0 &&
     out.counts.fails === 0 &&
-    out.counts.unsaid === 0;
+    out.counts.unsaid === 0 &&
+    goneContractsUnsaid.length === 0;
   out.ms = Date.now() - begun;
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comparison.json'), `${JSON.stringify(out, null, 2)}\n`);

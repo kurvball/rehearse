@@ -36,6 +36,9 @@ pnpm changeset --empty
    behind `main`, wait for the Release workflow to rebuild it (or re-run that workflow) before merging.
 3. Check its CI run passed (the Release workflow starts it). If none shows, start it:
    `gh workflow run ci.yml --ref changeset-release/main`.
+   Then approve the `pull_request` run GitHub holds on it as `action_required`, since a bot opened it:
+   `gh run list --branch changeset-release/main --event pull_request` names it, and
+   `gh api -X POST repos/kurvball/rehearse/actions/runs/<run id>/approve` starts it. The ruleset waits for it.
 4. Merge it with a merge commit: `gh pr merge <number> --merge`.
 5. Watch the Release workflow on `main`. It tags `vX.Y.Z` and creates the GitHub Release with the tarball.
    Confirm: `gh release view vX.Y.Z`. If the run failed or was cancelled, re-run it: every step skips what is

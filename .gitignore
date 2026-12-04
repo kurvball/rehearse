@@ -9,3 +9,6 @@ coverage
 
 # Scratch clones the examples make
 .scratch
+
+# Worktrees agents make for their own branches.
+.claude/worktrees/

@@ -19,6 +19,8 @@ export interface StageScope {
     cwd: string;
     head: string | null;
     base: string | null;
+    announce: string | null;
+    said: readonly string[];
     progress: (line: string) => void;
   };
   head: { path: string; ref: string | null };
@@ -179,8 +181,8 @@ export function apiOf(s: StageScope): Record<string, Handler> {
         base: s.asked.base,
         ids: [id],
         affected: false,
-        announce: null,
-        said: [],
+        announce: s.asked.announce,
+        said: [...s.asked.said],
         fresh: false,
         world,
         as,

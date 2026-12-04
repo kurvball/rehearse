@@ -1,6 +1,7 @@
+import path from 'node:path';
 import type { Command } from './command.ts';
 import { checkoutOf, manifestOf, said } from './command.ts';
-import { one } from '../args.ts';
+import { many, one } from '../args.ts';
 import { errorText, usage } from '../errors.ts';
 import { startStage } from '../stage/index.ts';
 
@@ -19,11 +20,12 @@ export const stage: Command = {
   summary:
     "Serves the stage: every scenario on one page, in Base, Head and Diff, with Works, Doesn't and a note.",
   usage:
-    'rehearse stage [--base <ref|checkout>] [--head <ref|checkout>] [--port <port>]\n\nIt runs until you stop it (Ctrl-C), and stops the services it brought up.',
-  spec: { valued: ['base', 'head', 'port'], bare: [] },
+    'rehearse stage [--base <ref|checkout>] [--head <ref|checkout>] [--port <port>] [--announce <file>] [--said <scenario>]…\n\nIt runs until you stop it (Ctrl-C), and stops the services it brought up.\nCompare on the stage reads the announcement as rehearse compare does.',
+  spec: { valued: ['base', 'head', 'port', 'announce', 'said'], bare: [] },
   async run(args, ctx) {
     const m = manifestOf(ctx);
     const { port, anyPort } = portOf(one(args, 'port'));
+    const announce = one(args, 'announce');
     const s = await startStage({
       manifest: m,
       repo: checkoutOf(m, null, ctx.cwd),
@@ -32,6 +34,8 @@ export const stage: Command = {
       base: one(args, 'base'),
       port,
       anyPort,
+      announce: announce ? path.resolve(ctx.cwd, announce) : null,
+      said: many(args, 'said'),
       progress: ctx.progress,
     });
     process.stdout.write(

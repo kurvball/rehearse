@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Command } from './command.ts';
-import { checkoutOf, manifestOf, said } from './command.ts';
+import { checkoutOf, manifestOf, parallelOf, said } from './command.ts';
 import { many, one } from '../args.ts';
 import { compare as compareSides, type Comparison } from '../compare/index.ts';
 
@@ -84,12 +84,16 @@ export const compare: Command = {
   name: 'compare',
   summary: 'Runs scenarios on the base and on the head, compares them, and sorts each into a verdict.',
   usage:
-    "rehearse compare [<scenario>…] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--announce <file>] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--json]\n\nThe base defaults to the manifest's base branch; the head to this checkout as it is now.\nScenario ids may be globs: 'apps/api/**'. It exits 0 when nothing fails on the head or changed without saying so.",
-  spec: { valued: ['base', 'head', 'announce', 'said', 'world', 'as', 'real'], bare: ['affected', 'fresh'] },
+    "rehearse compare [<scenario>…] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--announce <file>] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--parallel <n>] [--json]\n\nThe base defaults to the manifest's base branch; the head to this checkout as it is now.\nScenario ids may be globs: 'apps/api/**'. It exits 0 when nothing fails on the head or changed without saying so.",
+  spec: {
+    valued: ['base', 'head', 'announce', 'said', 'world', 'as', 'real', 'parallel'],
+    bare: ['affected', 'fresh'],
+  },
   async run(args, ctx) {
     const m = manifestOf(ctx);
     const repo = checkoutOf(m, null, ctx.cwd);
     const announce = one(args, 'announce');
+    const parallel = parallelOf(args);
     const c = await compareSides(m, {
       repo,
       cwd: ctx.cwd,
@@ -104,6 +108,7 @@ export const compare: Command = {
       as: one(args, 'as'),
       real: new Set(many(args, 'real')),
       progress: ctx.progress,
+      parallel,
     });
     return said(c, comparisonText(c), c.ok ? 0 : 1);
   },

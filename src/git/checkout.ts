@@ -15,6 +15,7 @@ import type { Manifest } from '../manifest/index.ts';
 import type { CheckoutInfo } from '../run/index.ts';
 import { stateDir } from '../services/index.ts';
 import { commitOf, git, gitOr, topOf } from './git.ts';
+import { preparedMark, seedDependencies, unseed } from './seed.ts';
 
 export const checkoutsDir = (m: Manifest): string => path.join(stateDir(m.dir), 'checkouts');
 
@@ -44,8 +45,6 @@ export function overlay(m: Manifest, checkout: string): void {
     cpSync(o.from, to, { recursive: true });
   }
 }
-
-const preparedMark = (dir: string) => `${dir}.prepared`;
 
 const NAMED_AS_A_FOLDER = /^(?:\.{1,2}(?:\/|$)|\/|~\/)/;
 
@@ -77,8 +76,14 @@ export async function checkoutFor(
     git(repo, ['worktree', 'add', '--detach', dir, commit]);
   }
   if (m.prepare && !existsSync(preparedMark(dir))) {
+    const seeded = seedDependencies(dir, progress);
     progress(`Preparing ${dir}: ${m.prepare}`);
-    const ran = await sh(m.prepare, { cwd: dir, timeoutMs: 30 * 60_000 });
+    let ran = await sh(m.prepare, { cwd: dir, timeoutMs: 30 * 60_000 });
+    if (ran.code !== 0 && seeded.length > 0) {
+      progress(`Preparing ${dir} again, without the seeded dependencies: ${m.prepare}`);
+      unseed(seeded);
+      ran = await sh(m.prepare, { cwd: dir, timeoutMs: 30 * 60_000 });
+    }
     if (ran.code !== 0)
       throw new RehearseError(
         'prepare',

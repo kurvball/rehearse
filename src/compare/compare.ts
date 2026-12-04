@@ -11,11 +11,13 @@ import {
   cacheKeyOf,
   groupsOf,
   keep,
-  runSide,
+  runSideSharing,
+  slotsFor,
   type CheckoutInfo,
   type Observation,
   type NotRun,
   type SessionOptions,
+  type SideRun,
 } from '../run/index.ts';
 import {
   readScenarios,
@@ -25,7 +27,7 @@ import {
   type Scenario,
   type ScenarioRef,
 } from '../scenarios/index.ts';
-import { stateDir } from '../services/index.ts';
+import { runningServices, stateDir } from '../services/index.ts';
 import { announcementFor, readAnnouncement, type Announced } from './announce.ts';
 import type { Difference } from './diff.ts';
 import { nonZeroCounts, noCounts, rulesOf, type Counts as AsideCounts } from './setaside.ts';
@@ -45,6 +47,7 @@ export interface CompareOptions {
   as: string | null;
   real: ReadonlySet<string>;
   progress: (line: string) => void;
+  parallel?: number;
 }
 
 export interface Side {
@@ -169,11 +172,29 @@ async function fromCache(
   return cachedWholeGroupsOnly(found, scenarios, groups);
 }
 
+interface HeadSide {
+  info: CheckoutInfo;
+  hits: Map<string, Observation>;
+  run: SideRun;
+}
+
+function bothSidesMayRunAtOnce(m: Manifest, base: CheckoutInfo, head: CheckoutInfo): boolean {
+  const onlyTheseTwo = new Set([path.resolve(base.path), path.resolve(head.path)]);
+  const headCouldReadWhatTheBaseKeeps = !head.dirty && head.commit === base.commit;
+  return (
+    m.budget.services >= 2 &&
+    !headCouldReadWhatTheBaseKeeps &&
+    runningServices(m.dir).every((r) => onlyTheseTwo.has(path.resolve(r.checkout)))
+  );
+}
+
 const latestComparisonFile = (m: Manifest, everyScenario: boolean) =>
   path.join(stateDir(m.dir), 'compare', everyScenario ? 'latest.json' : 'latest-partial.json');
 
 export async function compare(m: Manifest, o: CompareOptions): Promise<Comparison> {
   const begun = Date.now();
+  const parallel = o.parallel ?? 1;
+  const slots = slotsFor(parallel);
   const session = (ref: string | null): SessionOptions => ({
     world: o.world,
     as: o.as,
@@ -181,6 +202,7 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     keepUp: false,
     progress: o.progress,
     ref,
+    parallel,
   });
   const head = o.head
     ? await checkoutFor(m, o.repo, o.head, o.progress, [], o.cwd)
@@ -243,13 +265,39 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     o.progress(
       `${hits.size} base observation${hits.size === 1 ? '' : 's'} read from the cache (${baseInfo.commit?.slice(0, 12)}).`,
     );
-  const baseRun = await runSide(
+  const runHead = async (info: CheckoutInfo): Promise<HeadSide> => {
+    const groups = await groupsOf(m, headScenarios, o.world);
+    const headHits = await fromCache(m, info, headScenarios, o, groups);
+    const run = await runSideSharing(
+      m,
+      head.path,
+      headScenarios.filter((s) => !headHits.has(s.id)),
+      { ...session(head.ref), groups },
+      slots,
+    );
+    return { info, hits: headHits, run };
+  };
+  let headAlongside: Promise<HeadSide> | null = null;
+  if (parallel >= 2) {
+    const headAsItIs = infoOf(m, head.path, head.ref);
+    if (bothSidesMayRunAtOnce(m, baseInfo, headAsItIs)) headAlongside = runHead(headAsItIs);
+  }
+  const headDone = headAlongside?.then(
+    () => undefined,
+    () => undefined,
+  );
+  const baseRun = await runSideSharing(
     m,
     base.path,
     baseRunsOnlyWhatTheHeadStillHas.filter((s) => !hits.has(s.id)),
     { ...session(base.ref), groups: baseGroups },
-  );
-  if (baseRun.broke)
+    slots,
+  ).catch(async (error: unknown) => {
+    await headDone;
+    throw error;
+  });
+  if (baseRun.broke) {
+    await headDone;
     return failedBase(
       m,
       baseRun.checkout,
@@ -263,18 +311,15 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
         ...headRead.refused.map((r: Refused) => ({ side: 'head' as const, ...r })),
       ],
     );
+  }
   const baseObs = new Map([...hits, ...baseRun.observations]);
   for (const ob of baseRun.observations.values()) keep(m, ob);
 
-  const headInfo = infoOf(m, head.path, head.ref);
-  const headGroups = await groupsOf(m, headScenarios, o.world);
-  const headHits = await fromCache(m, headInfo, headScenarios, o, headGroups);
-  const headRun = await runSide(
-    m,
-    head.path,
-    headScenarios.filter((s) => !headHits.has(s.id)),
-    { ...session(head.ref), groups: headGroups },
-  );
+  const {
+    info: headInfo,
+    hits: headHits,
+    run: headRun,
+  } = await (headAlongside ?? runHead(infoOf(m, head.path, head.ref)));
   const headObs = new Map([...headHits, ...headRun.observations]);
   for (const ob of headRun.observations.values()) keep(m, ob);
 

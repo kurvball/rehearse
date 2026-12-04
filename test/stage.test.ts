@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { connect } from 'node:net';
 import path from 'node:path';
@@ -305,6 +305,78 @@ describe('the stage, with pieces and flows', () => {
     at.forget();
     expect(await runningStage(manifest)).toBeNull();
     expect((await fetch(new URL('/api/index', at.url))).status).toBe(200);
+  });
+});
+
+describe('the stage’s Compare, with an announcement', () => {
+  const PRICES = `${CALLS}#The owner sees every item`;
+  const REPORT = 'packages/report/weekly.rehearse.yaml';
+  const WHY = 'Prices are now strings with two decimals.';
+  const announcing = `changes:\n  - scenario: '${PRICES}'\n    why: ${WHY}\n`;
+  type Answer = { entry: { verdict: string; said: string | null; why: string | null } };
+
+  const stageOn = (repo: string, more: { announce?: string; said?: string[] } = {}) =>
+    startStage({
+      manifest: loadManifest(path.join(repo, 'rehearse.yaml')),
+      repo,
+      cwd: repo,
+      head: null,
+      base: null,
+      port: 0,
+      progress: () => undefined,
+      ...more,
+    });
+
+  it('passes --announce and --said on, and the page says why it changed', async () => {
+    const repo = shop();
+    writeFileSync(path.join(repo, 'announce.yaml'), announcing);
+    const at = await stageOn(repo, {
+      announce: path.join(repo, 'announce.yaml'),
+      said: ['packages/report/**'],
+    });
+    const browser = await launch();
+    try {
+      const page = await browser.newPage();
+      await page.goto(`${at.url}?s=${encodeURIComponent(PRICES)}&m=diff`);
+      await page.getByRole('button', { name: 'Compare', exact: true }).first().click();
+      await page.getByText(`Announced: ${WHY}`).waitFor();
+      const shown = await get<{ comparison: { verdict: string; said: string; why: string } }>(
+        `/api/scenario?id=${encodeURIComponent(PRICES)}`,
+        at,
+      );
+      expect(shown.comparison).toMatchObject({ verdict: 'said', said: 'announced', why: WHY });
+      expect((await post<Answer>('/api/compare', { id: REPORT }, at)).entry).toEqual(
+        expect.objectContaining({ verdict: 'said', said: 'announced', why: 'Said on the command line.' }),
+      );
+    } finally {
+      await browser.close();
+      await at.close();
+    }
+  });
+
+  it('reads the default announcement when it is given none, as rehearse compare does', async () => {
+    const repo = shop();
+    mkdirSync(path.join(repo, '.rehearse'), { recursive: true });
+    writeFileSync(path.join(repo, '.rehearse', 'announce.yaml'), announcing);
+    const at = await stageOn(repo);
+    try {
+      expect((await post<Answer>('/api/compare', { id: PRICES }, at)).entry).toEqual(
+        expect.objectContaining({ verdict: 'said', said: 'announced', why: WHY }),
+      );
+      expect((await post<Answer>('/api/compare', { id: REPORT }, at)).entry).toEqual(
+        expect.objectContaining({ verdict: 'unsaid', said: null }),
+      );
+    } finally {
+      await at.close();
+    }
+  });
+
+  it('refuses to start with an announcement it can’t read', async () => {
+    const repo = shop();
+    const out = await cli(repo, 'stage', '--announce', 'nowhere.yaml', '--said', REPORT, '--json');
+    expect(out.code).toBe(1);
+    expect(out.json).toMatchObject({ error: { code: 'announce' } });
+    expect(await runningStage(loadManifest(path.join(repo, 'rehearse.yaml')))).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-import { cpSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Comparison } from '../src/compare/index.ts';
@@ -273,7 +273,194 @@ describe('what the phase 3 review found', () => {
   });
 });
 
+type DrivenFlow = { ok: boolean; observed: { steps: { tree: string | null }[] } };
+
+const SAYS_WHAT_RAN = `import { appendFileSync } from 'node:fs';
+appendFileSync(new URL('./said.log', import.meta.url), process.argv[2] + '\\n');
+`;
+
+const SIGNS_IN_WITH_A_NEW_TOKEN_EACH_TIME = `import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+const count = new URL('./signed.txt', import.meta.url);
+const n = (existsSync(count) ? Number(readFileSync(count, 'utf8')) : 0) + 1;
+writeFileSync(count, String(n));
+appendFileSync(new URL('./said.log', import.meta.url), 'signIn\\n');
+process.stdout.write(JSON.stringify({ people: { owner: 'owner-token-' + n } }));
+`;
+
+const desk = (o: { isolated: boolean; saysWhatRan: boolean }) => [
+  '  desk:',
+  `    up: ${o.saysWhatRan ? 'node said.mjs up && ' : ''}node fake-drive.mjs start --scenario {{world}}`,
+  `    down: node fake-drive.mjs stop${o.saysWhatRan ? ' && node said.mjs down' : ''}`,
+  '    ready: { command: node fake-drive.mjs snapshot }',
+  ...(o.isolated ? ['    isolate: { env: FAKE_DRIVE_DIR }'] : []),
+  '    drive: node fake-drive.mjs',
+];
+
+function webWith(manifest: string[], files: Record<string, string> = {}): string {
+  const dir = scratch();
+  cpSync(path.join(FIXTURES, 'web'), dir, { recursive: true });
+  writeFileSync(
+    path.join(dir, 'flows/settings-again.reach.ts'),
+    readFileSync(path.join(dir, 'flows/settings.reach.ts'), 'utf8').replace(
+      "name: 'Settings'",
+      "name: 'Settings, again'",
+    ),
+  );
+  const all = {
+    'said.mjs': SAYS_WHAT_RAN,
+    'sign.mjs': SIGNS_IN_WITH_A_NEW_TOKEN_EACH_TIME,
+    'rehearse.yaml': [...manifest, ''].join('\n'),
+    ...files,
+  };
+  for (const [file, text] of Object.entries(all)) {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), text);
+  }
+  return dir;
+}
+
+async function runInThisOrder(dir: string, ids: string[]) {
+  const { runSide } = await import('../src/run/index.ts');
+  const { loadManifest } = await import('../src/manifest/index.ts');
+  const { readScenarios } = await import('../src/scenarios/index.ts');
+  const m = loadManifest(path.join(dir, 'rehearse.yaml'));
+  const all = (await readScenarios(m, dir)).scenarios;
+  const side = await runSide(
+    m,
+    dir,
+    ids.map((id) => all.find((s) => s.id === id)!),
+    { world: null, as: null, real: new Set(), keepUp: false, progress: () => undefined, ref: null },
+  );
+  const treesOf = (id: string): (string | null)[] =>
+    (side.observations.get(id)?.observed as DrivenFlow['observed'] | undefined)?.steps.map((s) => s.tree) ??
+    [];
+  return { side, treesOf };
+}
+
+const asking = (trees: (string | null)[]) => trees.map((t) => t?.match(/checked=(\w+)/)?.[1] ?? null);
+
+const saidIn = (dir: string) => readFileSync(path.join(dir, 'said.log'), 'utf8').trim().split('\n');
+
 describe('flows through a service’s own driver', () => {
+  it('take the app down, build the world, bring it up, add to it and sign in again, in that order, between two flows', async () => {
+    const dir = webWith([
+      'checkout: .',
+      'services:',
+      ...desk({ isolated: true, saysWhatRan: true }),
+      'signIn: node sign.mjs',
+      'people:',
+      '  owner: { default: true }',
+      'worlds:',
+      '  quiet: { default: true, before: node said.mjs before, add: node said.mjs add }',
+      'scenarios:',
+      "  flows: ['flows/*.reach.ts']",
+    ]);
+    const { side, treesOf } = await runInThisOrder(dir, [
+      'flows/settings.reach.ts',
+      'flows/settings-again.reach.ts',
+    ]);
+    expect(side.notRun).toEqual([]);
+    expect(saidIn(dir)).toEqual([
+      'before',
+      'up',
+      'add',
+      'signIn',
+      'down',
+      'before',
+      'up',
+      'add',
+      'signIn',
+      'down',
+    ]);
+    expect(asking(treesOf('flows/settings.reach.ts'))).toEqual(['false', 'true', 'true']);
+    expect(asking(treesOf('flows/settings-again.reach.ts'))).toEqual(['false', 'true', 'true']);
+  });
+
+  it('sign people in again when the app comes up afresh, so a flow after it signs in with the new tokens', async () => {
+    const dir = webWith([
+      'checkout: .',
+      'services:',
+      '  web:',
+      '    up: node server.mjs --port {{port}}',
+      '    port: auto',
+      '    ready: http://127.0.0.1:{{port}}/',
+      ...desk({ isolated: true, saysWhatRan: false }),
+      'signIn: node sign.mjs',
+      'people:',
+      "  owner: { default: true, browser: { headers: { Authorization: 'Bearer {{token}}' } } }",
+      'worlds:',
+      '  quiet: { default: true }',
+      'defaults: { service: web }',
+      'scenarios:',
+      "  flows: ['flows/*.flow.yaml', 'flows/*.reach.ts']",
+    ]);
+    const server = path.join(dir, 'server.mjs');
+    writeFileSync(
+      server,
+      readFileSync(server, 'utf8').replace(
+        "const people = { 'web-owner-token-1': 'the owner' };",
+        'const people = Object.fromEntries([1, 2, 3].map((n) => [`owner-token-${n}`, `the owner (sign-in ${n})`]));',
+      ),
+    );
+    const { side, treesOf } = await runInThisOrder(dir, [
+      'flows/settings.reach.ts',
+      'flows/settings-again.reach.ts',
+      'flows/basket.flow.yaml',
+    ]);
+    expect(side.notRun).toEqual([]);
+    expect(saidIn(dir)).toEqual(['signIn', 'signIn']);
+    expect(treesOf('flows/basket.flow.yaml')[0]).toContain('Signed in as the owner (sign-in 2)');
+  });
+
+  it('bring the app up afresh for the first flow too, when it was already up', async () => {
+    const dir = scratch();
+    cpSync(path.join(FIXTURES, 'web'), dir, { recursive: true });
+    expect((await cli(dir, 'up', 'desk')).code).toBe(0);
+    try {
+      const { runningServices } = await import('../src/services/index.ts');
+      const up = runningServices(dir).find((r) => r.name === 'desk')!;
+      writeFileSync(
+        path.join(up.scratch!, 'fake-drive.json'),
+        JSON.stringify({ asking: true, world: 'quiet' }),
+      );
+      const out = (await cli(dir, 'run', 'flows/settings.reach.ts', '--json')).json as DrivenFlow;
+      expect(out.ok).toBe(true);
+      expect(asking(out.observed.steps.map((s) => s.tree))).toEqual(['false', 'true', 'true']);
+    } finally {
+      await cli(dir, 'down');
+    }
+  });
+
+  it('bring the app up afresh for the first flow too, when another kind used it first', async () => {
+    const dir = webWith(
+      [
+        'checkout: .',
+        'services:',
+        ...desk({ isolated: false, saysWhatRan: false }),
+        'worlds:',
+        '  quiet: { default: true }',
+        'scenarios:',
+        "  flows: ['flows/*.reach.ts']",
+        "  files: ['checks/*.rehearse.yaml']",
+      ],
+      {
+        'checks/asks.rehearse.yaml': [
+          'name: Someone asks before closing, before the flow',
+          'services: [desk]',
+          "run: node fake-drive.mjs click --name 'Ask before closing' > {{output}}/clicked.json",
+          'output: { file: clicked.json, layout: json }',
+          '',
+        ].join('\n'),
+      },
+    );
+    const { side, treesOf } = await runInThisOrder(dir, [
+      'checks/asks.rehearse.yaml',
+      'flows/settings.reach.ts',
+    ]);
+    expect(side.observations.get('checks/asks.rehearse.yaml')).toMatchObject({ ok: true });
+    expect(asking(treesOf('flows/settings.reach.ts'))).toEqual(['false', 'true', 'true']);
+  });
+
   it('start each from the world afresh, not where the last flow left the app', async () => {
     const dir = scratch();
     cpSync(path.join(FIXTURES, 'web'), dir, { recursive: true });

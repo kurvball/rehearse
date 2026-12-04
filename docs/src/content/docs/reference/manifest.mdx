@@ -115,6 +115,12 @@ prepare: pnpm install --frozen-lockfile --offline
 to 30 minutes. Rehearse marks the checkout prepared and doesn't run it again there. It never runs in a folder you name,
 nor in your own checkout. When it fails, the comparison says the base didn't come up, at the step `prepare`.
 
+Before `prepare` runs in a new base checkout, Rehearse seeds it from the newest prepared one whose lockfile
+(`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock` or `bun.lock`) is the same: each package's `node_modules` is
+copied over, hard-linked where its files are already shared with a store such as pnpm's, and with the old checkout's
+path written as the new one's in `.bin` and in `node_modules`' own dot files. `prepare` then has little left to do.
+When `prepare` fails on what was seeded, Rehearse removes it and runs `prepare` again from nothing.
+
 ### overlay
 
 The following example copies one file into each checkout.
@@ -570,6 +576,9 @@ budget: { services: 1, checkouts: 3 }
 | ----------- | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `services`  | 1–4       | 1       | Sets of services up at once, one set per checkout. To make room, Rehearse stops another checkout's services.                      |
 | `checkouts` | 1 or more | 3       | Base checkouts kept under `.rehearse/checkouts/`. Older ones are removed when Rehearse checks out a ref, and by `rehearse clean`. |
+
+With `services` of 2 or more, `rehearse compare --parallel 2` runs the base and the head at once, one set of services
+each.
 
 ## Placeholders
 

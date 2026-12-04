@@ -1,8 +1,8 @@
 import path from 'node:path';
-import type { Args, ArgSpec } from '../args.ts';
+import { one, type Args, type ArgSpec } from '../args.ts';
 import { findManifest, loadManifest, type Manifest } from '../manifest/index.ts';
 import { topOf } from '../git/index.ts';
-import { RehearseError } from '../errors.ts';
+import { RehearseError, usage } from '../errors.ts';
 import { existsSync, statSync } from 'node:fs';
 
 export interface Context {
@@ -59,4 +59,11 @@ export function checkoutOf(m: Manifest, given: string | null, cwd: string): stri
 export function columns(rows: readonly (readonly [string, string])[], indent = '  '): string {
   const width = Math.min(32, Math.max(0, ...rows.map(([a]) => a.length)));
   return rows.map(([a, b]) => `${indent}${a.padEnd(width)}  ${b}`.trimEnd()).join('\n');
+}
+
+export function parallelOf(args: Args): number {
+  const given = one(args, 'parallel');
+  if (given === null) return 1;
+  if (!/^[1-9]\d*$/.test(given)) throw usage(`--parallel takes a whole number, 1 or more, not “${given}”.`);
+  return Number(given);
 }

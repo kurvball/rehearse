@@ -7,6 +7,8 @@ export {
   type Failure,
   type KindRunner,
   type Ran,
+  type RunContext,
+  type SignedInAgain,
   type StandinUse,
 } from './kind.ts';
 export { callDefinition } from './call/definition.ts';

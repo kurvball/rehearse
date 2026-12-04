@@ -3,13 +3,21 @@ import path from 'node:path';
 import { infoOf, overlay, topOf } from '../git/index.ts';
 import { toPosix, refOf, type Scenario } from '../scenarios/index.ts';
 import { RehearseError, errorText } from '../errors.ts';
-import { broken, runnerOf, type Ran, type StandinUse } from '../kinds/index.ts';
+import {
+  broken,
+  runnerOf,
+  type KindRunner,
+  type Ran,
+  type SignedInAgain,
+  type StandinUse,
+} from '../kinds/index.ts';
 import { fill, type Kind, type Manifest } from '../manifest/index.ts';
 import { signIn } from '../people/index.ts';
 import {
   stateDir,
   bringDown,
   bringUp,
+  inUse,
   liveServices,
   makeRoom,
   release,
@@ -22,6 +30,7 @@ import { applyWorld, chainOf } from '../worlds/index.ts';
 export { applyWorld };
 import { cacheKeyOf, groupsOf } from './cache.ts';
 import type { CheckoutInfo, Observation } from './observation.ts';
+import { inTurn, slotsFor, unitsOf, type Slots, type Unit } from './parallel.ts';
 import { baseVars } from './vars.ts';
 
 export interface SessionOptions {
@@ -32,6 +41,7 @@ export interface SessionOptions {
   progress: (line: string) => void;
   ref: string | null;
   groups?: ReadonlyMap<string, string>;
+  parallel?: number;
 }
 
 export interface NotRun {
@@ -111,187 +121,398 @@ function manifestFolderAsOnBothSides(m: Manifest): string {
   return inside ? `{{checkout}}/${toPosix(inside)}` : '{{checkout}}';
 }
 
-export async function runSide(
+interface SideScope {
+  m: Manifest;
+  checkout: string;
+  o: SessionOptions;
+  info: CheckoutInfo;
+  groups: ReadonlyMap<string, string>;
+  keepDir: string;
+  placed<T>(v: T): T;
+}
+
+type LeftOut = NotRun & { byItsRunner: boolean };
+
+interface GroupRun {
+  observations: Map<string, Observation>;
+  notRun: LeftOut[];
+  broke: { step: string; says: string; bringingUp: string | null } | null;
+}
+
+interface WorldPlan {
+  world: string | null;
+  group: Scenario[];
+  runners: Map<Kind, KindRunner>;
+  needed: Set<string>;
+  servicesOf(s: Scenario): string[];
+}
+
+async function planOf(m: Manifest, world: string | null, group: Scenario[]): Promise<WorldPlan> {
+  const runners = new Map<Kind, KindRunner>();
+  for (const s of group) if (!runners.has(s.kind)) runners.set(s.kind, await runnerOf(s.kind));
+  const forEveryScenario = [
+    ...everyServiceWhenTheWorldAdds(m, world),
+    ...(m.signIn?.service ? [m.signIn.service] : []),
+  ];
+  const needed = new Set<string>([
+    ...group.flatMap((s) => runners.get(s.kind)!.services(s, m)),
+    ...everyServiceWhenTheWorldAdds(m, world),
+  ]);
+  if (m.signIn?.service) needed.add(m.signIn.service);
+  return {
+    world,
+    group,
+    runners,
+    needed,
+    servicesOf: (s) => [...new Set([...runners.get(s.kind)!.services(s, m), ...forEveryScenario])],
+  };
+}
+
+function undeclaredIn(m: Manifest, needed: ReadonlySet<string>): { step: string; says: string } | null {
+  const undeclared = [...needed].filter((name) => !m.services[name]);
+  return undeclared.length
+    ? {
+        step: 'up',
+        says: `It needs the service ${undeclared.join(', ')}, which the manifest doesn't declare.`,
+      }
+    : null;
+}
+
+function upInAnotherWorld(
+  checkout: string,
+  world: string | null,
+  leftUp: readonly Running[],
+): { step: string; says: string } | null {
+  const other = leftUp.find((r) => (r.world ?? null) !== world);
+  return other
+    ? {
+        step: 'world',
+        says: `${other.name} is already up in ${checkout} with ${other.world ? `the world ${other.world}` : 'no world Rehearse built'}, not ${world ?? 'no world'}: run with --world ${other.world ?? '…'}, or stop it with \`rehearse down\`.`,
+      }
+    : null;
+}
+
+const everyOneOf = (group: readonly Scenario[], why: { step: string; says: string }): LeftOut[] =>
+  group.map((s) => ({ scenario: s, ...why, byItsRunner: false }));
+
+async function runGroup(
+  side: SideScope,
+  world: string | null,
+  group: readonly Scenario[],
+  runners: ReadonlyMap<Kind, KindRunner>,
+  needed: ReadonlySet<string>,
+  upAlready: Running[],
+  rehearseCanVouchForTheirState: boolean,
+): Promise<GroupRun> {
+  const { m, checkout, o } = side;
+  const out: GroupRun = { observations: new Map(), notRun: [], broke: null };
+  const started: Running[] = [];
+  let running = upAlready;
+  const vars = () => baseVars(m, checkout, running);
+  let bringingUp: string | null = null;
+  try {
+    const fresh = [...needed].filter((name) => !running.some((r) => r.name === name));
+    if (fresh.length) await makeRoom(m, checkout, o.progress);
+    if (world && fresh.length) await applyWorld(m, world, 'before', checkout, vars());
+    for (const name of Object.keys(m.services).filter((n) => fresh.includes(n))) {
+      bringingUp = name;
+      const r = await bringUp(m, m.services[name]!, checkout, {
+        world,
+        real: o.real,
+        vars: vars(),
+        progress: o.progress,
+      });
+      started.push(r);
+      running = [...running, r];
+    }
+  } catch (error) {
+    for (const r of started) await bringDown(m, r, o.progress);
+    out.broke = {
+      step: error instanceof RehearseError && error.code === 'world' ? 'world' : 'up',
+      says: errorText(error),
+      bringingUp,
+    };
+    return out;
+  }
+  try {
+    if (world && started.length) await applyWorld(m, world, 'add', checkout, vars());
+    const someoneSignsIn = Boolean(m.signIn) || Object.values(m.people).some((p) => p.token);
+    const signedIn = async (): Promise<SignedInAgain> => {
+      if (!someoneSignsIn) return { tokens: {}, variables: {} };
+      const v = vars();
+      const signed = await signIn(m, {
+        cwd: checkout,
+        env: {},
+        fill: (t) => fill(t, { ...v, ...(world && { world }) }),
+      });
+      return { tokens: signed.tokens, variables: signed.variables };
+    };
+    let people = await signedIn();
+    const variables = () => ({ ...vars(), ...people.variables, ...(world && { world }) });
+    const signInAgain = async (): Promise<SignedInAgain> => {
+      people = await signedIn();
+      return { tokens: people.tokens, variables: variables() };
+    };
+    const broughtUpAndUnused = new Set(started.map((r) => r.name));
+    for (const [kind, runner] of runners) {
+      const these = group.filter((s) => s.kind === kind);
+      const begun = Date.now();
+      let ran: Map<string, Ran>;
+      try {
+        ran = await runner.run(these, {
+          manifest: m,
+          checkout,
+          world,
+          as: o.as,
+          tokens: people.tokens,
+          variables: variables(),
+          running,
+          broughtUpAndUnused: new Set(broughtUpAndUnused),
+          signInAgain,
+          keep: side.keepDir,
+          progress: o.progress,
+        });
+      } catch (error) {
+        ran = new Map(these.map((s) => [s.id, broken('runner', errorText(error))]));
+      }
+      for (const s of these) for (const name of runner.services(s, m)) broughtUpAndUnused.delete(name);
+      const ms = Math.round((Date.now() - begun) / Math.max(1, these.length));
+      for (const s of these) {
+        const r = ran.get(s.id);
+        if (!r) continue;
+        if (
+          r.broke &&
+          ['world', 'signIn', 'runner', 'driver', 'up'].includes(r.broke.step) &&
+          r.observed === null
+        ) {
+          out.notRun.push({ scenario: s, step: r.broke.step, says: r.broke.says, byItsRunner: true });
+          continue;
+        }
+        const services = runner.services(s, m);
+        const person = personOf(s, o);
+        out.observations.set(s.id, {
+          v: 1,
+          ok: r.ok,
+          scenario: refOf(s),
+          checkout: side.info,
+          world,
+          person,
+          standins: standinUses(m, services, o.real),
+          failures: side.placed(r.failures),
+          broke: side.placed(r.broke),
+          observed: side.placed(r.observed),
+          artifacts: r.artifacts,
+          ms,
+          at: new Date().toISOString(),
+          rehearse: VERSION,
+          runner: runner.version,
+          cacheKey:
+            side.info.commit && !side.info.dirty && rehearseCanVouchForTheirState
+              ? cacheKeyOf({
+                  group: side.groups.get(s.id) ?? null,
+                  commit: side.info.commit,
+                  scenario: s,
+                  world,
+                  person,
+                  real: [...o.real],
+                  runner,
+                  manifest: m,
+                })
+              : null,
+          cached: false,
+        });
+      }
+    }
+  } catch (error) {
+    out.notRun.push(
+      ...everyOneOf(group, {
+        step:
+          error instanceof RehearseError && error.code === 'sign_in'
+            ? 'signIn'
+            : error instanceof RehearseError && error.code === 'world'
+              ? 'world'
+              : 'runner',
+        says: errorText(error),
+      }),
+    );
+  } finally {
+    if (o.keepUp) for (const r of started) release(r);
+    else for (const r of started.toReversed()) await bringDown(m, r, o.progress);
+  }
+  return out;
+}
+
+const asNotRun = ({ byItsRunner: _byItsRunner, ...n }: LeftOut): NotRun => n;
+
+function takeIn(side: SideRun, ran: GroupRun): void {
+  for (const [id, ob] of ran.observations) side.observations.set(id, ob);
+  side.notRun.push(...ran.notRun.map(asNotRun));
+}
+
+async function oneWorldAfterAnother(
+  scope: SideScope,
+  worlds: ReadonlyMap<string | null, Scenario[]>,
+  side: SideRun,
+): Promise<SideRun> {
+  const { m, checkout } = scope;
+  for (const [world, group] of worlds) {
+    const plan = await planOf(m, world, group);
+    const undeclared = undeclaredIn(m, plan.needed);
+    if (undeclared) {
+      side.notRun.push(...everyOneOf(group, undeclared).map(asNotRun));
+      continue;
+    }
+    const running = await liveServices(m, checkout);
+    const leftUp = running.filter((r) => plan.needed.has(r.name));
+    const elsewhere = upInAnotherWorld(checkout, world, leftUp);
+    if (elsewhere) {
+      side.notRun.push(...everyOneOf(group, elsewhere).map(asNotRun));
+      continue;
+    }
+    const ran = await runGroup(scope, world, group, plan.runners, plan.needed, running, leftUp.length === 0);
+    if (ran.broke) {
+      side.broke = { step: ran.broke.step, says: ran.broke.says };
+      return side;
+    }
+    takeIn(side, ran);
+  }
+  return side;
+}
+
+function inTheOrderOneAfterAnotherWouldGive(plan: WorldPlan, ran: GroupRun[]): GroupRun {
+  const kinds = [...plan.runners.keys()];
+  const at = new Map(plan.group.map((s, i) => [s.id, i]));
+  const rank = (s: Scenario, byItsRunner: boolean): number[] =>
+    byItsRunner ? [0, kinds.indexOf(s.kind), at.get(s.id) ?? 0] : [1, 0, at.get(s.id) ?? 0];
+  const byRank = (a: number[], b: number[]): number => {
+    for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return a[i]! - b[i]!;
+    return 0;
+  };
+  const observations = ran
+    .flatMap((r) => [...r.observations])
+    .sort(([a], [b]) => byRank(rank(plan.group[at.get(a)!]!, true), rank(plan.group[at.get(b)!]!, true)));
+  const notRun = ran
+    .flatMap((r) => r.notRun)
+    .sort((a, b) => byRank(rank(a.scenario, a.byItsRunner), rank(b.scenario, b.byItsRunner)));
+  return { observations: new Map(observations), notRun, broke: null };
+}
+
+function brokeFirstOneAfterAnother(m: Manifest, ran: GroupRun[]): GroupRun['broke'] {
+  const order = Object.keys(m.services);
+  const broke = ran.flatMap((r) => (r.broke ? [r.broke] : []));
+  const at = (b: NonNullable<GroupRun['broke']>) =>
+    b.bringingUp === null ? -1 : order.indexOf(b.bringingUp);
+  return broke.sort((a, b) => at(a) - at(b))[0] ?? null;
+}
+
+async function inTurns(
+  scope: SideScope,
+  worlds: ReadonlyMap<string | null, Scenario[]>,
+  side: SideRun,
+  slots: Slots,
+): Promise<SideRun> {
+  const { m, checkout } = scope;
+  const upAtFirst = await liveServices(m, checkout);
+  const upAtFirstNames = new Set(upAtFirst.map((r) => r.name));
+  const planned: ({ refused: LeftOut[] } | { plan: WorldPlan; units: Unit[] })[] = [];
+  const units: Unit[] = [];
+  for (const [world, group] of worlds) {
+    const plan = await planOf(m, world, group);
+    const leftUp = upAtFirst.filter((r) => plan.needed.has(r.name));
+    const refused = undeclaredIn(m, plan.needed) ?? upInAnotherWorld(checkout, world, leftUp);
+    if (refused) {
+      planned.push({ refused: everyOneOf(group, refused) });
+      continue;
+    }
+    const these = unitsOf(m, { ...plan, at: planned.length, vouched: leftUp.length === 0 });
+    planned.push({ plan, units: these });
+    units.push(...these);
+  }
+  let firstWorldThatBroke = Infinity;
+  const results = await inTurn(
+    units,
+    slots,
+    async (u) => {
+      const running = (await liveServices(m, checkout)).filter(
+        (r) => u.needed.has(r.name) || upAtFirstNames.has(r.name),
+      );
+      const ran = await runGroup(scope, u.world, u.members, u.runners, u.needed, running, u.vouched);
+      if (ran.broke) firstWorldThatBroke = Math.min(firstWorldThatBroke, u.at);
+      return ran;
+    },
+    (u) => u.at >= firstWorldThatBroke,
+  );
+  for (const p of planned) {
+    if ('refused' in p) {
+      side.notRun.push(...p.refused.map(asNotRun));
+      continue;
+    }
+    const ran = p.units.flatMap((u) => results[units.indexOf(u)] ?? []);
+    const broke = brokeFirstOneAfterAnother(m, ran);
+    if (broke) {
+      side.broke = { step: broke.step, says: broke.says };
+      return side;
+    }
+    takeIn(side, inTheOrderOneAfterAnotherWouldGive(p.plan, ran));
+  }
+  return side;
+}
+
+export function runSide(
   m: Manifest,
   checkout: string,
   scenarios: readonly Scenario[],
   o: SessionOptions,
 ): Promise<SideRun> {
-  const side: SideRun = {
-    checkout: infoOf(m, checkout, o.ref),
-    observations: new Map(),
-    broke: null,
-    notRun: [],
-  };
-  if (scenarios.length === 0) return side;
-  try {
-    overlay(m, checkout);
-  } catch (error) {
-    side.broke = { step: 'overlay', says: errorText(error) };
-    return side;
-  }
-  side.checkout = infoOf(m, checkout, o.ref);
-  const groups = o.groups ?? (await groupsOf(m, scenarios, o.world));
-  const manifestAs = manifestFolderAsOnBothSides(m);
-  const placed = <T>(v: T): T =>
-    placedIn(v, [
-      [path.resolve(checkout), '{{checkout}}'],
-      [path.resolve(m.dir), manifestAs],
-    ]);
-  const keepDir = path.join(stateDir(m.dir), 'runs', `${Date.now().toString(36)}-${path.basename(checkout)}`);
-  mkdirSync(keepDir, { recursive: true });
-  const worlds = new Map<string | null, Scenario[]>();
-  for (const s of scenarios) worlds.set(worldOf(s, o), [...(worlds.get(worldOf(s, o)) ?? []), s]);
-  for (const [world, group] of worlds) {
-    const runners = new Map<Kind, Awaited<ReturnType<typeof runnerOf>>>();
-    for (const s of group) if (!runners.has(s.kind)) runners.set(s.kind, await runnerOf(s.kind));
-    const needed = new Set<string>([
-      ...group.flatMap((s) => runners.get(s.kind)!.services(s, m)),
-      ...everyServiceWhenTheWorldAdds(m, world),
-    ]);
-    if (m.signIn?.service) needed.add(m.signIn.service);
-    const undeclared = [...needed].filter((name) => !m.services[name]);
-    if (undeclared.length) {
-      for (const s of group)
-        side.notRun.push({
-          scenario: s,
-          step: 'up',
-          says: `It needs the service ${undeclared.join(', ')}, which the manifest doesn't declare.`,
-        });
-      continue;
-    }
-    const started: Running[] = [];
-    let running: Running[] = await liveServices(m, checkout);
-    const vars = () => baseVars(m, checkout, running);
-    const leftUp = running.filter((r) => needed.has(r.name));
-    const rehearseCanVouchForTheirState = leftUp.length === 0;
-    const leftUpInAnotherWorld = leftUp.find((r) => (r.world ?? null) !== world);
-    if (leftUpInAnotherWorld) {
-      for (const s of group)
-        side.notRun.push({
-          scenario: s,
-          step: 'world',
-          says: `${leftUpInAnotherWorld.name} is already up in ${checkout} with ${leftUpInAnotherWorld.world ? `the world ${leftUpInAnotherWorld.world}` : 'no world Rehearse built'}, not ${world ?? 'no world'}: run with --world ${leftUpInAnotherWorld.world ?? '…'}, or stop it with \`rehearse down\`.`,
-        });
-      continue;
-    }
+  return runSideSharing(m, checkout, scenarios, o, slotsFor(o.parallel ?? 1));
+}
+
+export function runSideSharing(
+  m: Manifest,
+  checkout: string,
+  scenarios: readonly Scenario[],
+  o: SessionOptions,
+  slots: Slots,
+): Promise<SideRun> {
+  return inUse(checkout, async () => {
+    const side: SideRun = {
+      checkout: infoOf(m, checkout, o.ref),
+      observations: new Map(),
+      broke: null,
+      notRun: [],
+    };
+    if (scenarios.length === 0) return side;
     try {
-      const fresh = [...needed].filter((name) => !running.some((r) => r.name === name));
-      if (fresh.length) await makeRoom(m, checkout, o.progress);
-      if (world && fresh.length) await applyWorld(m, world, 'before', checkout, vars());
-      for (const name of Object.keys(m.services).filter((n) => fresh.includes(n))) {
-        const r = await bringUp(m, m.services[name]!, checkout, {
-          world,
-          real: o.real,
-          vars: vars(),
-          progress: o.progress,
-        });
-        started.push(r);
-        running = [...running, r];
-      }
+      overlay(m, checkout);
     } catch (error) {
-      for (const r of started) await bringDown(m, r, o.progress);
-      side.broke = {
-        step: error instanceof RehearseError && error.code === 'world' ? 'world' : 'up',
-        says: errorText(error),
-      };
+      side.broke = { step: 'overlay', says: errorText(error) };
       return side;
     }
-    const notRun = (step: string, says: string) =>
-      group.forEach((s) => side.notRun.push({ scenario: s, step, says }));
-    try {
-      if (world && started.length) await applyWorld(m, world, 'add', checkout, vars());
-      let tokens: Record<string, string> = {};
-      let signedVars: Record<string, string> = {};
-      if (m.signIn || Object.values(m.people).some((p) => p.token)) {
-        const v = vars();
-        const signed = await signIn(m, {
-          cwd: checkout,
-          env: {},
-          fill: (t) => fill(t, { ...v, ...(world && { world }) }),
-        });
-        tokens = signed.tokens;
-        signedVars = signed.variables;
-      }
-      for (const [kind, runner] of runners) {
-        const these = group.filter((s) => s.kind === kind);
-        const begun = Date.now();
-        let ran: Map<string, Ran>;
-        try {
-          ran = await runner.run(these, {
-            manifest: m,
-            checkout,
-            world,
-            as: o.as,
-            tokens,
-            variables: { ...vars(), ...signedVars, ...(world && { world }) },
-            running,
-            keep: keepDir,
-            progress: o.progress,
-          });
-        } catch (error) {
-          ran = new Map(these.map((s) => [s.id, broken('runner', errorText(error))]));
-        }
-        const ms = Math.round((Date.now() - begun) / Math.max(1, these.length));
-        for (const s of these) {
-          const r = ran.get(s.id);
-          if (!r) continue;
-          if (
-            r.broke &&
-            ['world', 'signIn', 'runner', 'driver', 'up'].includes(r.broke.step) &&
-            r.observed === null
-          ) {
-            side.notRun.push({ scenario: s, step: r.broke.step, says: r.broke.says });
-            continue;
-          }
-          const services = runner.services(s, m);
-          const person = personOf(s, o);
-          side.observations.set(s.id, {
-            v: 1,
-            ok: r.ok,
-            scenario: refOf(s),
-            checkout: side.checkout,
-            world,
-            person,
-            standins: standinUses(m, services, o.real),
-            failures: placed(r.failures),
-            broke: placed(r.broke),
-            observed: placed(r.observed),
-            artifacts: r.artifacts,
-            ms,
-            at: new Date().toISOString(),
-            rehearse: VERSION,
-            runner: runner.version,
-            cacheKey:
-              side.checkout.commit && !side.checkout.dirty && rehearseCanVouchForTheirState
-                ? cacheKeyOf({
-                    group: groups.get(s.id) ?? null,
-                    commit: side.checkout.commit,
-                    scenario: s,
-                    world,
-                    person,
-                    real: [...o.real],
-                    runner,
-                    manifest: m,
-                  })
-                : null,
-            cached: false,
-          });
-        }
-      }
-    } catch (error) {
-      notRun(
-        error instanceof RehearseError && error.code === 'sign_in'
-          ? 'signIn'
-          : error instanceof RehearseError && error.code === 'world'
-            ? 'world'
-            : 'runner',
-        errorText(error),
-      );
-    } finally {
-      if (o.keepUp) for (const r of started) release(r);
-      else for (const r of started.toReversed()) await bringDown(m, r, o.progress);
-    }
-  }
-  return side;
+    side.checkout = infoOf(m, checkout, o.ref);
+    const manifestAs = manifestFolderAsOnBothSides(m);
+    const keepDir = path.join(
+      stateDir(m.dir),
+      'runs',
+      `${Date.now().toString(36)}-${path.basename(checkout)}`,
+    );
+    mkdirSync(keepDir, { recursive: true });
+    const scope: SideScope = {
+      m,
+      checkout,
+      o,
+      info: side.checkout,
+      groups: o.groups ?? (await groupsOf(m, scenarios, o.world)),
+      keepDir,
+      placed: (v) =>
+        placedIn(v, [
+          [path.resolve(checkout), '{{checkout}}'],
+          [path.resolve(m.dir), manifestAs],
+        ]),
+    };
+    const worlds = new Map<string | null, Scenario[]>();
+    for (const s of scenarios) worlds.set(worldOf(s, o), [...(worlds.get(worldOf(s, o)) ?? []), s]);
+    return (o.parallel ?? 1) > 1 && !o.keepUp
+      ? inTurns(scope, worlds, side, slots)
+      : oneWorldAfterAnother(scope, worlds, side);
+  });
 }

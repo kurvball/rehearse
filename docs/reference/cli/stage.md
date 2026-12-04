@@ -14,6 +14,13 @@ flags:
     added: 0.4.0
     default: 4400, or a free port when 4400 is taken
     says: The port, from 1 to 65535. A port given that is taken is refused.
+  announce:
+    added: unreleased
+    default: '`.rehearse/announce.yaml` beside `rehearse.yaml`, when it is there'
+    says: The announcement **Compare** on the stage reads, relative to the current folder, as [`compare`](#compare) reads it. The stage checks it can read it when it starts, and reads it again at each **Compare**, so an edit shows at the next one.
+  said:
+    added: unreleased
+    says: Counts a scenario (an id or a glob) as announced at each **Compare**, with the line “Said on the command line.”
 ---
 
 The stage listens on 127.0.0.1 only, and runs until you stop it with Ctrl-C or `kill <pid>`. It then stops the
@@ -26,9 +33,20 @@ the latest comparison of every scenario (`.rehearse/compare/latest.json`), with 
 head counts. With no comparison of every scenario, its top line reads “3 of 8 compared · …”. Each Works or Doesn't is
 added as one line to `.rehearse/tries.jsonl` (schema [`try`](/reference/json/#try)).
 
+**Compare** on the stage, for one scenario, reads the same announcement as `rehearse compare`: the file
+`--announce` names, or `.rehearse/announce.yaml` when you give none, and each `--said`. A scenario it names shows
+`Announced: <why>` under its verdict.
+
+```text title="Terminal"
+$ rehearse stage --announce announce.yaml --said 'packages/report/**'
+The stage is at http://127.0.0.1:4400/
+Stop it with Ctrl-C, or kill 453619.
+```
+
 With `--json`, it prints the `stage` object once it listens, and keeps running after it. When you stop it, it exits
-as an interrupted command does (130, or 143 for `kill`). It exits 1 when it can't start: the port given is taken, or a
-stage already runs for this repository (code `stage`). It exits 2 when `--port` isn't a port.
+as an interrupted command does (130, or 143 for `kill`). It exits 1 when it can't start: the port given is taken, a
+stage already runs for this repository (code `stage`), or it can't read the announcement `--announce` names (code
+`announce`). It exits 2 when `--port` isn't a port.
 
 The following starts the stage, stops it, starts it with `--json`, then tries a second one.
 

@@ -324,24 +324,36 @@ async function throughBrowser(s: Scenario, ctx: RunContext, browser: Browser, ur
   }
 }
 
-async function restartWhereTheWorldStarts(ctx: RunContext, running: Running): Promise<Ran | null> {
+async function upAgainWhereTheWorldStarts(
+  ctx: RunContext,
+  running: Running,
+): Promise<{ stopped: Ran } | { signedInAgain: RunContext }> {
   const vars = { ...ctx.variables, ...(ctx.world && { world: ctx.world }) };
   try {
-    if (ctx.world) await applyWorld(ctx.manifest, ctx.world, 'before', ctx.checkout, vars);
-    const why = await restart(ctx.manifest, running);
-    if (why) return broken('driver', why);
+    const why = await restart(ctx.manifest, running, async () => {
+      if (ctx.world) await applyWorld(ctx.manifest, ctx.world, 'before', ctx.checkout, vars);
+    });
+    if (why) return { stopped: broken('driver', why) };
     if (ctx.world) await applyWorld(ctx.manifest, ctx.world, 'add', ctx.checkout, vars);
-    return null;
   } catch (error) {
-    return broken('world', errorText(error));
+    return { stopped: broken('world', errorText(error)) };
+  }
+  try {
+    return { signedInAgain: { ...ctx, ...(await ctx.signInAgain()) } };
+  } catch (error) {
+    return { stopped: broken('signIn', scrub(errorText(error), ctx.tokens)) };
   }
 }
 
+const cantBeBroughtUpAfresh = (service: string, afterAnotherFlow: boolean): string =>
+  `${service} can't be brought up afresh (it needs a down command, and an up that hands over to a daemon), so this flow started ${afterAnotherFlow ? 'where the last one left the app' : 'with the app as it found it'}.`;
+
 registerRunner({
   kind: 'flow',
-  version: 'flow/2',
+  version: 'flow/3',
   services: (s) => (s.service ? [s.service] : []),
-  async run(scenarios, ctx) {
+  async run(scenarios, asGiven) {
+    let ctx = asGiven;
     const out = new Map<string, Ran>();
     let browser: Browser | null = null;
     const pieces = new Map<string, Scenario>();
@@ -352,16 +364,18 @@ registerRunner({
         const svc = s.service ? ctx.manifest.services[s.service] : undefined;
         if (svc?.drive) {
           const running = ctx.running.find((r) => r.name === svc.name);
+          const afterAnotherFlow = driven.has(svc.name);
+          const freshAlready = !afterAnotherFlow && ctx.broughtUpAndUnused.has(svc.name);
           let shared: string | null = null;
-          if (driven.has(svc.name) && running) {
-            if (!restartable(running))
-              shared = `${svc.name} can't be brought up afresh (it needs a down command, and an up that hands over to a daemon), so this flow started where the last one left the app.`;
+          if (running && !freshAlready) {
+            if (!restartable(running)) shared = cantBeBroughtUpAfresh(svc.name, afterAnotherFlow);
             else {
-              const stopped = await restartWhereTheWorldStarts(ctx, running);
-              if (stopped) {
-                out.set(s.id, stopped);
+              const again = await upAgainWhereTheWorldStarts(ctx, running);
+              if ('stopped' in again) {
+                out.set(s.id, again.stopped);
                 continue;
               }
+              ctx = again.signedInAgain;
             }
           }
           driven.add(svc.name);

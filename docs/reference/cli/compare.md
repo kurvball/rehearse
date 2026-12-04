@@ -41,6 +41,10 @@ flags:
     added: 0.2.0
     default: off
     says: "Doesn't read the cache: both sides run again."
+  parallel:
+    added: unreleased
+    default: 1, one thing at a time
+    says: Runs up to this many groups of scenarios at once, and the base beside the head when `budget.services` allows two sets of services. The verdicts, and their order in the JSON, are the same as one at a time.
 ---
 
 Each scenario gets one verdict. When more than one applies, the first in this list wins.
@@ -59,7 +63,12 @@ A comparison runs this way:
 - The base is checked out under `.rehearse/checkouts/<commit>` and prepared once. If it can't be checked out or
   prepared, or its services don't come up, the comparison says so once (`base.ok: false`) and gives no verdicts.
 - The base runs first, and runs only the scenarios the head still has. One gone from the head is listed under
-  `gone`, never run.
+  `gone`, never run. With `--parallel 2` or more, and `budget.services` of 2 or more, the base and the head run at
+  once instead (see [Parallel](#parallel) below).
+- A base checkout made for a new commit is seeded before `prepare` runs, when an older base checkout was prepared with
+  the same lockfile: its `node_modules` folders are copied over, hard-linked where they already share files with a
+  store such as pnpm's, so `prepare` has little left to do. If `prepare` fails on what was seeded, Rehearse removes it
+  and runs `prepare` again from nothing.
 - Observations of a clean commit are cached under `.rehearse/cache/`. A later comparison reads them instead of running
   them again, and says so. A side with uncommitted changes is never cached. Scenarios that share services in one
   world are cached, and run, as a group.
@@ -74,6 +83,20 @@ the newer.
 A comparison of every scenario also checks the announcement. An entry that names no scenario at all (none compared,
 gone or not run) is listed under `refused`, with “The announcement names X, which matches no scenario compared.” It
 doesn't change the exit code.
+
+### Parallel
+
+By default a comparison does one thing at a time. `--parallel <n>` lets it do up to `n` at once:
+
+- **Groups that share no service.** In one checkout, scenarios that need none of the same services, in worlds whose
+  `before` and `add` build nothing, run at the same time, each group with its own services. A world that builds
+  something runs alone in its checkout, and scenarios that need no service run one group at a time.
+- **The base and the head.** When `budget.services` is 2 or more, and no other checkout has services up, the head
+  runs beside the base. Each side is one set of services, so the budget still holds. A head at the base's own
+  commit, with no changes, still waits for the base, so it can read what the base just cached.
+
+Whatever `n` is, the comparison is the one a run one at a time gives: the same verdicts, and the same order in the
+JSON. Only the time differs.
 
 It exits 0 when the comparison is ok: both sides came up, every scenario ran, and nothing fails on the head or changed
 without saying so. It exits 1 otherwise, including for a scenario that fails on both sides, and 2 when the base and

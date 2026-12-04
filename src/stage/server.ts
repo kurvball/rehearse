@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
+import { readAnnouncement } from '../compare/index.ts';
 import { RehearseError, errorText } from '../errors.ts';
 import { checkoutFor } from '../git/index.ts';
 import {
@@ -35,6 +36,8 @@ export interface StageOptions {
   base: string | null;
   port: number;
   anyPort?: boolean;
+  announce?: string | null;
+  said?: readonly string[];
   progress: (line: string) => void;
 }
 
@@ -105,6 +108,7 @@ export async function startStage(o: StageOptions): Promise<Stage> {
       'stage',
       `A stage already runs for this repository at ${other.url} (pid ${other.pid}). Open it, or stop it with kill ${other.pid}.`,
     );
+  if (o.announce) readAnnouncement(o.announce);
   const head = o.head
     ? await checkoutFor(m, o.repo, o.head, o.progress, [], o.cwd)
     : { path: o.repo, ref: null };
@@ -121,7 +125,7 @@ export async function startStage(o: StageOptions): Promise<Stage> {
   const api: Record<string, Handler> = {
     ...apiOf({
       m,
-      asked: o,
+      asked: { ...o, announce: o.announce ?? null, said: o.said ?? [] },
       head,
       baseRef,
       checkoutOf,

@@ -25,6 +25,10 @@ flags:
     added: 0.2.0
     default: off
     says: Leaves the services it brought up running. Stop them with `rehearse down`.
+  parallel:
+    added: unreleased
+    default: 1
+    says: Runs up to this many groups of scenarios at once, as [`compare --parallel`](#compare) does. `run` runs one scenario, one group, so it takes the flag for scripts that pass the same flags to both; with `--keep`, it does one thing at a time.
 ---
 
 `run` copies the overlay in, brings up the services the scenario needs (all of them when its world adds anything, and

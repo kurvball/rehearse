@@ -160,7 +160,9 @@ Comparisons are heavy: services, browsers, Vite servers. Rehearse keeps to a bud
 | `budget.services`  | 1       | Sets of services up at once. Bringing one up stops another checkout's. |
 | `budget.checkouts` | 3       | Base worktrees kept in `.rehearse/checkouts/`. Older ones are removed. |
 
-A comparison runs the base, then the head, never both at once. On a shared machine, run one comparison at a time.
+A comparison runs the base, then the head. On a machine with room for two sets of services, set
+`budget.services: 2` and pass `--parallel 2`: the base and the head run at once, and groups of scenarios that share no
+service run side by side, with the same verdicts. On a shared machine, run one comparison at a time.
 `rehearse clean` removes base checkouts beyond the budget, and runs and comparisons older than a week; `--all` also
 removes every base checkout and the cache.
 

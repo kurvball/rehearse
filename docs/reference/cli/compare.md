@@ -42,7 +42,7 @@ flags:
     default: off
     says: "Doesn't read the cache: both sides run again."
   parallel:
-    added: unreleased
+    added: 1.3.0
     default: 1, one thing at a time
     says: Runs up to this many groups of scenarios at once, and the base beside the head when `budget.services` allows two sets of services. The verdicts, and their order in the JSON, are the same as one at a time.
 ---

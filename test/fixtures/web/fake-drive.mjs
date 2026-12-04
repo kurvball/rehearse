@@ -12,13 +12,11 @@ const say = (r) => process.stdout.write(`${JSON.stringify({ ms: 1, file: null, t
 
 if (verb === 'start') {
   writeFileSync(stateFile, JSON.stringify({ asking: false, world: flag('scenario') ?? 'none' }));
-  process.exit(0);
-}
-if (!state) {
+  setTimeout(() => process.exit(0), Number(flag('linger') ?? 0));
+} else if (!state) {
   say({ ok: false, command: verb, failure: 'not_running', says: 'The app isn’t running.' });
   process.exit(1);
-}
-if (verb === 'stop') {
+} else if (verb === 'stop') {
   rmSync(stateFile, { force: true });
   say({ ok: true, command: 'stop' });
 } else if (verb === 'snapshot') say({ ok: true, command: 'snapshot', tree: tree(state) });

@@ -43,6 +43,16 @@ export function remember(manifestDir: string, r: Running): void {
   writeFileSync(fileOf(manifestDir, r.name, r.checkout), `${JSON.stringify(r, null, 2)}\n`);
 }
 
+export function rememberIfStillUp(manifestDir: string, r: Running): void {
+  const file = fileOf(manifestDir, r.name, r.checkout);
+  try {
+    const kept = JSON.parse(readFileSync(file, 'utf8')) as Running;
+    if (kept.pid === r.pid && kept.since === r.since) remember(manifestDir, r);
+  } catch {
+    return;
+  }
+}
+
 export function forget(manifestDir: string, name: string, checkout: string): void {
   rmSync(fileOf(manifestDir, name, checkout), { force: true });
 }

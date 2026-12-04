@@ -35,7 +35,7 @@ import { validate } from '../../schema.ts';
 import { broken, registerRunner, type Ran, type RunContext } from '../kind.ts';
 import type { PieceSpec } from '../piece/kind.ts';
 import { startPieceServer } from '../piece/server.ts';
-import { restart, restartable, stateDir, type Running } from '../../services/index.ts';
+import { handoverSettled, restart, restartable, stateDir, type Running } from '../../services/index.ts';
 import { applyWorld } from '../../worlds/index.ts';
 import { defaultExportOf, LiteralError } from './literal.ts';
 
@@ -350,7 +350,7 @@ const cantBeBroughtUpAfresh = (service: string, afterAnotherFlow: boolean): stri
 
 registerRunner({
   kind: 'flow',
-  version: 'flow/5',
+  version: 'flow/6',
   services: (s) => (s.service ? [s.service] : []),
   async run(scenarios, asGiven) {
     let ctx = asGiven;
@@ -368,6 +368,7 @@ registerRunner({
           const freshAlready = !afterAnotherFlow && ctx.broughtUpAndUnused.has(svc.name);
           let shared: string | null = null;
           if (running && !freshAlready) {
+            await handoverSettled(running);
             if (!restartable(running)) shared = cantBeBroughtUpAfresh(svc.name, afterAnotherFlow);
             else {
               const again = await upAgainWhereTheWorldStarts(ctx, running);

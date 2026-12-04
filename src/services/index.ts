@@ -4,6 +4,7 @@ export {
   bringUp,
   downStartedHere,
   freePort,
+  handoverSettled,
   inUse,
   liveServices,
   makeRoom,

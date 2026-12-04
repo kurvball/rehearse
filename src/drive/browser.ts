@@ -15,6 +15,7 @@ import {
 import {
   ambiguousWords,
   findNamed,
+  type Found,
   namedIn,
   notFoundWords,
   sameWords,
@@ -25,6 +26,7 @@ import { noteSecretsOn, rememberSecretFields, secretsHidden, secretsHiddenInWord
 import { SECRETS, type BecameSecret, type Looked, type SecretsInPage } from './watcher.ts';
 
 export const ACT_MS = 5_000;
+const LOOK_AGAIN_MS = 100;
 const CALM_MS = 120;
 const CALM_LIMIT_MS = 4_000;
 
@@ -98,8 +100,17 @@ export async function calm(page: Page): Promise<string> {
   return last;
 }
 
+async function shownWithin(page: Page, name: string, role: string | null): Promise<Found> {
+  const begun = Date.now();
+  for (;;) {
+    const found = findNamed(namedIn(await treeOf(page)), name, role);
+    if (found.found !== 'none' || Date.now() - begun >= ACT_MS) return found;
+    await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN_MS));
+  }
+}
+
 async function theOne(page: Page, name: string, role: string | null): Promise<{ named: Named; at: Locator }> {
-  const found = findNamed(namedIn(await treeOf(page)), name, role);
+  const found = await shownWithin(page, name, role);
   if (found.found === 'none')
     throw new Stopped('not_found', await secretsHiddenInWords(page, notFoundWords(name, role, found.near)));
   if (found.found === 'many')

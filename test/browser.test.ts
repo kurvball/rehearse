@@ -288,9 +288,9 @@ appendFileSync(new URL('./said.log', import.meta.url), 'signIn\\n');
 process.stdout.write(JSON.stringify({ people: { owner: 'owner-token-' + n } }));
 `;
 
-const desk = (o: { isolated: boolean; saysWhatRan: boolean }) => [
+const desk = (o: { isolated: boolean; saysWhatRan: boolean; lingers?: number }) => [
   '  desk:',
-  `    up: ${o.saysWhatRan ? 'node said.mjs up && ' : ''}node fake-drive.mjs start --scenario {{world}}`,
+  `    up: ${o.saysWhatRan ? 'node said.mjs up && ' : ''}node fake-drive.mjs start --scenario {{world}}${o.lingers ? ` --linger ${o.lingers}` : ''}`,
   `    down: node fake-drive.mjs stop${o.saysWhatRan ? ' && node said.mjs down' : ''}`,
   '    ready: { command: node fake-drive.mjs snapshot }',
   ...(o.isolated ? ['    isolate: { env: FAKE_DRIVE_DIR }'] : []),
@@ -460,6 +460,28 @@ describe('flows through a service’s own driver', () => {
     ]);
     expect(side.observations.get('checks/asks.rehearse.yaml')).toMatchObject({ ok: true });
     expect(asking(treesOf('flows/settings.reach.ts'))).toEqual(['false', 'true', 'true']);
+  });
+
+  it('bring the app up afresh when its up hands over a moment after the app is ready', async () => {
+    const dir = webWith([
+      'checkout: .',
+      'services:',
+      ...desk({ isolated: false, saysWhatRan: false, lingers: 400 }),
+      'worlds:',
+      '  quiet: { default: true }',
+      'scenarios:',
+      "  flows: ['flows/*.reach.ts']",
+    ]);
+    const { treesOf } = await runInThisOrder(dir, ['flows/settings.reach.ts', 'flows/settings-again.reach.ts']);
+    expect(asking(treesOf('flows/settings-again.reach.ts'))).toEqual(['false', 'true', 'true']);
+    expect(await cli(dir, 'up', 'desk')).toMatchObject({ code: 0 });
+    try {
+      writeFileSync(path.join(dir, 'fake-drive.json'), JSON.stringify({ asking: true, world: 'quiet' }));
+      const out = (await cli(dir, 'run', 'flows/settings.reach.ts', '--json')).json as DrivenFlow;
+      expect(asking(out.observed.steps.map((s) => s.tree))).toEqual(['false', 'true', 'true']);
+    } finally {
+      await cli(dir, 'down');
+    }
   });
 
   it('start each from the world afresh, not where the last flow left the app', async () => {

@@ -253,7 +253,10 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
     const now = await read;
     if (now === null) return null;
     if (seen.kind !== 'text') for (const value of now) knownSecrets.add(value);
-    return hiddenInWords(seen.name, [...knownSecrets, ...now]);
+    const typedElsewhere = [...typedSecrets]
+      .filter(([field]) => seen.kind !== 'text' || field !== seen.field)
+      .map(([, value]) => value);
+    return hiddenInWords(seen.name, [...knownSecrets, ...now, ...typedElsewhere]);
   };
   const keepTyped = async (seen: Seen, typed: Promise<string | null> | null): Promise<void> => {
     const value = typed ? await typed : null;

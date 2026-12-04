@@ -28,6 +28,7 @@ createServer((req, res) => {
 <label>Later <select name="later" id="later"><option>Ant-2033</option><option>Bee-2033</option></select></label>
 <label>Password <input type="password" name="password"></label>
 <button type="button" aria-label="Copy hunter2xyz">Copy</button>
+<input aria-label="Note for hunter2xyz">
 <button type="button">Run tests</button>
 <label>Long key <input type="password" name="long"></label>
 <button type="button" aria-label="Send ${'Q7'.repeat(70)}">Send</button>

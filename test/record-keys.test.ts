@@ -97,6 +97,29 @@ describe('a password typed key by key before the page navigates', () => {
   });
 });
 
+describe('a password typed key by key before the page navigates on its own', () => {
+  it('stays hidden in the name of the next field typed into', async () => {
+    const dir = web();
+    const heard: string[] = [];
+    const out = await asThePerson(
+      dir,
+      ['flows/note.flow.yaml', '--start', '/card', '--json'],
+      async (page) => {
+        await page.getByRole('textbox', { name: 'Password' }).pressSequentially('hunter2xyz');
+        await page.reload();
+        await page.getByRole('textbox', { name: 'Note for hunter2xyz' }).pressSequentially('a plain note');
+      },
+      2,
+      heard,
+    );
+    const recorded = out.json as Recorded;
+    expect(recorded.steps[1]).toMatchObject({ fill: 'Note for ‹secret›' });
+    expect(recorded.warnings.find((w) => w.step === 2)?.says).toContain('secret value');
+    const all = `${readFileSync(path.join(dir, 'flows/note.flow.yaml'), 'utf8')}\n${JSON.stringify(out.json)}\n${out.text}\n${heard.join('\n')}`;
+    expect(all).not.toContain('hunter2xyz');
+  });
+});
+
 describe('a password typed key by key and edited with Backspace', () => {
   it('leaves a name that holds a piece of it as it is, and hides it whole', async () => {
     const dir = web();

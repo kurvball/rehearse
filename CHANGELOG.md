@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.8.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- Rehearse ships a GitHub Action, `kurvball/rehearse`. On every pull request it compares the change with its base (`--affected`, announcements from changesets), posts one comment it updates on every push, places each finding on its line, uploads a static copy of the stage as the artifact `rehearse-stage`, and fails the check unless the change passes. `preview-url` links a published copy.
+
 ## 1.7.0
 
 _Released 2026-12-04._

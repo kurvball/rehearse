@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.2.1
+
+_Released 2026-12-04._
+
+### Patch Changes
+
+- The package can be published to npm as @kurvball/rehearse through npm's trusted publishing, with provenance and no stored token. Publishing stays off until the package is linked on npmjs.com; RELEASING.md says how.
+
 ## 1.2.0
 
 _Released 2026-12-04._

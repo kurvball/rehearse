@@ -1,5 +1,5 @@
 ---
-added: unreleased
+added: 1.9.0
 fields:
   base: The comparison's base.
   head: The comparison's head.

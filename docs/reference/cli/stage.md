@@ -25,7 +25,7 @@ flags:
     added: 1.3.0
     says: Counts a scenario (an id or a glob) as announced at each **Compare**, with the line “Said on the command line.”
   static:
-    added: unreleased
+    added: 1.9.0
     says: Writes a static copy of the stage into this folder, relative to the current folder, from the latest comparison of this checkout with the base, then exits. It runs nothing and starts no stage. See [A static copy](#a-static-copy).
 ---
 

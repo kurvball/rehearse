@@ -33,6 +33,7 @@ export const SCHEMAS = [
   'inbox',
   'try-event',
   'try-events',
+  'stage-state',
 ] as const;
 export type SchemaName = (typeof SCHEMAS)[number];
 

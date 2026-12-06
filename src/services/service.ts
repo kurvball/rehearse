@@ -12,7 +12,7 @@ import {
 import { connect, createServer } from 'node:net';
 import path from 'node:path';
 import { RehearseError } from '../errors.ts';
-import { sh, tail } from '../exec.ts';
+import { endTree, sh, shellFor, tail } from '../exec.ts';
 import { keysFor, knowKeys, maskKeysIn, withoutKeys } from '../keys/index.ts';
 import { fill, fillEnv, type Manifest, type Service, type Standin } from '../manifest/index.ts';
 import {
@@ -132,19 +132,6 @@ const logDir = (m: Manifest) => path.join(stateDir(m.dir), 'logs');
 
 export const logOf = (m: Manifest, name: string, checkout: string): string =>
   path.join(logDir(m), `${name}@${checkoutKey(checkout)}.log`);
-
-function signalledIfStillThere(pid: number, signal: NodeJS.Signals): boolean {
-  try {
-    process.kill(pid, signal);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function killGroup(pid: number, signal: NodeJS.Signals): void {
-  if (!signalledIfStillThere(-pid, signal)) signalledIfStillThere(pid, signal);
-}
 
 async function readyNow(
   ready: Service['ready'],
@@ -387,11 +374,14 @@ export async function bringUp(
   const out = openSync(log, 'w');
   const command = fill(s.up, vars);
   options.progress?.(`Bringing ${s.name} up in ${root}: ${command}`);
-  const child = spawn('/bin/sh', ['-c', command], {
+  const shell = shellFor(command);
+  const child = spawn(shell.file, shell.args, {
     cwd,
     env: { ...process.env, ...env, ...keys },
     stdio: ['ignore', out, out],
     detached: true,
+    windowsHide: true,
+    shell: shell.throughCmd,
   });
   closeSync(out);
   let exited: number | null | undefined;
@@ -461,6 +451,8 @@ export async function bringUp(
   return running;
 }
 
+const handedOverOnWindows = (r: Running): boolean => r.daemon === true && process.platform === 'win32';
+
 export async function bringDown(m: Manifest, r: Running, progress?: (line: string) => void): Promise<void> {
   if (r.down) {
     const s = m.services[r.name];
@@ -471,12 +463,14 @@ export async function bringDown(m: Manifest, r: Running, progress?: (line: strin
       env: envOf(m, r),
     });
   }
-  killGroup(r.pid, 'SIGTERM');
-  const begun = Date.now();
-  while (alive(r.pid) && Date.now() - begun < STOP_MS)
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  if (alive(r.pid)) killGroup(r.pid, 'SIGKILL');
-  if (r.scratch) rmSync(r.scratch, { recursive: true, force: true });
+  if (!handedOverOnWindows(r)) {
+    endTree(r.pid, 'SIGTERM');
+    const begun = Date.now();
+    while (alive(r.pid) && Date.now() - begun < STOP_MS)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    if (alive(r.pid)) endTree(r.pid, 'SIGKILL');
+  }
+  if (r.scratch) rmSync(r.scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   forget(m.dir, r.name, r.checkout);
   startedHereNotHandedOver.delete(keyOf(r));
   progress?.(`${r.name} is down (${r.checkout}).`);

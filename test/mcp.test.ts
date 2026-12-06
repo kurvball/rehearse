@@ -80,7 +80,15 @@ describe('the tools rehearse mcp serves', () => {
     expect(client.getServerVersion()).toEqual({ name: 'rehearse', version: VERSION });
     expect(client.getInstructions()).toContain('SKILL.md');
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(['list', 'compare', 'drive', 'announce', 'answer', 'try']);
+    expect(tools.map((t) => t.name)).toEqual([
+      'list',
+      'compare',
+      'drive',
+      'announce',
+      'answer',
+      'try',
+      'stage',
+    ]);
     const schemaOf = {
       list: 'list',
       compare: 'comparison',
@@ -88,6 +96,7 @@ describe('the tools rehearse mcp serves', () => {
       announce: 'announce',
       answer: 'try',
       try: 'try-events',
+      stage: 'stage-state',
     } as const;
     for (const tool of tools) {
       const name = tool.name as keyof typeof schemaOf;
@@ -104,10 +113,12 @@ describe('the tools rehearse mcp serves', () => {
       const expected = command.steps
         ? [
             'step',
-            ...new Set(command.steps.verbs.map((v) => command.steps!.words[v]).filter((w) => w !== null)),
+            ...new Set(
+              command.steps.verbs.map((v) => command.steps!.words[v]).filter((w): w is string => !!w),
+            ),
             ...new Set(command.steps.verbs.flatMap((v) => command.steps!.flags[v] ?? [])),
             'manifest',
-          ]
+          ].map(camelCase)
         : [
             ...synopsisOf(command.usage, command.spec.valued).words.map((w) => w.name),
             ...[...command.spec.valued, ...command.spec.bare, 'manifest'].filter(
@@ -175,8 +186,8 @@ describe('the tools rehearse mcp serves', () => {
       /no “format”/,
     );
     expect(refusedWith(await call(client, 'drive', {}), 'usage').says).toBe('The drive tool needs “step”.');
-    expect(refusedWith(await call(client, 'stage'), 'usage').says).toBe(
-      'Rehearse has no tool “stage”. It has list, compare, drive, announce, answer, try.',
+    expect(refusedWith(await call(client, 'up'), 'usage').says).toBe(
+      'Rehearse has no tool “up”. It has list, compare, drive, announce, answer, try, stage.',
     );
   });
 });
@@ -276,6 +287,23 @@ describe('each tool answers as its command does', () => {
     );
     refusedWith(await call(client, 'try', { step: 'events', since: 0 }), 'no_try');
     refusedWith(await call(client, 'try', { step: 'point', side: 'left' }), 'usage');
+
+    const up = await call(client, 'stage', { step: 'start', base: 'main' });
+    expect(up.isError).toBe(false);
+    const stage = answered(up, 'stage-state') as { stage: { url: string } };
+    expect(stage).toMatchObject({ step: 'start', running: true, stage: { base: 'main', head: null } });
+    try {
+      expect(answered(await call(client, 'stage', { step: 'status' }), 'stage-state')).toMatchObject({
+        running: true,
+        stage: stage.stage,
+      });
+      refusedWith(await call(client, 'stage', { step: 'start' }), 'usage');
+    } finally {
+      expect(answered(await call(client, 'stage', { step: 'stop' }), 'stage-state')).toMatchObject({
+        running: false,
+        stage: stage.stage,
+      });
+    }
   }, 400_000);
 
   it('a cancelled compare stops what it brought up, as Ctrl-C does', async () => {
@@ -340,6 +368,7 @@ describe('rehearse mcp, started the way a client starts it', () => {
       'announce',
       'answer',
       'try',
+      'stage',
     ]);
     const answer = (await ask(3, 'tools/call', { name: 'list', arguments: {} })) as {
       result: CallToolResult;

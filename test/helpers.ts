@@ -11,12 +11,15 @@ import { validate, type SchemaName } from '../src/schema.ts';
 const removedAfterEachTest: string[] = [];
 const removedAfterAllTests: string[] = [];
 
+const removed = (dir: string) =>
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+
 afterEach(() => {
-  for (const dir of removedAfterEachTest.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of removedAfterEachTest.splice(0)) removed(dir);
 });
 
 afterAll(() => {
-  for (const dir of removedAfterAllTests.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of removedAfterAllTests.splice(0)) removed(dir);
 });
 
 export function scratch(files: Record<string, string> = {}, keptUntilAllTestsEnd = false): string {

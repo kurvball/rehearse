@@ -13,6 +13,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RehearseError, usage } from '../errors.ts';
+import { endTree } from '../exec.ts';
 import type { Manifest } from '../manifest/index.ts';
 import { alive, stateDir } from '../services/index.ts';
 import type { Side, TryEvent } from './events.ts';
@@ -233,14 +234,6 @@ export async function stopInTheBackground(m: Manifest): Promise<TryEvents> {
   return eventsSince(m, before);
 }
 
-function endTheGroup(pid: number): void {
-  try {
-    process.kill(-pid, 'SIGTERM');
-  } catch {
-    return;
-  }
-}
-
 function endIt(pid: number | undefined): void {
   if (pid === undefined) return;
   try {
@@ -281,6 +274,7 @@ export async function startInTheBackground(o: BackgroundTry): Promise<TryEvents>
   const child = spawn(process.execPath, argvOf(o), {
     cwd: o.checkout ?? m.dir,
     detached: true,
+    windowsHide: true,
     stdio: ['ignore', 'pipe', log],
   });
   closeSync(log);
@@ -319,7 +313,7 @@ export async function startInTheBackground(o: BackgroundTry): Promise<TryEvents>
     const { code, says } = JSON.parse(told.rest) as { code: string; says: string };
     throw new RehearseError(code, says);
   }
-  if (told.word === 'late' && child.pid) endTheGroup(child.pid);
+  if (told.word === 'late' && child.pid) endTree(child.pid, 'SIGTERM');
   const lastWords = existsSync(logFileOf(m))
     ? readFileSync(logFileOf(m), 'utf8').trim().split('\n').slice(-3)
     : [];

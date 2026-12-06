@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rehearse.kurvball.ca/schema/v1/stage-state.schema.json",
+  "title": "Rehearse v1: rehearse stage <step> --json",
+  "description": "What a step of a stage in the background answers with: rehearse stage start, status and stop, and the MCP tool stage.",
+  "type": "object",
+  "required": ["v", "step", "running", "stage"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "step": {
+      "description": "The step that answered.",
+      "enum": ["start", "status", "stop"]
+    },
+    "running": {
+      "description": "Whether a stage runs for this repository once the step is done.",
+      "type": "boolean"
+    },
+    "stage": {
+      "description": "The stage the step started, found or stopped; null when status found none, or stop had none to stop.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["url", "port", "pid", "since", "base", "head"],
+          "properties": {
+            "url": { "description": "The stage's address, on 127.0.0.1 only.", "type": "string" },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+            "pid": { "description": "The stage's process.", "type": "integer" },
+            "since": {
+              "description": "When it started; null for a stage an earlier version started.",
+              "type": ["string", "null"]
+            },
+            "base": {
+              "description": "The ref or folder it compares the head with; null for a stage an earlier version started.",
+              "type": ["string", "null"]
+            },
+            "head": {
+              "description": "The ref or folder it shows as the head; null for the checkout it was started in.",
+              "type": ["string", "null"]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

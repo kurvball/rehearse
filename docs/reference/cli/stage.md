@@ -1,6 +1,16 @@
 ---
 added: 0.4.0
 json: stage
+steps:
+  start:
+    added: unreleased
+    says: Starts the stage in the background, with the same flags as `stage` without a step, and answers once it is up.
+  status:
+    added: unreleased
+    says: Answers whether a stage runs for this repository, and where.
+  stop:
+    added: unreleased
+    says: Stops the stage, with the services and piece servers it started, and answers once it has stopped.
 flags:
   base:
     added: 0.4.0
@@ -37,8 +47,8 @@ flags:
     says: Writes a static copy of the stage into this folder, relative to the current folder, from the latest comparison of this checkout with the base, then exits. It runs nothing and starts no stage. See [A static copy](#a-static-copy).
 ---
 
-The stage listens on 127.0.0.1 only, and runs until you stop it with Ctrl-C or `kill <pid>`. It then stops the
-services and piece servers it started. One stage runs per repository: a second is refused, naming the first one's
+The stage listens on 127.0.0.1 only, and runs until you stop it with Ctrl-C or `rehearse stage stop`. It then stops
+the services and piece servers it started. One stage runs per repository: a second is refused, naming the first one's
 address and pid.
 
 While it runs, `.rehearse/stage.json` holds its address and pid, so [`open`](#open) finds it. It shows the verdicts of
@@ -56,7 +66,7 @@ each.
 ```text title="Terminal"
 $ rehearse stage --announce announce.yaml --said 'packages/report/**'
 The stage is at http://127.0.0.1:4400/
-Stop it with Ctrl-C, or kill 453619.
+Stop it with Ctrl-C, or rehearse stage stop.
 ```
 
 With `--json`, it prints the `stage` object once it listens, and keeps running after it. When you stop it, it exits
@@ -69,7 +79,7 @@ The following starts the stage, stops it, starts it with `--json`, then tries a 
 ```text title="Terminal"
 $ rehearse stage
 The stage is at http://127.0.0.1:4400/
-Stop it with Ctrl-C, or kill 453619.
+Stop it with Ctrl-C, or rehearse stage stop.
 ^C
 Stopping what Rehearse brought up (SIGINT).
 
@@ -77,8 +87,41 @@ $ rehearse stage --json
 {"v":1,"url":"http://127.0.0.1:4400/","port":4400,"pid":453848}
 
 $ rehearse stage
-A stage already runs for this repository at http://127.0.0.1:4400/ (pid 453848). Open it, or stop it with kill 453848.
+A stage already runs for this repository at http://127.0.0.1:4400/ (pid 453848). Open it, or stop it with rehearse stage stop.
 ```
+
+**In the background, for a program.** A program that can't hold `stage` open, such as an agent through the [MCP tool
+`stage`](#mcp), brings it up and down one step at a time. `stage start` takes the same flags as `stage`, starts it in
+the background, and answers once it is up, with what it said while starting on stderr. Checking out a ref and running
+its `prepare` can take a while: it waits up to 10 minutes. `stage status` says whether one runs, and `stage stop`
+stops it with the services it brought up, and answers once it has. Each answers with one
+[`stage-state`](/reference/json/#stage-state) object: the `step`, whether a stage is `running` once the step is done,
+and the `stage` it started, found or stopped, with its `url`, `port`, `pid`, `since`, `base` and `head`. A second
+`stage start` is refused with code `usage`, and so is one asked while another is still starting; `stop` with no stage
+running answers with `stage` null, and stops a stage that is still starting. A `start` that fails exits 1 with code
+`stage` and the end of the stage's log, `.rehearse/logs/stage.log`, or “The stage was stopped before it started.”
+Interrupting it, as cancelling the MCP call does, stops the stage it was starting, and so does ending the program that
+asked: a stage still starting stops once what started it is gone. Either way, it ends the commands the stage was
+running, such as a checkout's `prepare`. [`open`](#open) starts a stage the same way.
+
+```text title="Terminal"
+$ rehearse stage start --base main
+The stage started at http://127.0.0.1:4400/ (pid 453912), comparing this checkout with main.
+rehearse stage stop stops it.
+
+$ rehearse stage status --json
+{"v":1,"step":"status","running":true,"stage":{"url":"http://127.0.0.1:4400/","port":4400,"pid":453912,"since":"2026-01-15T12:00:00.000Z","base":"main","head":null}}
+
+$ rehearse stage stop
+The stage at http://127.0.0.1:4400/ stopped.
+```
+
+`stage stop` asks the stage over its API, with the secret the stage keeps in `.rehearse/stage.json`, so it stops the
+same way on every system, Windows included. `stage status` and `stop` count a stage as running only when the process
+`stage.json` names is alive and the stage at its address answers with that pid, so a stale file never stops another
+process. A stage that answers but refuses the secret isn't stopped: `stop` exits 1 with code `stage`. One that doesn't
+answer, such as one an earlier version started, gets `SIGTERM`, then `SIGKILL` after 2 minutes. On Windows that is a
+kill at once, which leaves the services the stage started up: [`down --all`](#down) stops them.
 
 ### A static copy
 
@@ -152,3 +195,7 @@ The stage's page talks to it through a small JSON API at the same address. The A
 - Files are shown only from the checkouts it compares and from `.rehearse`, never through a link out of them, and
   never from `.git`.
 - Runs, comparisons and sends happen one at a time, on one set of services.
+- `POST /api/stop` stops the stage only when its `x-rehearse-stage` header holds the secret in `.rehearse/stage.json`,
+  as `rehearse stage stop` sends it; the page itself can't stop it, and can't read `stage.json` through its files.
+- `GET /api/who` answers with the stage's pid, as `{"v":1,"pid":453912}`, so Rehearse knows the stage at an address is
+  the one `stage.json` names.

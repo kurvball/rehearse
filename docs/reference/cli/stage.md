@@ -3,13 +3,13 @@ added: 0.4.0
 json: stage
 steps:
   start:
-    added: unreleased
+    added: 1.22.0
     says: Starts the stage in the background, with the same flags as `stage` without a step, and answers once it is up.
   status:
-    added: unreleased
+    added: 1.22.0
     says: Answers whether a stage runs for this repository, and where.
   stop:
-    added: unreleased
+    added: 1.22.0
     says: Stops the stage, with the services and piece servers it started, and answers once it has stopped.
 flags:
   base:

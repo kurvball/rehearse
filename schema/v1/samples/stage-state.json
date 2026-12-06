@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "step": "start",
+  "running": true,
+  "stage": {
+    "url": "http://127.0.0.1:4400/",
+    "port": 4400,
+    "pid": 41235,
+    "since": "2026-01-15T12:00:00.000Z",
+    "base": "main",
+    "head": null
+  }
+}

@@ -1,0 +1,8 @@
+name: A stage in the background starts, says where it is, and stops, for a program
+describe: What rehearse stage status, start and stop print with --json on the web fixture, before, while and after a stage runs in the background, and the refusal of a second start.
+covers: ['src/stage/background.ts', 'src/commands/stage.ts']
+contract: true
+run: node scenarios/stage-background.mjs test/fixtures/web {{output}}/shop > {{output}}/steps.json
+output:
+  file: steps.json
+  layout: json

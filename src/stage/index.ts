@@ -1,4 +1,16 @@
-export { runningStage, startStage, type Stage } from './server.ts';
+export { runningStage, startStage, type RunningStage, type Stage } from './server.ts';
+export {
+  isStageStep,
+  STAGE_START_FLAGS,
+  STAGE_STEPS,
+  stageDown,
+  stageState,
+  stageUp,
+  type StageShown,
+  type StageState,
+  type StageStep,
+  type StageUpOptions,
+} from './background.ts';
 export { baseWords, headWords, writeStaticCopy, type StaticCopy, type StaticOptions } from './static.ts';
 export {
   ANSWER_MODES,

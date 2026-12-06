@@ -120,6 +120,27 @@ describe('a password typed key by key into a page that submits it on its last ke
   });
 });
 
+describe('a secret the page rewrites as it is typed', () => {
+  it('is hidden in the form the page shows, not only in the keys typed', async () => {
+    const dir = web();
+    const heard: string[] = [];
+    const out = await asThePerson(
+      dir,
+      ['flows/token.flow.yaml', '--start', '/card', '--json'],
+      async (page) => {
+        await page.getByRole('textbox', { name: 'API token' }).pressSequentially('token9xyz');
+        await page.getByRole('button', { name: 'Copy TOKEN9XYZ' }).click();
+      },
+      2,
+      heard,
+    );
+    const recorded = out.json as Recorded;
+    expect(recorded.steps[1]).toEqual({ click: 'Copy ‹secret›', role: 'button' });
+    const all = `${readFileSync(path.join(dir, 'flows/token.flow.yaml'), 'utf8')}\n${JSON.stringify(out.json)}\n${out.text}\n${heard.join('\n')}`;
+    expect(all).not.toContain('TOKEN9XYZ');
+  });
+});
+
 describe('a password typed key by key and edited with Backspace', () => {
   it('leaves a name that holds a piece of it as it is, and hides it whole', async () => {
     const dir = web();

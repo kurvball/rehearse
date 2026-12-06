@@ -22,6 +22,19 @@ const SHOP = {
   'apps/api/src/pay.ts':
     "export const charge = () => process.env.PAYMENTS_SECRET_KEY;\nconst { CARRIER_TOKEN, LOG_LEVEL } = process.env;\nexport const ship = [CARRIER_TOKEN, LOG_LEVEL, process.env['CACHE_KEY_PREFIX']];\n",
   'apps/api/src/pay.test.ts': 'export const t = process.env.TEST_ONLY_TOKEN;\n',
+  'apps/api/src/optional.ts': [
+    "export const session = process.env.SESSION_FALLBACK_SECRET ?? 'dev';",
+    '// process.env.OLD_API_KEY was removed',
+    '/* process.env.BLOCK_COMMENT_TOKEN */',
+    "process.env.SET_HERE_TOKEN = 'x';",
+    'export const sorted = [process.env.DYNAMO_SORT_KEY, process.env.MAYBE_TOKEN ? 1 : 0];',
+    "const { DEFAULTED_TOKEN = 'x', ...REST_SECRET } = process.env;",
+    "export const url = 'https://example.com//not-a-comment' + process.env.AFTER_URL_TOKEN;",
+    'export const both = [DEFAULTED_TOKEN, REST_SECRET];',
+  ].join('\n'),
+  'apps/api/scripts/release.ts': 'export const npm = process.env.NPM_TOKEN;\n',
+  'apps/api/vitest.config.ts': 'export default { token: process.env.CI_TOKEN };\n',
+  'apps/api/docs/.env.example': 'DOCS_ONLY_TOKEN=\n',
   'apps/web/package.json': json({
     name: '@shop/web',
     private: true,
@@ -39,11 +52,13 @@ describe('rehearse init --detect, finding keys', () => {
     const dir = committed(scratch(SHOP));
     const { out, manifest, text } = await detectIn(dir);
     expect(manifest.keys).toEqual({
+      'after-url-token': null,
       'carrier-token': null,
       'payments-secret-key': null,
       'session-secret': null,
     });
     expect((manifest.services as Record<string, { keys?: unknown }>).api?.keys).toEqual({
+      AFTER_URL_TOKEN: 'after-url-token',
       CARRIER_TOKEN: 'carrier-token',
       PAYMENTS_SECRET_KEY: 'payments-secret-key',
     });
@@ -53,8 +68,11 @@ describe('rehearse init --detect, finding keys', () => {
     });
     expect(text).toContain('  # Read in apps/api/src/pay.ts.\n  carrier-token:\n');
     expect(text).toContain('  # Named in apps/web/.env.example.\n  session-secret:\n');
-    expect(text).not.toMatch(/never-read|put-one-here|TEST_ONLY|REAL_ONLY|MAPS|CACHE_KEY/);
+    expect(text).not.toMatch(
+      /never-read|put-one-here|TEST_ONLY|REAL_ONLY|MAPS|CACHE_KEY|FALLBACK|OLD_API|BLOCK_COMMENT|SET_HERE|SORT_KEY|MAYBE|DEFAULTED|REST|NPM_TOKEN|CI_TOKEN|DOCS_ONLY/,
+    );
     expect(out.detected.findings.filter((f) => f.kind === 'key')).toEqual([
+      expect.objectContaining({ name: 'after-url-token', from: 'apps/api/src/optional.ts' }),
       {
         kind: 'key',
         name: 'carrier-token',
@@ -75,6 +93,7 @@ describe('rehearse init --detect, finding keys', () => {
     meets('keys', keys.json);
     expect(keys.json).toMatchObject({
       keys: [
+        { name: 'after-url-token' },
         {
           name: 'carrier-token',
           from: null,
@@ -96,6 +115,7 @@ describe('rehearse init --detect, finding keys', () => {
         ...SHOP,
         'apps/api/src/pay.ts': 'export const charge = () => 1;\n',
         'apps/web/.env.example': '',
+        'apps/api/src/optional.ts': '',
       }),
     );
     const { manifest, text } = await detectIn(dir);
@@ -118,6 +138,8 @@ describe('rehearse init --detect, finding keys', () => {
         'BYPASS',
         'PWD',
         'PORT',
+        'DYNAMO_SORT_KEY',
+        'IDEMPOTENCY_KEY',
       ].filter(looksSecret),
     ).toEqual([
       'STRIPE_SECRET_KEY',

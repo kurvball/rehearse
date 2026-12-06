@@ -1,7 +1,6 @@
 import path from 'node:path';
 import type { Finding } from './finding.ts';
 import { readText, within, type Repository } from './repository.ts';
-import { FILE_LIKE } from './scripts.ts';
 import type { Service } from './services.ts';
 
 export interface DetectedKey {
@@ -12,22 +11,25 @@ export interface DetectedKey {
   services: string[];
 }
 
-const ENV_NAME = '[A-Z_][A-Z0-9_]*';
+const ENV_NAME = '[A-Z][A-Z0-9_]*';
+const WITHOUT_A_FALLBACK = '(?!\\s*(?:\\?\\?|\\|\\||\\?|=(?!=)))';
 const READS = [
-  new RegExp(`process\\.env\\.(${ENV_NAME})\\b`, 'g'),
-  new RegExp(`process\\.env\\[\\s*['"\`](${ENV_NAME})['"\`]\\s*\\]`, 'g'),
-  new RegExp(`(?:import\\.meta|Bun)\\.env\\.(${ENV_NAME})\\b`, 'g'),
-  new RegExp(`Deno\\.env\\.get\\(\\s*['"\`](${ENV_NAME})['"\`]`, 'g'),
+  new RegExp(`process\\.env\\.(${ENV_NAME})\\b${WITHOUT_A_FALLBACK}`, 'g'),
+  new RegExp(`process\\.env\\[\\s*['"\`](${ENV_NAME})['"\`]\\s*\\]${WITHOUT_A_FALLBACK}`, 'g'),
+  new RegExp(`(?:import\\.meta|Bun)\\.env\\.(${ENV_NAME})\\b${WITHOUT_A_FALLBACK}`, 'g'),
+  new RegExp(`Deno\\.env\\.get\\(\\s*['"\`](${ENV_NAME})['"\`]\\s*\\)${WITHOUT_A_FALLBACK}`, 'g'),
 ];
 const TAKEN_APART = /\{([^{}]*)\}\s*=\s*process\.env\b/g;
+const TAKEN_WITHOUT_A_DEFAULT = new RegExp(`^\\s*(${ENV_NAME})\\s*(?::\\s*[A-Za-z_$][\\w$]*\\s*)?$`);
 const SET_IN_AN_EXAMPLE = new RegExp(`^\\s*(?:export\\s+)?(${ENV_NAME})\\s*=`, 'gm');
-const AN_EXAMPLE_ENV_FILE = /^(?:\.env(?:\.[\w-]+)*\.(?:example|sample|template|dist)|example\.env)$/;
+const AN_EXAMPLE_ENV_FILE = /^\.env(?:\.[\w-]+)?\.(?:example|sample|template)$/;
+const RUNS_WITH_THE_APP = /^(?:[^/]+|(?:src|app|pages|server|lib|api|routes)\/.+)$/;
 const NOT_THE_APP =
-  /(?:^|\/)(?:test|tests|__tests__|fixtures|e2e|examples)\/|\.(?:test|spec|stories)\.[^/]+$/;
+  /(?:^|\/)(?:test|tests|__tests__|__mocks__|fixtures|e2e|examples)\/|\.(?:test|spec|stories|config)\.[^/]+$/;
+const READ_AS_CODE = /\.(?:[cm]?[jt]s|tsx|jsx|astro|vue|svelte)$/;
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
+const LINE_COMMENT = /(^|[\s;{}(),])\/\/.*$/gm;
 const SOURCES_READ = 400;
-
-const and = (items: readonly string[]): string =>
-  items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
 const LAST_WORD_OF_A_SECRET = new Set([
   'KEY',
@@ -40,23 +42,54 @@ const LAST_WORD_OF_A_SECRET = new Set([
   'CREDENTIALS',
 ]);
 const MEANT_TO_BE_SEEN = new Set(['PUBLIC', 'PUBLISHABLE']);
+const A_KEY_THAT_NAMES_DATA = new Set([
+  'SORT',
+  'PARTITION',
+  'PRIMARY',
+  'FOREIGN',
+  'IDEMPOTENCY',
+  'DEDUP',
+  'DEDUPE',
+  'CACHE',
+  'HASH',
+  'ROUTING',
+  'LOCK',
+  'QUEUE',
+  'OBJECT',
+  'BUCKET',
+  'STORAGE',
+  'FILE',
+  'INDEX',
+  'LOOKUP',
+  'SHARD',
+  'TABLE',
+  'ROW',
+  'COLUMN',
+  'NAMESPACE',
+]);
+
+const and = (items: readonly string[]): string =>
+  items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
 export function looksSecret(env: string): boolean {
   const words = env.split('_').filter(Boolean);
-  return LAST_WORD_OF_A_SECRET.has(words.at(-1) ?? '') && !words.some((w) => MEANT_TO_BE_SEEN.has(w));
+  const last = words.at(-1) ?? '';
+  if (!LAST_WORD_OF_A_SECRET.has(last) || words.some((w) => MEANT_TO_BE_SEEN.has(w))) return false;
+  return !(last === 'KEY' && A_KEY_THAT_NAMES_DATA.has(words.at(-2) ?? ''));
 }
 
 export const keyNameOf = (env: string): string =>
   env
     .toLowerCase()
     .replace(/_+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'key';
+    .replace(/^-+|-+$/g, '');
 
-function namesRead(text: string): string[] {
+function namesRead(code: string): string[] {
+  const text = code.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '$1');
   const names = READS.flatMap((re) => [...text.matchAll(re)].map((m) => m[1]!));
   for (const m of text.matchAll(TAKEN_APART))
     for (const part of m[1]!.split(',')) {
-      const name = /^\s*(?:\.\.\.)?\s*([A-Z_][A-Z0-9_]*)\b/.exec(part)?.[1];
+      const name = TAKEN_WITHOUT_A_DEFAULT.exec(part)?.[1];
       if (name) names.push(name);
     }
   return names;
@@ -65,10 +98,12 @@ function namesRead(text: string): string[] {
 const namesSetIn = (text: string): string[] => [...text.matchAll(SET_IN_AN_EXAMPLE)].map((m) => m[1]!);
 
 function filesOf(repo: Repository, s: Service): string[] {
-  const others = repo.packages.map((p) => p.dir).filter((d) => d !== s.pkg.dir && within(s.pkg.dir, d));
-  return repo.files.filter(
-    (f) => within(s.pkg.dir, f) && !others.some((d) => within(d, f)) && !NOT_THE_APP.test(f),
-  );
+  const dir = s.pkg.dir;
+  const others = repo.packages.map((p) => p.dir).filter((d) => d !== dir && within(dir, d));
+  return repo.files
+    .filter((f) => within(dir, f) && !others.some((d) => within(d, f)))
+    .map((f) => (dir ? f.slice(dir.length + 1) : f))
+    .filter((f) => RUNS_WITH_THE_APP.test(f) && !NOT_THE_APP.test(f));
 }
 
 interface Seen {
@@ -79,17 +114,20 @@ interface Seen {
 }
 
 function seenBy(repo: Repository, s: Service): Seen[] {
+  const inRepo = (f: string) => (s.pkg.dir ? `${s.pkg.dir}/${f}` : f);
   const files = filesOf(repo, s);
   const out: Seen[] = [];
-  for (const file of files.filter((f) => FILE_LIKE.test(f)).slice(0, SOURCES_READ)) {
-    const text = readText(path.join(repo.root, file));
+  for (const file of files.filter((f) => READ_AS_CODE.test(f)).slice(0, SOURCES_READ)) {
+    const text = readText(path.join(repo.root, inRepo(file)));
     if (text !== null)
-      for (const env of namesRead(text)) out.push({ env, from: file, onlyNamed: false, service: s.name });
+      for (const env of namesRead(text))
+        out.push({ env, from: inRepo(file), onlyNamed: false, service: s.name });
   }
-  for (const file of files.filter((f) => AN_EXAMPLE_ENV_FILE.test(path.posix.basename(f)))) {
-    const text = readText(path.join(repo.root, file));
+  for (const file of files.filter((f) => AN_EXAMPLE_ENV_FILE.test(f))) {
+    const text = readText(path.join(repo.root, inRepo(file)));
     if (text !== null)
-      for (const env of namesSetIn(text)) out.push({ env, from: file, onlyNamed: true, service: s.name });
+      for (const env of namesSetIn(text))
+        out.push({ env, from: inRepo(file), onlyNamed: true, service: s.name });
   }
   return out.filter((x) => looksSecret(x.env) && !(x.env in s.env));
 }
@@ -111,7 +149,7 @@ export function keysOf(
       });
     else if (!known.services.includes(seen.service)) known.services.push(seen.service);
   }
-  const keys = [...byEnv.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const keys = [...byEnv.values()].sort((a, b) => (a.env < b.env ? -1 : a.env > b.env ? 1 : 0));
   const taken = new Set<string>();
   for (const k of keys) {
     let name = k.name;

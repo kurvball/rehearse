@@ -76,8 +76,9 @@ pnpm docs:build  # the docs site, with no warnings
 
 Tests run with one worker on purpose: browser tests are heavy, and many machines are shared.
 
-CI also runs the shell and service tests (`test/exec.test.ts`, `test/services.test.ts`) on Windows, where commands run
-in Git for Windows' `sh`. A change to how Rehearse starts or ends a process keeps them passing there.
+CI also runs the tests on Windows, where commands run in Git for Windows' `sh`. The tests that don't pass there yet are
+named in `test/not-yet-on-windows.ts`, and the Vitest config skips them on Windows only. A change keeps every other test
+passing there; a fix for one takes it off the list.
 
 ## How the code is laid out
 

@@ -14,6 +14,7 @@ export type {
   Observation,
   Row,
   Side,
+  Speaker,
   StageReach,
   Try,
 } from './types.ts';

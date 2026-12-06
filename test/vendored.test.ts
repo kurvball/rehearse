@@ -27,4 +27,14 @@ describe("Acta's v1 schemas, copied", () => {
       expect(closed(schema)).toBe(false);
     }
   });
+
+  it("give the speaker on a person's try the shape of Acta's Speaker", () => {
+    type Shape = { required: string[]; properties: Record<string, { enum?: string[] }> };
+    const read = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as { $defs: Record<string, Shape> };
+    const acta = read(path.join(ACTA, 'record.schema.json')).$defs.Speaker!;
+    const own = read(path.join(ACTA, '..', '..', '..', 'v1', 'common.schema.json')).$defs.speaker!;
+    expect(Object.keys(own.properties).sort()).toEqual(Object.keys(acta.properties).sort());
+    expect(own.required).toEqual(acta.required);
+    expect(own.properties.kind!.enum).toEqual(acta.properties.kind!.enum);
+  });
 });

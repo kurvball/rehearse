@@ -67,11 +67,19 @@ export interface Index {
   person: string | null;
   worlds: string[];
   world: string | null;
+  you: Speaker | null;
+}
+
+export interface Speaker {
+  kind: 'person' | 'agent' | 'teammate' | 'system';
+  name: string;
+  onBehalfOf?: string;
 }
 
 export interface Try {
   works: boolean;
   note: string;
+  speaker?: Speaker;
   mode: string;
   at: string;
 }

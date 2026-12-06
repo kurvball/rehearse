@@ -19,6 +19,10 @@
     "note": {
       "type": "string"
     },
+    "speaker": {
+      "description": "Who gave the answer: the person at the stage, or a program that said who it answers for. An agent standing in for a person names them in onBehalfOf. Absent when nobody said.",
+      "$ref": "common.schema.json#/$defs/speaker"
+    },
     "world": {
       "type": ["string", "null"]
     },

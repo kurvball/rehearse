@@ -66,12 +66,18 @@
       "type": "object",
       "required": ["path"],
       "properties": {
-        "path": { "description": "The copy's folder, or the folder given as it is.", "type": "string" },
+        "path": {
+          "description": "The copy's folder, or the folder given as it is.",
+          "type": "string"
+        },
         "ref": {
           "description": "The ref it was asked for, or null for a folder given.",
           "type": ["string", "null"]
         },
-        "commit": { "description": "The commit it holds.", "type": ["string", "null"] },
+        "commit": {
+          "description": "The commit it holds.",
+          "type": ["string", "null"]
+        },
         "dirty": {
           "description": "Whether it holds uncommitted changes to tracked files. A run with one is never cached.",
           "type": "boolean"
@@ -101,7 +107,9 @@
         "repositories": {
           "description": "The copy of each of the manifest's other repositories that its services ran in, by name: its folder, the ref asked for, its commit and whether it holds changes.",
           "type": "object",
-          "additionalProperties": { "$ref": "#/$defs/copy" }
+          "additionalProperties": {
+            "$ref": "#/$defs/copy"
+          }
         }
       }
     },
@@ -231,6 +239,28 @@
     "person": {
       "description": "A person's name, or nobody.",
       "type": ["string", "null"]
+    },
+    "speaker": {
+      "description": "Who said something, in the speaker shape Acta records use: a person, an agent, a teammate or the system, by name.",
+      "type": "object",
+      "required": ["kind", "name"],
+      "properties": {
+        "kind": {
+          "description": "person, agent, teammate or system.",
+          "type": "string",
+          "enum": ["person", "agent", "teammate", "system"]
+        },
+        "name": {
+          "description": "Their name, as the people around them use it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "onBehalfOf": {
+          "description": "The person an agent or a teammate stands in for, by name.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   }
 }

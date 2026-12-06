@@ -219,6 +219,10 @@ rehearse stage --static <dir> --json   # the latest comparison's stage as plain 
 rehearse try '<flow>'            # base and head side by side, for a person to try; its steps tick as they go
 ```
 
+The stage's Works and Doesn't answer as the person at it. Don't click them yourself: a person's try is their evidence.
+To give an answer as an agent, post it to the stage with who you are and who you answer for:
+`POST <stage>/api/try` `{"id": "<id>", "works": true, "note": "…", "speaker": {"kind": "agent", "name": "<you>", "onBehalfOf": "<person>"}}`.
+
 ## Rules
 
 - Never print, log or commit a token from `rehearse people --json`. Rehearse scrubs them from what it keeps.

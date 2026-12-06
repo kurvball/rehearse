@@ -45,7 +45,9 @@ While it runs, `.rehearse/stage.json` holds its address and pid, so [`open`](#op
 the latest comparison of every scenario (`.rehearse/compare/latest.json`), with any later comparison of a few
 (`latest-partial.json`) folded over it: for each scenario, the newer counts. Only a comparison of this base and this
 head counts. With no comparison of every scenario, its top line reads “3 of 8 compared · …”. Each Works or Doesn't is
-added as one line to `.rehearse/tries.jsonl` (schema [`try`](/reference/json/#try)).
+added as one line to `.rehearse/tries.jsonl` (schema [`try`](/reference/json/#try)), with who gave it as `speaker`:
+the page answers as the person at it, named by git's `user.name` in the checkout, and the earlier tries show who said
+each.
 
 **Compare** on the stage, for one scenario, reads the same announcement as `rehearse compare`: the file
 `--announce` names, or `.rehearse/announce.yaml` when you give none, and each `--said`. A scenario it names shows

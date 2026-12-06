@@ -45,6 +45,7 @@ beforeAll(async () => {
   if (!existsSync(path.join(ROOT, 'dist', 'stage', 'client', 'main.js')))
     execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build.mjs')], { stdio: 'ignore' });
   dir = shop(true);
+  gitIn(dir, 'config', 'user.name', 'Robin');
   await cli(dir, 'compare', '--base', 'main');
   stage = await startStage({
     manifest: loadManifest(path.join(dir, 'rehearse.yaml')),
@@ -68,6 +69,7 @@ describe('the stage’s API', () => {
       scenarios: { id: string; area: string; verdict: string | null }[];
       people: string[];
       worlds: string[];
+      you: unknown;
     }>('/api/index');
     expect(index.line).toMatch(/^2 as on the base/);
     expect(index.scenarios.find((s) => s.id === `${CALLS}#The count is right`)).toMatchObject({
@@ -76,6 +78,7 @@ describe('the stage’s API', () => {
     });
     expect(index.people).toEqual(['owner', 'member']);
     expect(index.worlds).toEqual(['empty', 'stocked']);
+    expect(index.you).toEqual({ kind: 'person', name: 'Robin' });
   });
 
   it('gives a scenario with both observations and its comparison', async () => {
@@ -113,6 +116,30 @@ describe('the stage’s API', () => {
       .map((l) => JSON.parse(l) as unknown);
     expect(kept.at(-1)).toEqual(t);
     expect((await get<{ tries: unknown[] }>(`/api/tries?id=${encodeURIComponent(id)}`)).tries[0]).toEqual(t);
+    expect(t).not.toHaveProperty('speaker');
+  });
+
+  it('keeps who answered, an agent standing in for a person included, and refuses a speaker it can’t read', async () => {
+    const id = `${CALLS}#The count is right`;
+    const t = await post<Record<string, unknown>>('/api/try', {
+      id,
+      works: true,
+      speaker: { kind: 'agent', name: '  Lead\u202e\n', onBehalfOf: 'Robin', extra: true },
+    });
+    meets('try', t);
+    expect(t.speaker).toEqual({ kind: 'agent', name: 'Lead', onBehalfOf: 'Robin' });
+    expect((await get<{ tries: unknown[] }>(`/api/tries?id=${encodeURIComponent(id)}`)).tries[0]).toEqual(t);
+    for (const speaker of [
+      'Robin',
+      { kind: 'robot', name: 'Lead' },
+      { kind: 'person', name: ' ' },
+      { kind: 'agent', name: 'Lead', onBehalfOf: 7 },
+      { kind: 'person', name: 'R'.repeat(201) },
+      { kind: 'person', name: '\u200b\u202e' },
+    ])
+      expect(
+        (await post<{ error: { code: string } }>('/api/try', { id, works: true, speaker })).error.code,
+      ).toBe('usage');
   });
 
   it('refuses a file outside what it compares, through a link out of it, or in git’s own folder', async () => {
@@ -415,6 +442,9 @@ describe('the stage, in a browser', () => {
       await page.getByRole('textbox', { name: 'A note' }).fill('Two decimals read better.');
       await page.getByRole('button', { name: 'Save' }).click();
       await page.getByText('“Two decimals read better.”', { exact: false }).waitFor();
+      expect(
+        await page.getByRole('list', { name: 'Earlier tries' }).getByRole('listitem').first().textContent(),
+      ).toContain('✓ Works · diff · Robin · “Two decimals read better.”');
       expect(page.url()).toContain('s=packages%2Freport%2Fweekly.rehearse.yaml');
       await page.goto(`${stage.url}?s=${encodeURIComponent(`${CALLS}#The count is right`)}&m=head`);
       await page.getByRole('button', { name: 'Run on the head' }).click();

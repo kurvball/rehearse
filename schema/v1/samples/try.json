@@ -3,6 +3,11 @@
   "scenario": "packages/ui/src/Badge.stories.tsx#Primary",
   "works": true,
   "note": "Reads well in dark too.",
+  "speaker": {
+    "kind": "agent",
+    "name": "Lead",
+    "onBehalfOf": "Robin"
+  },
   "world": null,
   "person": null,
   "mode": "diff",

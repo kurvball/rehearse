@@ -8,6 +8,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { RehearseError } from '../errors.ts';
 import { sh, tail } from '../exec.ts';
@@ -52,13 +53,13 @@ export function overlay(m: Manifest, checkout: string): void {
   }
 }
 
-const NAMED_AS_A_FOLDER = /^(?:\.{1,2}(?:\/|$)|\/|~\/)/;
+const NAMED_AS_A_FOLDER = /^(?:\.{1,2}(?:[\\/]|$)|[\\/]|~[\\/]|[a-z]:[\\/])/i;
 
 export type Tree = { folder: string } | { repo: string; commit: string };
 
 export function folderNamed(given: string, cwd: string = process.cwd()): string | null {
   if (!NAMED_AS_A_FOLDER.test(given)) return null;
-  const asPath = path.resolve(cwd, given.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
+  const asPath = path.resolve(cwd, given.replace(/^~(?=[\\/])/, homedir()));
   if (!existsSync(asPath) || !statSync(asPath).isDirectory())
     throw new RehearseError('no_checkout', `There is no checkout at ${asPath}.`);
   return topOf(asPath) ?? asPath;

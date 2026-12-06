@@ -52,6 +52,7 @@ export const open: Command = {
         {
           cwd: ctx.cwd,
           detached: true,
+          windowsHide: true,
           stdio: ['ignore', out, out],
         },
       );

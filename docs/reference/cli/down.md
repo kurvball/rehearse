@@ -18,7 +18,8 @@ flags:
 ---
 
 To stop a service, Rehearse runs its `down` command when it has one, ends its process group (`SIGTERM`, then `SIGKILL`
-after 5 seconds), and removes its scratch folder. With `--json` and `--all`, `checkout` is `null`; `world` is always
+after 5 seconds; on Windows, the process and every process it started, with `taskkill /T /F`), and removes its scratch
+folder. With `--json` and `--all`, `checkout` is `null`; `world` is always
 `null`. It exits 0.
 
 The following stops the shop's API, then finds nothing left to stop.

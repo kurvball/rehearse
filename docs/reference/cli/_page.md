@@ -87,7 +87,7 @@ A checkout is the product's folder at one commit. When you don't name one, Rehea
 `--on` on `check`, `people`, `list`, `up`, `down` and `drive start` names a folder.
 
 `run --on`, and `--base` and `--head` on `compare` and `stage`, take a folder or a git ref. A value that starts with
-`./`, `../`, `/` or `~/` is a folder. Anything else is a ref: Rehearse checks its commit out as a detached git worktree
+`./`, `../`, `/` or `~/`, the same with `\` in place of `/`, or a drive letter such as `C:\` is a folder. Anything else is a ref: Rehearse checks its commit out as a detached git worktree
 under `.rehearse/checkouts/<commit>`, runs the manifest's `prepare` in it once, and reuses it after that. A new one
 is seeded first from the newest prepared one with the same lockfile, so `prepare` has little left to do. To mean a
 folder called `main`, write `./main`.

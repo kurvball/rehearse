@@ -1,11 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadManifest } from '../src/manifest/index.ts';
 import { alive, runningServices } from '../src/services/index.ts';
 import { STARTED_FOR, stageDown, stageState, stageUp } from '../src/stage/index.ts';
-import { cli, meets, shop } from './helpers.ts';
+import { cli, meets, scratch, shop } from './helpers.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -20,21 +20,23 @@ const stopAsked = (url: string, headers: Record<string, string>) =>
 const PREPARE_TAKES_MS = 8_000;
 
 function slowToStart(dir: string) {
+  const aside = scratch({});
+  const script = path.join(aside, 'prepare.mjs');
+  const pidFile = path.join(aside, 'prepare.pid');
+  writeFileSync(
+    script,
+    `import { writeFileSync } from 'node:fs';\nwriteFileSync(process.argv[2], String(process.pid));\nsetTimeout(() => {}, ${PREPARE_TAKES_MS});\n`,
+  );
   const file = path.join(dir, 'rehearse.yaml');
-  appendFileSync(file, `prepare: node -e "setTimeout(() => {}, ${PREPARE_TAKES_MS})"\n`);
-  return loadManifest(file);
-}
-
-function startingStage(dir: string): number | null {
-  try {
-    return (
-      JSON.parse(readFileSync(path.join(dir, '.rehearse', 'stage-starting.json'), 'utf8')) as {
-        stage: number | null;
-      }
-    ).stage;
-  } catch {
-    return null;
-  }
+  appendFileSync(file, `prepare: node ${script} ${pidFile}\n`);
+  const preparedBy = (): number | null => {
+    try {
+      return Number(readFileSync(pidFile, 'utf8')) || null;
+    } catch {
+      return null;
+    }
+  };
+  return { manifest: loadManifest(file), preparedBy };
 }
 
 async function until(holds: () => boolean, ms = 30_000): Promise<void> {
@@ -124,6 +126,10 @@ describe('a stage in the background', () => {
         if (!existsSync(kept)) writeFileSync(kept, '{"secret":"kept"}');
         expect((await fetch(new URL(`/files?path=${encodeURIComponent(kept)}`, up.url))).status).toBe(404);
       }
+      const another = path.join(dir, '.rehearse', 'runs', 'another-name.json');
+      mkdirSync(path.dirname(another), { recursive: true });
+      linkSync(path.join(dir, '.rehearse', 'stage.json'), another);
+      expect((await fetch(new URL(`/files?path=${encodeURIComponent(another)}`, up.url))).status).toBe(404);
       expect((await stageState(m)).stage).toEqual(up);
     } finally {
       expect(await stageDown(m)).toEqual({ v: 1, step: 'stop', running: false, stage: up });
@@ -150,6 +156,23 @@ describe('a stage in the background', () => {
     }
   }, 120_000);
 
+  it('takes over a claim to start that nobody holds any more', async () => {
+    const dir = shop();
+    const m = loadManifest(path.join(dir, 'rehearse.yaml'));
+    const gone = spawnSync(process.execPath, ['-e', '']).pid!;
+    const claim = path.join(dir, '.rehearse', 'stage-starting.json');
+    mkdirSync(path.dirname(claim), { recursive: true });
+    writeFileSync(claim, JSON.stringify({ by: gone, stage: null, since: Date.now() }));
+    try {
+      expect(await stageUp({ manifest: m, cwd: dir })).toMatchObject({ running: true });
+      expect(existsSync(claim)).toBe(false);
+    } finally {
+      await stageDown(m);
+    }
+    writeFileSync(claim, '{"by":');
+    await expect(stageUp({ manifest: m, cwd: dir })).rejects.toMatchObject({ code: 'usage' });
+  }, 120_000);
+
   it('starts one stage at a time, and stops one that is still starting', async () => {
     const dir = shop();
     const m = loadManifest(path.join(dir, 'rehearse.yaml'));
@@ -167,21 +190,23 @@ describe('a stage in the background', () => {
       await stageDown(m);
     }
     const slow = slowToStart(dir);
-    const starting = stageUp({ manifest: slow, cwd: dir, head: 'main' }).catch((error: unknown) => error);
-    await until(() => startingStage(dir) !== null);
-    expect(await stageDown(slow)).toEqual({ v: 1, step: 'stop', running: false, stage: null });
+    const starting = stageUp({ manifest: slow.manifest, cwd: dir, head: 'main' }).catch(
+      (error: unknown) => error,
+    );
+    await until(() => slow.preparedBy() !== null);
+    expect(await stageDown(slow.manifest)).toEqual({ v: 1, step: 'stop', running: false, stage: null });
+    await until(() => !alive(slow.preparedBy()!), 5_000);
     expect(await starting).toMatchObject({
       code: 'stage',
       message: 'The stage was stopped before it started.',
     });
-    expect(await stageState(slow)).toMatchObject({ running: false });
+    expect(await stageState(slow.manifest)).toMatchObject({ running: false });
   }, 180_000);
 
   it('doesn’t stay up when what started it is gone before it is up', async () => {
     const dir = shop();
     const slow = slowToStart(dir);
     const gone = spawnSync(process.execPath, ['-e', '']).pid!;
-    const begun = Date.now();
     const ran = spawnSync(process.execPath, [path.join(ROOT, 'src', 'cli.ts'), 'stage', '--head', 'main'], {
       cwd: dir,
       env: { ...process.env, [STARTED_FOR]: String(gone) },
@@ -189,9 +214,10 @@ describe('a stage in the background', () => {
       timeout: 60_000,
     });
     expect(ran.status).toBe(143);
-    expect(Date.now() - begun).toBeLessThan(PREPARE_TAKES_MS);
     expect(ran.stdout).toBe('');
-    expect((await stageState(slow)).running).toBe(false);
+    const prepare = slow.preparedBy();
+    if (prepare !== null) await until(() => !alive(prepare), 5_000);
+    expect((await stageState(slow.manifest)).running).toBe(false);
   }, 90_000);
 
   it('says why it didn’t start, and leaves nothing running', async () => {

@@ -101,7 +101,8 @@ and the `stage` it started, found or stopped, with its `url`, `port`, `pid`, `si
 running answers with `stage` null, and stops a stage that is still starting. A `start` that fails exits 1 with code
 `stage` and the end of the stage's log, `.rehearse/logs/stage.log`, or “The stage was stopped before it started.”
 Interrupting it, as cancelling the MCP call does, stops the stage it was starting, and so does ending the program that
-asked: a stage still starting stops once what started it is gone. [`open`](#open) starts a stage the same way.
+asked: a stage still starting stops once what started it is gone. Either way, it ends the commands the stage was
+running, such as a checkout's `prepare`. [`open`](#open) starts a stage the same way.
 
 ```text title="Terminal"
 $ rehearse stage start --base main

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RehearseError, usage } from '../errors.ts';
@@ -7,6 +7,15 @@ import { endTree, tail } from '../exec.ts';
 import type { Manifest } from '../manifest/index.ts';
 import { alive, stateDir } from '../services/index.ts';
 import { runningStage, STOP_HEADER, type RunningStage } from './server.ts';
+import {
+  claimStarting,
+  noteStarting,
+  noteStopped,
+  releaseStarting,
+  STARTS_WITHIN_MS,
+  stillStarting,
+  wasStopped,
+} from './starting.ts';
 
 export const STAGE_STEPS = ['start', 'status', 'stop'] as const;
 export type StageStep = (typeof STAGE_STEPS)[number];
@@ -57,12 +66,10 @@ export interface StageUpOptions {
 
 export const STARTED_FOR = 'REHEARSE_STAGE_FOR';
 
-const STARTS_WITHIN_MS = 600_000;
 const STOPS_WITHIN_MS = 120_000;
 const ENDS_AFTER_A_KILL_WITHIN_MS = 10_000;
 const ASKS_WITHIN_MS = 5_000;
 const LOOKS_EVERY_MS = 200;
-const ONLY_THIS_USER_READS = 0o600;
 const INTERRUPTED_EXITS = [130, 143];
 
 const here = fileURLToPath(import.meta.url);
@@ -110,49 +117,6 @@ function linesSince(log: string, from: number, progress: (line: string) => void)
   if (end <= from) return from;
   for (const line of text.slice(from, end).split('\n')) if (line.trim()) progress(line);
   return end;
-}
-
-interface Starting {
-  by: number;
-  stage: number | null;
-}
-
-const startingFileOf = (m: Manifest): string => path.join(stateDir(m.dir), 'stage-starting.json');
-
-function readStarting(m: Manifest): Starting | null {
-  try {
-    return JSON.parse(readFileSync(startingFileOf(m), 'utf8')) as Starting;
-  } catch {
-    return null;
-  }
-}
-
-function claimStarting(m: Manifest): boolean {
-  mkdirSync(stateDir(m.dir), { recursive: true });
-  for (let tries = 0; tries < 2; tries++) {
-    try {
-      writeFileSync(startingFileOf(m), JSON.stringify({ by: process.pid, stage: null }), {
-        flag: 'wx',
-        mode: ONLY_THIS_USER_READS,
-      });
-      return true;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-      const other = readStarting(m);
-      if (other && alive(other.by)) return false;
-      rmSync(startingFileOf(m), { force: true });
-    }
-  }
-  return false;
-}
-
-const noteStarting = (m: Manifest, stage: number): void =>
-  writeFileSync(startingFileOf(m), JSON.stringify({ by: process.pid, stage }), {
-    mode: ONLY_THIS_USER_READS,
-  });
-
-function releaseStarting(m: Manifest): void {
-  if (readStarting(m)?.by === process.pid) rmSync(startingFileOf(m), { force: true });
 }
 
 async function endedWithin(pid: number, ms: number): Promise<boolean> {
@@ -220,7 +184,7 @@ export async function stageUp(o: StageUpOptions): Promise<StageState> {
       endTree(pid, 'SIGTERM');
       if (!(await endedWithin(pid, ENDS_AFTER_A_KILL_WITHIN_MS))) endTree(pid, 'SIGKILL');
     }
-    if (ended.interrupted || ended.stopped)
+    if (ended.interrupted || ended.stopped || (pid !== undefined && wasStopped(m, pid)))
       throw new RehearseError('stage', 'The stage was stopped before it started.');
     throw new RehearseError(
       'stage',
@@ -249,8 +213,9 @@ async function askedToStop(s: RunningStage): Promise<'stopping' | 'refused' | 'u
 }
 
 async function stoppedWhileStarting(m: Manifest): Promise<void> {
-  const starting = readStarting(m);
-  if (!starting?.stage || !alive(starting.by) || !alive(starting.stage)) return;
+  const starting = stillStarting(m);
+  if (!starting?.stage || !alive(starting.stage)) return;
+  noteStopped(m, starting.stage);
   endTree(starting.stage, 'SIGTERM');
   if (!(await endedWithin(starting.stage, STOPS_WITHIN_MS))) endTree(starting.stage, 'SIGKILL');
 }

@@ -88,6 +88,12 @@ export function endTree(
   return signalled(-pid, signal) || signalled(pid, signal);
 }
 
+const runningHere = new Set<number>();
+
+export function endWhatRunsHere(): void {
+  for (const pid of runningHere) endTree(pid, 'SIGTERM');
+}
+
 export function sh(command: string, options: ExecOptions): Promise<Ran> {
   const begun = performance.now();
   const keep = options.keep ?? 2_000_000;
@@ -101,6 +107,8 @@ export function sh(command: string, options: ExecOptions): Promise<Ran> {
       windowsHide: true,
       shell: shell.throughCmd,
     });
+    const pid = child.pid;
+    if (pid !== undefined) runningHere.add(pid);
     let stdout = '';
     let stderr = '';
     let timedOut = false;
@@ -110,11 +118,12 @@ export function sh(command: string, options: ExecOptions): Promise<Ran> {
     const timer = options.timeoutMs
       ? setTimeout(() => {
           timedOut = true;
-          if (child.pid === undefined || !endTree(child.pid, 'SIGKILL')) child.kill('SIGKILL');
+          if (pid === undefined || !endTree(pid, 'SIGKILL')) child.kill('SIGKILL');
         }, options.timeoutMs)
       : null;
     const done = (code: number | null) => {
       if (timer) clearTimeout(timer);
+      if (pid !== undefined) runningHere.delete(pid);
       resolve({ code, stdout, stderr, ms: Math.round(performance.now() - begun), timedOut });
     };
     child.on('error', (error) => {

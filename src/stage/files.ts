@@ -22,7 +22,8 @@ const realFolder = (dir: string): string[] => {
   }
 };
 
-const inGitsOwnFolder = (inside: string): boolean => inside.split(path.sep).includes('.git');
+const inGitsOwnFolder = (inside: string): boolean =>
+  inside.split(path.sep).some((part) => part.toLowerCase() === '.git');
 
 const realOrItself = (file: string): string => {
   try {
@@ -31,6 +32,30 @@ const realOrItself = (file: string): string => {
     return path.resolve(file);
   }
 };
+
+const NO_IDENTITY = 0n;
+
+function identityOf(file: string): string | null {
+  try {
+    const s = statSync(file, { bigint: true });
+    return s.ino === NO_IDENTITY ? null : `${s.dev}:${s.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+function isWithheld(real: string, withheld: readonly string[]): boolean {
+  const lower = real.toLowerCase();
+  const named = withheld.map((w) => realOrItself(w).toLowerCase());
+  if (named.some((w) => lower === w || lower.startsWith(w + path.sep))) return true;
+  const identities = new Set(withheld.map(identityOf).filter((id) => id !== null));
+  if (identities.size === 0) return false;
+  for (let at = real; ; at = path.dirname(at)) {
+    const id = identityOf(at);
+    if (id !== null && identities.has(id)) return true;
+    if (path.dirname(at) === at) return false;
+  }
+}
 
 export function fileThePageMayShow(
   file: string,
@@ -45,7 +70,7 @@ export function fileThePageMayShow(
   }
   const root = keptOrCompared.flatMap(realFolder).find((r) => real.startsWith(r));
   if (!root || inGitsOwnFolder(real.slice(root.length))) return null;
-  if (withheld.map(realOrItself).some((w) => real === w || real.startsWith(w + path.sep))) return null;
+  if (isWithheld(real, withheld)) return null;
   return statSync(real).isFile() ? real : null;
 }
 

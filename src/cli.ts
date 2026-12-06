@@ -104,7 +104,11 @@ async function cli(): Promise<void> {
 function stopWhatItBroughtUpOn(signal: NodeJS.Signals, code: number): void {
   process.once(signal, () => {
     process.stderr.write(`Stopping what Rehearse brought up (${signal}).\n`);
-    void import('./services/index.ts').then((s) => s.downStartedHere()).finally(() => process.exit(code));
+    void import('./exec.ts')
+      .then((e) => e.endWhatRunsHere())
+      .then(() => import('./services/index.ts'))
+      .then((s) => s.downStartedHere())
+      .finally(() => process.exit(code));
   });
 }
 

@@ -172,7 +172,9 @@ Each step answers with whether a stage runs, and the stage it started, found or 
     const m = manifestOf(ctx);
     const { port, anyPort } = portOf(one(args, 'port'));
     const announce = one(args, 'announce');
-    const stopsWithItsStarter = whileItsStarterLives(ctx.env[STARTED_FOR]);
+    const starter = ctx.env[STARTED_FOR];
+    delete process.env[STARTED_FOR];
+    const stopsWithItsStarter = whileItsStarterLives(starter);
     const s = await startStage({
       manifest: m,
       repo: checkoutOf(m, null, ctx.cwd),

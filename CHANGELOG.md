@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.14.0
+
+_Released 2026-12-06._
+
+### Minor Changes
+
+- Keys: a service's `keys` names the secrets its `up` gets as it starts, and the manifest's `keys` says where each comes from, a password manager's `op://` reference or this computer's own key store (the keychain, the Secret Service, Credential Manager), never its value. Rehearse looks each up as the service starts, refuses one that looks live or is missing, writes none to disk, and shows each as `{{key:<name>}}` in everything it prints or keeps. `rehearse keys` lists them, `--check` looks each up, and `rehearse keys add <key>` keeps one on this computer. The SDK exports `keysOut`, `keepKey` and `withoutKeys`.
+
 ## 1.13.3
 
 _Released 2026-12-06._

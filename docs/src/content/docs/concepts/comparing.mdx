@@ -69,8 +69,8 @@ with the same lockfile, Rehearse first seeds the new checkout's `node_modules` f
 Checking out main (c68f00d9431f) into …/shop/.rehearse/checkouts/c68f00d9431f
 ```
 
-**Refs and folders.** `--base` and `--head` take a ref or a folder. Only a path that starts with `./`, `../`, `/` or `~/`
-is a folder, and a relative one is read from where you run Rehearse. Anything else is a ref, so a folder that happens
+**Refs and folders.** `--base` and `--head` take a ref or a folder. Only a path that starts with `./`, `../`, `/` or `~/`,
+the same with `\` in place of `/`, or a drive letter such as `C:\` is a folder, and a relative one is read from where you run Rehearse. Anything else is a ref, so a folder that happens
 to be called `main` never stands in for the branch. A folder inside a git repository means that repository's top
 folder. The base and the head can't be the same checkout.
 

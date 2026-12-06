@@ -22,7 +22,7 @@ import {
   type DriveResult,
   type Verb,
 } from '../drive/index.ts';
-import { sh, tail } from '../exec.ts';
+import { endTree, sh, tail } from '../exec.ts';
 import { knowKeys } from '../keys/index.ts';
 import { fillEnv, withWhatTheyName } from '../manifest/index.ts';
 import { applyWorld, baseVars } from '../run/index.ts';
@@ -185,6 +185,7 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
       const child = spawn(process.execPath, argv, {
         cwd: checkout,
         detached: true,
+        windowsHide: true,
         stdio: ['ignore', 'pipe', out],
       });
       closeSync(out);
@@ -206,7 +207,7 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
       child.stdout!.destroy();
       child.unref();
       if (!answeredInTime) {
-        if (child.pid) endIfStillThere(-child.pid);
+        if (child.pid) endTree(child.pid, 'SIGTERM');
         let said2 = '';
         try {
           said2 = tail(readFileSync(log, 'utf8'));

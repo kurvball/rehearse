@@ -180,22 +180,22 @@ services:
 
 A service is what can come up: a server, an app, a daemon. Its name matches `[A-Za-z_][A-Za-z0-9_-]*`.
 
-| Field        | Type                                             | Default                                        | What it does                                                                                                                                  |
-| ------------ | ------------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `describe`   | string                                           | none                                           | One line about it.                                                                                                                            |
-| `up`         | command, required                                |                                                | Brings it up. It may keep running, or start a daemon and exit 0.                                                                              |
-| `cwd`        | path                                             | the checkout                                   | Where `up`, `ready`, `down` and `drive` run, relative to the checkout.                                                                        |
-| `port`       | 1–65535, or `auto`                               | none                                           | The port it listens on. `auto` picks a free one on 127.0.0.1.                                                                                 |
-| `url`        | string                                           | `http://127.0.0.1:{{port}}` when it has a port | Where it answers.                                                                                                                             |
-| `ready`      | URL, command, or one of `http`, `command`, `log` | see below                                      | How Rehearse knows it is ready.                                                                                                               |
-| `timeout`    | seconds                                          | 60                                             | How long to wait until it is ready.                                                                                                           |
-| `down`       | command                                          | end its process group                          | Stops it.                                                                                                                                     |
-| `env`        | map of strings, numbers, booleans                | none                                           | Environment variables it gets. Values take placeholders.                                                                                      |
-| `isolate`    | `{ env: NAME }`                                  | none                                           | Gives each copy its own scratch folder, in the variable `NAME`, so base and head keep apart.                                                  |
-| `drive`      | command                                          | none                                           | The service's own driver, for flows and `rehearse drive`.                                                                                     |
-| `attach`     | `cdp`                                            | none                                           | Flows and `rehearse drive` attach to its own window, such as an Electron app's, over the DevTools protocol at its `url`. <Since v="1.21.0" /> |
-| `keys`       | map of variable names to [keys](#keys)           | none                                           | The keys its `up` gets as it starts. <Since v="1.14.0" />                                                                                     |
-| `repository` | name                                             | the manifest's own                             | The [repository](#repositories) it runs from, in a fresh copy: `up`, `cwd` and `{{checkout}}` are that copy's. <Since v="1.15.0" />           |
+| Field        | Type                                             | Default                                               | What it does                                                                                                                                  |
+| ------------ | ------------------------------------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `describe`   | string                                           | none                                                  | One line about it.                                                                                                                            |
+| `up`         | command, required                                |                                                       | Brings it up. It may keep running, or start a daemon and exit 0.                                                                              |
+| `cwd`        | path                                             | the checkout                                          | Where `up`, `ready`, `down` and `drive` run, relative to the checkout.                                                                        |
+| `port`       | 1–65535, or `auto`                               | none                                                  | The port it listens on. `auto` picks a free one on 127.0.0.1.                                                                                 |
+| `url`        | string                                           | `http://127.0.0.1:{{port}}` when it has a port        | Where it answers.                                                                                                                             |
+| `ready`      | URL, command, or one of `http`, `command`, `log` | see below                                             | How Rehearse knows it is ready.                                                                                                               |
+| `timeout`    | seconds                                          | 60                                                    | How long to wait until it is ready.                                                                                                           |
+| `down`       | command                                          | end its process group, or its process tree on Windows | Stops it.                                                                                                                                     |
+| `env`        | map of strings, numbers, booleans                | none                                                  | Environment variables it gets. Values take placeholders.                                                                                      |
+| `isolate`    | `{ env: NAME }`                                  | none                                                  | Gives each copy its own scratch folder, in the variable `NAME`, so base and head keep apart.                                                  |
+| `drive`      | command                                          | none                                                  | The service's own driver, for flows and `rehearse drive`.                                                                                     |
+| `attach`     | `cdp`                                            | none                                                  | Flows and `rehearse drive` attach to its own window, such as an Electron app's, over the DevTools protocol at its `url`. <Since v="1.21.0" /> |
+| `keys`       | map of variable names to [keys](#keys)           | none                                                  | The keys its `up` gets as it starts. <Since v="1.14.0" />                                                                                     |
+| `repository` | name                                             | the manifest's own                                    | The [repository](#repositories) it runs from, in a fresh copy: `up`, `cwd` and `{{checkout}}` are that copy's. <Since v="1.15.0" />           |
 
 ### ready
 
@@ -222,7 +222,8 @@ and says what its log last said.
 
 ### How a service runs
 
-- `up` runs in a shell in its own process group, in `cwd`.
+- `up` runs in `/bin/sh`, in its own process group, in `cwd`. Its `ready` command and its `down` run in your shell
+  (`$SHELL`, or `/bin/sh` when that is fish). On Windows, see [below](#on-windows).
 - A service whose `up`, `url`, `ready`, `down` or `env`, or a stand-in's `env` or `real.env` for it, names another
   service's
   `{{<service>_url}}` or `{{<service>_port}}` brings that one up first, whatever brings it up: a run, `rehearse up`,
@@ -235,6 +236,19 @@ and says what its log last said.
 - To stop it, Rehearse runs `down` when there is one, then ends its process group (`SIGTERM`, then `SIGKILL` after 5
   seconds), then removes its scratch folder.
 - A fixed `port` that something already answers on is refused: stop that, or use `port: auto`.
+
+### On Windows
+
+Services run on Windows too. <Since v="unreleased" />
+
+- `up`, `ready`, `down` and every other command in the manifest run in Git for Windows' `sh`, found from
+  `git --exec-path`, or in `cmd.exe` when Git has none.
+- To stop a service, Rehearse runs `down` when there is one, then ends the service's process and every process it
+  started, at once, with `taskkill /T /F`. That can't reach a process whose parent has exited, so a service whose `up`
+  starts a daemon and exits needs a `down`.
+- `{{checkout}}`, `{{scratch}}` and other paths hold backslashes: put them in double quotes, where `sh` keeps them.
+- When Git's `sh` starts a Windows program such as `node`, it rewrites an argument that starts with `/` into a Windows
+  path. To keep one as written, give the service `MSYS_NO_PATHCONV: 1` in its `env`.
 
 ### The default service
 
@@ -721,7 +735,7 @@ name, `=` and a ref or folder:
 | `rehearse compare`, `rehearse stage`, `rehearse announce --draft` | `--head-repository billing=feature-x`, `--base-repository billing=v2.3.0` |
 
 Give a flag once for each repository it names. A ref is a branch, tag or commit of that repository. A folder starts
-with `./`, `../`, `/` or `~/`, and is used as it is, uncommitted changes included.
+with `./`, `../`, `/` or `~/`, the same with `\` in place of `/`, or a drive letter such as `C:\`, and is used as it is, uncommitted changes included.
 
 In what Rehearse prints and keeps, a copy's folder reads `{{<repository>_checkout}}`, as the checkout's reads
 `{{checkout}}`. An observation's `checkout.repositories` gives each copy's folder, the ref it was asked for, its commit,

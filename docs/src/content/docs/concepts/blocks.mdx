@@ -66,11 +66,11 @@ services:
 
 ### Up, ready, down
 
-| Step  | What Rehearse does                                                                                                                 |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| up    | Runs `up` in the checkout (or in `cwd`, relative to the checkout), in its own process group, with its output in `.rehearse/logs/`. |
-| ready | Waits until the service is ready, checking every quarter second, for `timeout` seconds (60 by default).                            |
-| down  | Runs `down` if you gave one, then ends the process group, then removes the service's scratch folder.                               |
+| Step  | What Rehearse does                                                                                                                  |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| up    | Runs `up` in the checkout (or in `cwd`, relative to the checkout), in its own process group, with its output in `.rehearse/logs/`.  |
+| ready | Waits until the service is ready, checking every quarter second, for `timeout` seconds (60 by default).                             |
+| down  | Runs `down` if you gave one, then ends the process group (on Windows, its process tree), then removes the service's scratch folder. |
 
 `ready` takes one of three forms:
 

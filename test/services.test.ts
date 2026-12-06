@@ -6,7 +6,9 @@ import { manifestFrom } from '../src/manifest/index.ts';
 import { runningServices, bringDown, bringUp, envOf, liveServices, stateDir } from '../src/services/index.ts';
 import { scratch } from './helpers.ts';
 
-const SERVER = `require('node:http').createServer((q, r) => r.end(JSON.stringify({ state: process.env.STATE_DIR, ai: process.env.AI ?? null }))).listen(Number(process.argv[2]), '127.0.0.1'); console.log('listening');`;
+const SERVER = `require('node:fs').writeFileSync('pid', String(process.pid)); require('node:http').createServer((q, r) => r.end(JSON.stringify({ state: process.env.STATE_DIR, ai: process.env.AI ?? null }))).listen(Number(process.argv[2]), '127.0.0.1'); console.log('listening');`;
+
+const KILL_WHAT_PID_NAMES = `node -e "process.kill(Number(require('fs').readFileSync('pid', 'utf8')))"`;
 
 function setup(manifest: string) {
   const dir = scratch({ 'server.cjs': SERVER, 'rehearse.yaml': manifest });
@@ -65,7 +67,7 @@ describe('services', () => {
 
   it('may start a daemon and exit, then be stopped by their down command', async () => {
     const { dir, m } = setup(
-      `services:\n  d:\n    up: sh -c 'node server.cjs {{port}} > /dev/null 2>&1 & echo $! > pid'\n    port: auto\n    down: kill "$(cat pid)"\n`,
+      `services:\n  d:\n    up: sh -c 'node server.cjs {{port}} > /dev/null 2>&1 &'\n    port: auto\n    down: ${KILL_WHAT_PID_NAMES}\n`,
     );
     writeFileSync(path.join(dir, 'pid'), '');
     const r = await bringUp(m, m.services.d!, dir, options);
@@ -86,7 +88,7 @@ describe('services', () => {
 describe('a service whose process is gone', () => {
   it('is asked again before it is used, and forgotten when it doesn’t answer', async () => {
     const { dir, m } = setup(
-      `services:\n  d:\n    up: sh -c 'node server.cjs {{port}} > /dev/null 2>&1 & echo $! > pid'\n    port: auto\n    ready: http://127.0.0.1:{{port}}/\n    down: kill "$(cat pid)" || true\n`,
+      `services:\n  d:\n    up: sh -c 'node server.cjs {{port}} > /dev/null 2>&1 &'\n    port: auto\n    ready: http://127.0.0.1:{{port}}/\n    down: ${KILL_WHAT_PID_NAMES} || true\n`,
     );
     writeFileSync(path.join(dir, 'pid'), '');
     const r = await bringUp(m, m.services.d!, dir, options);
@@ -120,7 +122,7 @@ describe('a daemon whose readiness needs its own environment', () => {
 describe('the services Rehearse remembers', () => {
   it('keep a daemon or a service with its own down after its pid is gone, but not one still starting', () => {
     const dir = scratch();
-    const gone = spawnSync('true').pid;
+    const gone = spawnSync(process.execPath, ['-e', '']).pid;
     const registry = path.join(stateDir(dir), 'services');
     mkdirSync(registry, { recursive: true });
     const entries = {
@@ -188,7 +190,7 @@ describe("a service's environment", () => {
     const dir = scratch();
     const m = manifestFrom('services: {}\n', path.join(dir, 'rehearse.yaml'));
     mkdirSync(registryOf(dir), { recursive: true });
-    const gone = spawnSync('true').pid!;
+    const gone = spawnSync(process.execPath, ['-e', '']).pid!;
     const entry = (name: string, more: object) =>
       writeFileSync(
         path.join(registryOf(dir), `${name}.json`),

@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkoutFor, infoOf } from '../src/git/index.ts';
+import { checkoutFor, folderNamed, infoOf } from '../src/git/index.ts';
 import { loadManifest } from '../src/manifest/index.ts';
 import { gitIn, scratch } from './helpers.ts';
 
@@ -149,5 +149,15 @@ describe('whether a checkout is dirty', () => {
       infoOf({ ...m, overlay: [{ from: 'kept', to: `${'/'.repeat(100_000)}x` }] }, dir, null).dirty,
     ).toBe(true);
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('a checkout named by its folder', () => {
+  it('may be written with backslashes or a drive letter, as on Windows, and a ref is never taken for one', () => {
+    const dir = scratch();
+    expect(folderNamed('main', dir)).toBeNull();
+    expect(folderNamed('feature/basket', dir)).toBeNull();
+    for (const given of ['C:\\work\\shop', 'd:/shop', '..\\shop', '.\\shop', '~\\shop', '\\shop'])
+      expect(() => folderNamed(given, dir)).toThrow(/There is no checkout at/);
   });
 });

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { RehearseError } from '../errors.ts';
 import { validate } from '../schema.ts';
@@ -110,9 +111,7 @@ function serviceOf(name: string, s: RawService): Service {
 const AN_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:\/\/|[\w.-]+@[\w.-]+:|[\w-]+(?:\.[\w-]+)+:)/i;
 
 function repositoryOf(dir: string, name: string, r: RawRepository): Repository {
-  const from = AN_ADDRESS.test(r.from)
-    ? r.from
-    : path.resolve(dir, r.from.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
+  const from = AN_ADDRESS.test(r.from) ? r.from : path.resolve(dir, r.from.replace(/^~(?=[\\/])/, homedir()));
   return { name, from, base: r.base ?? null, prepare: r.prepare ?? null };
 }
 

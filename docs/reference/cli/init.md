@@ -58,8 +58,8 @@ A secret's name is an environment variable whose last word is `KEY`, `SECRET`, `
 names data (`SORT_KEY`, `CACHE_KEY`, `IDEMPOTENCY_KEY` and the like): `STRIPE_SECRET_KEY` is one,
 `NEXT_PUBLIC_MAPS_KEY` and `CACHE_KEY_PREFIX` aren't. It reads names only, never a value and never `.env`:
 
-- in the code that runs with the app: the files at the top of its package and under `src/`, `app/`, `pages/`,
-  `server/`, `lib/`, `api/` and `routes/`, but not tests, stories, fixtures or `*.config.*` files. A read counts only
+- in the code that runs with the app: its package's files, but not tests, stories, fixtures or examples, not
+  `scripts/`, `tools/`, `docs/` or a dot-folder at its top, and not a tool's `*.config.*` there. A read counts only
   without a fallback: `process.env.X ?? 'dev'`, `process.env.X ? … : …` and `{ X = 'dev' } = process.env` don't.
 - in a `.env.example`, `.env.sample` or `.env.template` at the top of its package, or one with a name between, as
   `.env.local.example`.

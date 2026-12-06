@@ -12,7 +12,7 @@ export interface DetectedKey {
 }
 
 const ENV_NAME = '[A-Z][A-Z0-9_]*';
-const WITHOUT_A_FALLBACK = '(?!\\s*(?:\\?\\?|\\|\\||\\?|=(?!=)))';
+const WITHOUT_A_FALLBACK = '(?!\\s*(?:\\?\\?|\\|\\||\\?(?!\\.)|=(?!=)))';
 const READS = [
   new RegExp(`process\\.env\\.(${ENV_NAME})\\b${WITHOUT_A_FALLBACK}`, 'g'),
   new RegExp(`process\\.env\\[\\s*['"\`](${ENV_NAME})['"\`]\\s*\\]${WITHOUT_A_FALLBACK}`, 'g'),
@@ -23,11 +23,10 @@ const TAKEN_APART = /\{([^{}]*)\}\s*=\s*process\.env\b/g;
 const TAKEN_WITHOUT_A_DEFAULT = new RegExp(`^\\s*(${ENV_NAME})\\s*(?::\\s*[A-Za-z_$][\\w$]*\\s*)?$`);
 const SET_IN_AN_EXAMPLE = new RegExp(`^\\s*(?:export\\s+)?(${ENV_NAME})\\s*=`, 'gm');
 const AN_EXAMPLE_ENV_FILE = /^\.env(?:\.[\w-]+)?\.(?:example|sample|template)$/;
-const RUNS_WITH_THE_APP = /^(?:[^/]+|(?:src|app|pages|server|lib|api|routes)\/.+)$/;
 const NOT_THE_APP =
-  /(?:^|\/)(?:test|tests|__tests__|__mocks__|fixtures|e2e|examples)\/|\.(?:test|spec|stories|config)\.[^/]+$/;
+  /^(?:scripts|tools|docs|bench|benchmarks|playwright|cypress|\.[^/]+)\/|^[^/]+\.config\.[^/]+$|(?:^|\/)(?:test|tests|__tests__|__mocks__|fixtures|e2e|examples)\/|\.(?:test|spec|stories)\.[^/]+$/;
 const READ_AS_CODE = /\.(?:[cm]?[jt]s|tsx|jsx|astro|vue|svelte)$/;
-const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
+const BLOCK_COMMENT = /(^|[\s;{}(),])\/\*[\s\S]*?\*\//gm;
 const LINE_COMMENT = /(^|[\s;{}(),])\/\/.*$/gm;
 const SOURCES_READ = 400;
 
@@ -85,7 +84,7 @@ export const keyNameOf = (env: string): string =>
     .replace(/^-+|-+$/g, '');
 
 function namesRead(code: string): string[] {
-  const text = code.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '$1');
+  const text = code.replace(BLOCK_COMMENT, '$1').replace(LINE_COMMENT, '$1');
   const names = READS.flatMap((re) => [...text.matchAll(re)].map((m) => m[1]!));
   for (const m of text.matchAll(TAKEN_APART))
     for (const part of m[1]!.split(',')) {
@@ -103,7 +102,7 @@ function filesOf(repo: Repository, s: Service): string[] {
   return repo.files
     .filter((f) => within(dir, f) && !others.some((d) => within(d, f)))
     .map((f) => (dir ? f.slice(dir.length + 1) : f))
-    .filter((f) => RUNS_WITH_THE_APP.test(f) && !NOT_THE_APP.test(f));
+    .filter((f) => !NOT_THE_APP.test(f));
 }
 
 interface Seen {

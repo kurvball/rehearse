@@ -32,6 +32,8 @@ const SHOP = {
     "export const url = 'https://example.com//not-a-comment' + process.env.AFTER_URL_TOKEN;",
     'export const both = [DEFAULTED_TOKEN, REST_SECRET];',
   ].join('\n'),
+  'apps/api/config/auth.config.ts':
+    "const files = ['routes/*.js'];\nexport const auth = process.env.AUTH_SECRET?.trim();\n/** doc */\nexport const all = files;\n",
   'apps/api/scripts/release.ts': 'export const npm = process.env.NPM_TOKEN;\n',
   'apps/api/vitest.config.ts': 'export default { token: process.env.CI_TOKEN };\n',
   'apps/api/docs/.env.example': 'DOCS_ONLY_TOKEN=\n',
@@ -53,12 +55,14 @@ describe('rehearse init --detect, finding keys', () => {
     const { out, manifest, text } = await detectIn(dir);
     expect(manifest.keys).toEqual({
       'after-url-token': null,
+      'auth-secret': null,
       'carrier-token': null,
       'payments-secret-key': null,
       'session-secret': null,
     });
     expect((manifest.services as Record<string, { keys?: unknown }>).api?.keys).toEqual({
       AFTER_URL_TOKEN: 'after-url-token',
+      AUTH_SECRET: 'auth-secret',
       CARRIER_TOKEN: 'carrier-token',
       PAYMENTS_SECRET_KEY: 'payments-secret-key',
     });
@@ -73,6 +77,7 @@ describe('rehearse init --detect, finding keys', () => {
     );
     expect(out.detected.findings.filter((f) => f.kind === 'key')).toEqual([
       expect.objectContaining({ name: 'after-url-token', from: 'apps/api/src/optional.ts' }),
+      expect.objectContaining({ name: 'auth-secret', from: 'apps/api/config/auth.config.ts' }),
       {
         kind: 'key',
         name: 'carrier-token',
@@ -94,6 +99,7 @@ describe('rehearse init --detect, finding keys', () => {
     expect(keys.json).toMatchObject({
       keys: [
         { name: 'after-url-token' },
+        { name: 'auth-secret' },
         {
           name: 'carrier-token',
           from: null,
@@ -116,6 +122,7 @@ describe('rehearse init --detect, finding keys', () => {
         'apps/api/src/pay.ts': 'export const charge = () => 1;\n',
         'apps/web/.env.example': '',
         'apps/api/src/optional.ts': '',
+        'apps/api/config/auth.config.ts': '',
       }),
     );
     const { manifest, text } = await detectIn(dir);

@@ -1,29 +1,29 @@
 ---
-added: unreleased
+added: 1.18.0
 json: try-event
 words:
   scenario:
-    added: unreleased
+    added: 1.18.0
     says: The flow the person follows, by its id. Its steps tick on each side as the person takes them. Without one, the person tries the service freely.
 flags:
   service:
-    added: unreleased
+    added: 1.18.0
     default: "the flow's service, else `scenarios.flows.service`, else the default service"
     says: The service each side opens.
   base:
-    added: unreleased
+    added: 1.18.0
     default: '`base` in the manifest'
     says: The ref, or `./folder`, the base runs from.
   on:
-    added: unreleased
+    added: 1.18.0
     default: the checkout
     says: The checkout the head runs from.
   world:
-    added: unreleased
+    added: 1.18.0
     default: "the flow's world, else `defaults.world`"
     says: The world to build when it brings each side's services up.
   as:
-    added: unreleased
+    added: 1.18.0
     default: "the flow's person, else `defaults.person`"
     says: The person to sign in as on both sides.
 ---

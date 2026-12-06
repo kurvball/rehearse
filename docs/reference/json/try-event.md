@@ -1,5 +1,5 @@
 ---
-added: unreleased
+added: 1.18.0
 ---
 
 `rehearse try --json` prints one of these per line, as it happens, and a reader reads each line on its own. The

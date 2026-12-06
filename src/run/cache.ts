@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { KindRunner } from '../kinds/index.ts';
-import { hashOf, type Manifest } from '../manifest/index.ts';
+import { hashOf, withWhatTheyName, type Manifest } from '../manifest/index.ts';
 import type { Scenario } from '../scenarios/index.ts';
 import { stateDir } from '../services/index.ts';
 import { chainOf } from '../worlds/index.ts';
@@ -86,7 +86,8 @@ export interface KeyParts {
 }
 
 export function cacheKeyOf(p: KeyParts): string {
-  const services = p.runner.services(p.scenario, p.manifest);
+  const own = p.runner.services(p.scenario, p.manifest);
+  const services = [...own, ...withWhatTheyName(p.manifest, own).filter((name) => !own.includes(name))];
   return hashOf({
     commit: p.commit,
     ...(p.copies && { copies: p.copies }),

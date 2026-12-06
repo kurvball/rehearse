@@ -10,6 +10,7 @@ export interface Driving {
   pid?: number;
   secret?: string;
   started?: boolean;
+  alsoStarted?: string[];
   since: string;
 }
 

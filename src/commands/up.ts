@@ -18,6 +18,7 @@ import { copiesFor, refsOf, rootsOf } from '../repositories/index.ts';
 import { baseVars } from '../run/index.ts';
 import { applyWorld } from '../worlds/index.ts';
 import { overlay } from '../git/index.ts';
+import { withWhatTheyName } from '../manifest/index.ts';
 
 const rowOf = (r: Running) => ({
   name: r.name,
@@ -38,13 +39,14 @@ export const up: Command = {
   async run(args, ctx) {
     const m = manifestOf(ctx);
     const checkout = checkoutOf(m, one(args, 'on'), ctx.cwd);
-    const names = args.positional.length ? args.positional : Object.keys(m.services);
-    for (const n of names)
+    const asked = args.positional.length ? args.positional : Object.keys(m.services);
+    for (const n of asked)
       if (!m.services[n])
         throw new RehearseError(
           'no_service',
           `There is no service “${n}”: there is ${Object.keys(m.services).join(', ') || 'none'}.`,
         );
+    const names = withWhatTheyName(m, asked);
     const world = one(args, 'world') ?? m.defaults.world;
     overlay(m, checkout);
     await makeRoom(m, checkout, ctx.progress);

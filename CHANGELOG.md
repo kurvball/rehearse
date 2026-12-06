@@ -6,6 +6,15 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.18.0
+
+_Released 2026-12-06._
+
+### Minor Changes
+
+- `rehearse try [<flow>]` opens a person's live try: it brings the services up on the base and on the head at once, signs the person in on both, and opens each side in a Chromium window, side by side. With a flow, each step ticks on a side as the person takes it, by accessible name, and what they do that the flow doesn't have next is reported as off the flow. Typing `point base` or `point head`, or Alt-clicking, quotes the next element clicked by its role and accessible name, read from the browser's accessibility tree, without the click reaching the page. Mail a side's test inbox keeps is reported as it lands. `--json` prints one event per line (schema `try-event`), and the library's `startLiveTry` yields the same events, with `point(side)` and `stop()`. Each service a side opens needs `port: auto`, since both sides are up at once.
+- A try on the stage now records who gave it. Each line of `.rehearse/tries.jsonl` can carry `speaker` (schema `try`), in the shape Acta's records give a speaker: `{ kind: person, agent, teammate or system, name, onBehalfOf? }`, where an agent standing in for a person names them in `onBehalfOf`. The stage's page answers as the person at it, named by git's `user.name`, and shows who said each earlier try. A program posting to the stage's `/api/try` gives its own `speaker`; one Rehearse can't read is refused. Rehearse's copy of Acta's v1 schemas is now Acta 1.3.0's.
+
 ## 1.17.0
 
 _Released 2026-12-06._

@@ -167,12 +167,11 @@ export async function liveServices(m: Manifest, checkout: string | null = null):
       continue;
     }
     const s = m.services[r.name];
-    const vars = readyVarsOf(m, r);
     const answers = s?.ready
       ? await readyNow(
           s.ready,
-          vars,
-          r.env ?? {},
+          varsOf(m, r),
+          envOf(m, r),
           s.cwd ? path.resolve(r.checkout, s.cwd) : r.checkout,
           '',
           r.port,
@@ -203,15 +202,54 @@ export async function handoverSettled(r: Running): Promise<void> {
   upsStillExiting.delete(r);
 }
 
-function readyVarsOf(m: Manifest, r: Running): Record<string, string> {
+function varsOf(m: Manifest, r: Running): Record<string, string> {
+  return (
+    r.vars ?? {
+      checkout: r.checkout,
+      manifest: m.dir,
+      ...(r.scratch && { scratch: r.scratch }),
+      ...(r.world && { world: r.world }),
+      ...(r.port !== null && { port: String(r.port) }),
+      ...(r.url && { url: r.url }),
+    }
+  );
+}
+
+function serviceEnv(
+  s: Service,
+  standins: readonly { standin: Standin; real: boolean }[],
+  vars: Record<string, string>,
+  scratch: string | null,
+  port: number | null,
+): Record<string, string> {
   return {
-    checkout: r.checkout,
-    manifest: m.dir,
-    ...(r.scratch && { scratch: r.scratch }),
-    ...(r.world && { world: r.world }),
-    ...(r.port !== null && { port: String(r.port) }),
-    ...(r.url && { url: r.url }),
+    ...fillEnv(s.env, vars),
+    ...Object.assign(
+      {},
+      ...standins.map(({ standin, real }) => fillEnv(real ? standin.real!.env : standin.env, vars)),
+    ),
+    ...(s.isolate && scratch && { [s.isolate.env]: scratch }),
+    ...(port !== null && { PORT: String(port) }),
+    ...(scratch && { REHEARSE_SCRATCH: scratch }),
   };
+}
+
+const REAL = ':real';
+
+export function envOf(m: Manifest, r: Running): Record<string, string> {
+  if (r.env) return r.env;
+  const s = m.services[r.name];
+  if (!s)
+    return {
+      ...(r.port !== null && { PORT: String(r.port) }),
+      ...(r.scratch && { REHEARSE_SCRATCH: r.scratch }),
+    };
+  const standins = r.standins.flatMap((named) => {
+    const real = named.endsWith(REAL);
+    const standin = m.standins[real ? named.slice(0, -REAL.length) : named];
+    return standin && (!real || standin.real) ? [{ standin, real }] : [];
+  });
+  return serviceEnv(s, standins, varsOf(m, r), r.scratch, r.port);
 }
 
 export async function restart(
@@ -222,7 +260,7 @@ export async function restart(
   const s = m.services[r.name];
   if (!s || !restartable(r)) return null;
   const cwd = s.cwd ? path.resolve(r.checkout, s.cwd) : r.checkout;
-  const env = r.env ?? {};
+  const env = envOf(m, r);
   await sh(r.down!, { cwd, env, timeoutMs: 60_000 });
   await whileDown();
   const up = await sh(r.up!, { cwd, env, timeoutMs: s.timeoutMs });
@@ -230,7 +268,7 @@ export async function restart(
   writeFileSync(upSaidThisTime, `${up.stdout}${up.stderr}`);
   if (up.code !== 0)
     return `${s.name} didn't come up again (exit ${up.code}): ${tail(up.stderr || up.stdout)}`;
-  const vars = readyVarsOf(m, r);
+  const vars = varsOf(m, r);
   const begun = Date.now();
   while (!(await readyNow(s.ready, vars, env, cwd, upSaidThisTime, r.port))) {
     if (Date.now() - begun > s.timeoutMs)
@@ -274,7 +312,7 @@ export async function bringUp(
           ...(already.url && { url: already.url }),
           ...(already.port !== null && { port: String(already.port) }),
         },
-        already.env ?? {},
+        envOf(m, already),
         s.cwd ? path.resolve(checkout, s.cwd) : checkout,
         '',
         already.port,
@@ -308,16 +346,7 @@ export async function bringUp(
   };
   const url = s.url === null ? null : fill(s.url, vars);
   if (url !== null) vars.url = url;
-  const env: Record<string, string> = {
-    ...fillEnv(s.env, vars),
-    ...Object.assign(
-      {},
-      ...standins.map(({ standin, real }) => fillEnv(real ? standin.real!.env : standin.env, vars)),
-    ),
-    ...(s.isolate && { [s.isolate.env]: scratch }),
-    ...(port !== null && { PORT: String(port) }),
-    REHEARSE_SCRATCH: scratch,
-  };
+  const env = serviceEnv(s, standins, vars, scratch, port);
   if (stoppingWhatStartedHere) {
     rmSync(scratch, { recursive: true, force: true });
     throw new RehearseError('service', `Rehearse is stopping, so it doesn't bring ${s.name} up.`);
@@ -357,6 +386,7 @@ export async function bringUp(
     standins: standins.map(({ standin, real }) => (real ? `${standin.name}:real` : standin.name)),
     up: command,
     env,
+    vars,
     world: options.world,
     starting: true,
   };
@@ -404,7 +434,7 @@ export async function bringDown(m: Manifest, r: Running, progress?: (line: strin
     await sh(r.down, {
       cwd,
       timeoutMs: 30_000,
-      env: r.env ?? (r.scratch && s?.isolate ? { [s.isolate.env]: r.scratch } : {}),
+      env: envOf(m, r),
     });
   }
   killGroup(r.pid, 'SIGTERM');

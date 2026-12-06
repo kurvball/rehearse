@@ -118,7 +118,10 @@ again before it uses it later, and stops it with its `down` command. Give such a
 ### The registry
 
 Rehearse keeps what it brought up in `.rehearse/services/`, one file per service and checkout. Later commands find it
-there. Four commands work with it.
+there. A file holds where the service answers, its process and the values its templates were filled with, never its
+`env`: a later command that stops, restarts or drives the service builds the `env` again from the manifest, so a value
+in it is never written to disk, and an `env` edited since the service came up is used as it is now. Four commands work
+with it.
 
 ```sh title="Terminal"
 rehearse up              # brings every service up, builds the default world, and leaves them running

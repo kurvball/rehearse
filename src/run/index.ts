@@ -1,5 +1,5 @@
 export { cached, cacheKeyOf, groupsOf, keep, type KeyParts } from './cache.ts';
-export type { CheckoutInfo, Observation } from './observation.ts';
+export { commitsOf, dirtyAnywhere, withCopies, type CheckoutInfo, type Observation } from './observation.ts';
 export { slotsFor, type Slots } from './parallel.ts';
 export {
   applyWorld,

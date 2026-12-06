@@ -4,7 +4,9 @@ json: services
 ---
 
 `services` lists every service in every checkout. Its `up` and `url` are shown before their placeholders are filled,
-and `running` lists each copy that is up, one per checkout. It exits 0.
+and `running` lists each copy that is up, one per checkout. A service from
+[another repository](/reference/manifest/#repositories) names it in `repository`, and each of its running copies
+gives the folder it runs in as `root`. It exits 0.
 
 In the shop fixture, with the API up, `services` prints the following.
 
@@ -33,6 +35,8 @@ With `--json`, it prints the same as one object.
       "down": null,
       "isolate": { "env": "SHOP_STATE" },
       "drive": null,
+      "keys": {},
+      "repository": null,
       "standins": ["payments"],
       "running": [
         {

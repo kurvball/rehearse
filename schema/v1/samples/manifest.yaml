@@ -16,6 +16,10 @@ services:
     ready: { command: pnpm drive snapshot --json }
     down: pnpm drive stop
     drive: pnpm drive
+  billing:
+    repository: billing
+    up: pnpm serve --port {{port}}
+    port: auto
 signIn:
   command: node scripts/people.mjs --api {{api_url}}
   service: api
@@ -54,6 +58,10 @@ setAside:
   keys: ['^requestId$']
   keep: ['$.expiresAt']
 budget: { services: 1, checkouts: 3 }
+repositories:
+  billing:
+    from: git@github.com:acme/billing-api.git
+    prepare: pnpm install --frozen-lockfile --offline
 keys:
   payments: op://Acme/Payments/test secret key
   carrier: { find: "The carrier's developer page, under Sandbox keys" }

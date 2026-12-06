@@ -13,8 +13,10 @@ import type {
   RawManifest,
   RawPaths,
   RawReady,
+  RawRepository,
   RawService,
   Ready,
+  Repository,
   Scenarios,
   Service,
   Standin,
@@ -98,7 +100,17 @@ function serviceOf(name: string, s: RawService): Service {
     isolate: s.isolate ?? null,
     drive: s.drive ?? null,
     keys: s.keys ?? {},
+    repository: s.repository ?? null,
   };
+}
+
+const AN_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:\/\/|[\w.-]+@[\w.-]+:|[\w-]+(?:\.[\w-]+)+:)/i;
+
+function repositoryOf(dir: string, name: string, r: RawRepository): Repository {
+  const from = AN_ADDRESS.test(r.from)
+    ? r.from
+    : path.resolve(dir, r.from.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
+  return { name, from, base: r.base ?? null, prepare: r.prepare ?? null };
 }
 
 function keyOf(name: string, k: RawKey): Key {
@@ -189,6 +201,9 @@ function checkWhatTheSchemaCant(m: Manifest): void {
   };
   defaults('person', Object.values(m.people), 'people');
   defaults('world', Object.values(m.worlds), 'worlds');
+  for (const s of Object.values(m.services))
+    if (s.repository !== null)
+      named('The repository', s.repository, Object.keys(m.repositories), ['services', s.name, 'repository']);
   for (const s of Object.values(m.services))
     for (const [env, key] of Object.entries(s.keys)) {
       named('The key', key, Object.keys(m.keys), ['services', s.name, 'keys', env]);
@@ -306,6 +321,9 @@ export function manifestFrom(text: string, file: string): Manifest {
     affected: { graph: raw.affected?.graph ?? null, inert: raw.affected?.inert ?? [...INERT_BY_DEFAULT] },
     budget: { services: raw.budget?.services ?? 1, checkouts: raw.budget?.checkouts ?? 3 },
     keys: Object.fromEntries(Object.entries(raw.keys ?? {}).map(([n, k]) => [n, keyOf(n, k)])),
+    repositories: Object.fromEntries(
+      Object.entries(raw.repositories ?? {}).map(([n, r]) => [n, repositoryOf(dir, n, r)]),
+    ),
     lineOf: (at, key) => read.lineOf(at, key),
   };
   checkWhatTheSchemaCant(m);

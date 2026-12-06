@@ -10,6 +10,7 @@ export {
   type PathEntry,
   type Person,
   type Real,
+  type Repository,
   type Service,
   type Standin,
   type World,

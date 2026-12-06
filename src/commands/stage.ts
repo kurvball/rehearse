@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { Command, Context, Said } from './command.ts';
 import { announceFromOf, checkoutOf, manifestOf, said } from './command.ts';
 import { many, one, type Args } from '../args.ts';
+import { refsOf } from '../repositories/index.ts';
 import { errorText, usage } from '../errors.ts';
 import { baseWords, headWords, startStage, writeStaticCopy } from '../stage/index.ts';
 
@@ -40,8 +41,21 @@ export const stage: Command = {
   summary:
     "Serves the stage: every scenario on one page, in Base, Head and Diff, with Works, Doesn't and a note.",
   usage:
-    'rehearse stage [--base <ref|checkout>] [--head <ref|checkout>] [--port <port>] [--announce <file>] [--announce-from changesets] [--said <scenario>]… [--static <dir>]\n\nIt runs until you stop it (Ctrl-C), and stops the services it brought up.\nCompare on the stage reads the announcement as rehearse compare does.\nWith --static <dir>, it writes the stage of the latest comparison into <dir> as plain files, for any static host, and exits.',
-  spec: { valued: ['base', 'head', 'port', 'announce', 'announce-from', 'said', 'static'], bare: [] },
+    'rehearse stage [--base <ref|checkout>] [--head <ref|checkout>] [--base-repository <name=ref|folder>]… [--head-repository <name=ref|folder>]… [--port <port>] [--announce <file>] [--announce-from changesets] [--said <scenario>]… [--static <dir>]\n\nIt runs until you stop it (Ctrl-C), and stops the services it brought up.\nCompare on the stage reads the announcement as rehearse compare does.\nWith --static <dir>, it writes the stage of the latest comparison into <dir> as plain files, for any static host, and exits.',
+  spec: {
+    valued: [
+      'base',
+      'head',
+      'base-repository',
+      'head-repository',
+      'port',
+      'announce',
+      'announce-from',
+      'said',
+      'static',
+    ],
+    bare: [],
+  },
   async run(args, ctx) {
     const dir = one(args, 'static');
     if (dir !== null) return staticCopy(dir, args, ctx);
@@ -54,6 +68,8 @@ export const stage: Command = {
       cwd: ctx.cwd,
       head: one(args, 'head'),
       base: one(args, 'base'),
+      headRepositories: refsOf(many(args, 'head-repository'), 'head-repository'),
+      baseRepositories: refsOf(many(args, 'base-repository'), 'base-repository'),
       port,
       anyPort,
       announce: announce ? path.resolve(ctx.cwd, announce) : null,

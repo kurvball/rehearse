@@ -5,6 +5,7 @@ import { infoOf } from '../git/index.ts';
 import type { CallSpec } from '../kinds/index.ts';
 import type { Manifest } from '../manifest/index.ts';
 import { scrub } from '../people/index.ts';
+import { pinnedOf, type Copies } from '../repositories/index.ts';
 import { runSide, type Observation } from '../run/index.ts';
 import { readScenarios, refOf, type Scenario } from '../scenarios/index.ts';
 import { validate } from '../schema.ts';
@@ -27,6 +28,7 @@ export interface StageScope {
   head: { path: string; ref: string | null };
   baseRef: string;
   checkoutOf(side: Side): Promise<string>;
+  copiesOn(side: Side): Promise<Copies>;
   scenarioOn(side: Side, id: string): Promise<Scenario | null>;
   runs: Map<string, Observation>;
   compared: LastCompared;
@@ -155,6 +157,7 @@ export function apiOf(s: StageScope): Record<string, Handler> {
         keepUp: false,
         progress: s.asked.progress,
         ref: side === 'base' ? baseRef : head.ref,
+        copies: await s.copiesOn(side),
       });
       const ob = run.observations.get(id);
       if (!ob) {
@@ -180,6 +183,8 @@ export function apiOf(s: StageScope): Record<string, Handler> {
         cwd: s.asked.cwd,
         head: s.asked.head,
         base: s.asked.base,
+        headRepositories: pinnedOf(await s.copiesOn('head')),
+        baseRepositories: pinnedOf(await s.copiesOn('base')),
         ids: [id],
         affected: false,
         announce: s.asked.announce,

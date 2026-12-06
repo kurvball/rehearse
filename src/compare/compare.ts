@@ -9,6 +9,8 @@ import { loadManifest, type Manifest } from '../manifest/index.ts';
 import {
   cached,
   cacheKeyOf,
+  commitsOf,
+  dirtyAnywhere,
   groupsOf,
   keep,
   runSideSharing,
@@ -18,6 +20,7 @@ import {
   type NotRun,
   type SessionOptions,
   type SideRun,
+  withCopies,
 } from '../run/index.ts';
 import {
   readScenarios,
@@ -27,6 +30,7 @@ import {
   type Scenario,
   type ScenarioRef,
 } from '../scenarios/index.ts';
+import { copiesFor, refuseUnknownRepositories, type Copies } from '../repositories/index.ts';
 import { runningServices, stateDir } from '../services/index.ts';
 import { announcedBy, announcementFor } from './announce.ts';
 import type { Difference } from './diff.ts';
@@ -49,6 +53,8 @@ export interface CompareOptions {
   real: ReadonlySet<string>;
   progress: (line: string) => void;
   parallel?: number;
+  baseRepositories?: Readonly<Record<string, string>>;
+  headRepositories?: Readonly<Record<string, string>>;
 }
 
 export interface Side {
@@ -154,12 +160,13 @@ async function fromCache(
   groups: ReadonlyMap<string, string>,
 ): Promise<Map<string, Observation>> {
   const found = new Map<string, Observation>();
-  if (o.fresh || !info.commit || info.dirty) return found;
+  if (o.fresh || !info.commit || dirtyAnywhere(info)) return found;
   for (const s of scenarios) {
     const runner = await runnerOf(s.kind);
     const key = cacheKeyOf({
       group: groups.get(s.id) ?? null,
       commit: info.commit,
+      copies: commitsOf(info),
       scenario: s,
       world: o.world ?? s.world,
       person: o.as ?? s.person,
@@ -181,7 +188,10 @@ interface HeadSide {
 
 function bothSidesMayRunAtOnce(m: Manifest, base: CheckoutInfo, head: CheckoutInfo): boolean {
   const onlyTheseTwo = new Set([path.resolve(base.path), path.resolve(head.path)]);
-  const headCouldReadWhatTheBaseKeeps = !head.dirty && head.commit === base.commit;
+  const headCouldReadWhatTheBaseKeeps =
+    !dirtyAnywhere(head) &&
+    head.commit === base.commit &&
+    JSON.stringify(commitsOf(head)) === JSON.stringify(commitsOf(base));
   return (
     m.budget.services >= 2 &&
     !headCouldReadWhatTheBaseKeeps &&
@@ -220,17 +230,22 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
   const head = o.head
     ? await checkoutFor(m, o.repo, o.head, o.progress, [], o.cwd)
     : { path: o.repo, ref: null };
+  refuseUnknownRepositories(m, o.baseRepositories ?? {});
+  const headCopies = await copiesFor(m, o.headRepositories ?? {}, head.path, o.progress, o.cwd);
+  const headInfoOf = () => withCopies(infoOf(m, head.path, head.ref), headCopies);
   const baseRef = o.base ?? m.base;
   const everyScenario = o.ids.length === 0 && !o.affected;
   let base: { path: string; ref: string | null };
+  let baseCopies: Copies = {};
   try {
     base = await checkoutFor(m, head.path, baseRef, o.progress, [head.path], o.cwd);
+    baseCopies = await copiesFor(m, o.baseRepositories ?? {}, base.path, o.progress, o.cwd);
   } catch (error) {
     const info: CheckoutInfo = { path: '', ref: baseRef, commit: commitOf(head.path, baseRef), dirty: false };
     return failedBase(
       m,
       info,
-      infoOf(m, head.path, head.ref),
+      headInfoOf(),
       error instanceof RehearseError && ['git', 'no_checkout'].includes(error.code) ? 'checkout' : 'prepare',
       errorText(error),
       begun,
@@ -265,7 +280,7 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     baseScenarios = baseScenarios.filter((s) => baseIds.has(s.id));
   }
 
-  const baseInfo = infoOf(m, base.path, base.ref);
+  const baseInfo = withCopies(infoOf(m, base.path, base.ref), baseCopies);
   const baseRunsOnlyWhatTheHeadStillHas = baseScenarios.filter(
     (s) => headIds.has(s.id) && headScenarios.some((h) => h.id === s.id),
   );
@@ -282,14 +297,14 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
       m,
       head.path,
       headScenarios.filter((s) => !headHits.has(s.id)),
-      { ...session(head.ref), groups },
+      { ...session(head.ref), groups, copies: headCopies },
       slots,
     );
     return { info, hits: headHits, run };
   };
   let headAlongside: Promise<HeadSide> | null = null;
   if (parallel >= 2) {
-    const headAsItIs = infoOf(m, head.path, head.ref);
+    const headAsItIs = headInfoOf();
     if (bothSidesMayRunAtOnce(m, baseInfo, headAsItIs)) headAlongside = runHead(headAsItIs);
   }
   const headDone = headAlongside?.then(
@@ -300,7 +315,7 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     m,
     base.path,
     baseRunsOnlyWhatTheHeadStillHas.filter((s) => !hits.has(s.id)),
-    { ...session(base.ref), groups: baseGroups },
+    { ...session(base.ref), groups: baseGroups, copies: baseCopies },
     slots,
   ).catch(async (error: unknown) => {
     await headDone;
@@ -311,7 +326,7 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
     return failedBase(
       m,
       baseRun.checkout,
-      infoOf(m, head.path, head.ref),
+      headInfoOf(),
       baseRun.broke.step,
       baseRun.broke.says,
       begun,
@@ -325,11 +340,7 @@ export async function compare(m: Manifest, o: CompareOptions): Promise<Compariso
   const baseObs = new Map([...hits, ...baseRun.observations]);
   for (const ob of baseRun.observations.values()) keep(m, ob);
 
-  const {
-    info: headInfo,
-    hits: headHits,
-    run: headRun,
-  } = await (headAlongside ?? runHead(infoOf(m, head.path, head.ref)));
+  const { info: headInfo, hits: headHits, run: headRun } = await (headAlongside ?? runHead(headInfoOf()));
   const headObs = new Map([...headHits, ...headRun.observations]);
   for (const ob of headRun.observations.values()) keep(m, ob);
 

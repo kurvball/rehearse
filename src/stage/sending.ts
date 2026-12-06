@@ -2,7 +2,15 @@ import { RehearseError } from '../errors.ts';
 import { fill, type Manifest } from '../manifest/index.ts';
 import { signIn } from '../people/index.ts';
 import { applyWorld, baseVars } from '../run/index.ts';
-import { bringDown, bringUp, liveServices, makeRoom, type Running } from '../services/index.ts';
+import { rootsOf, type Copies } from '../repositories/index.ts';
+import {
+  bringDown,
+  bringUp,
+  liveServices,
+  makeRoom,
+  upFromAnotherCopy,
+  type Running,
+} from '../services/index.ts';
 import type { Side } from './http.ts';
 
 export interface SideSession {
@@ -24,6 +32,7 @@ export interface ServicesForSending {
 export function servicesForSending(
   m: Manifest,
   checkoutOf: (side: Side) => Promise<string>,
+  copiesOn: (side: Side) => Promise<Copies>,
   progress: (line: string) => void,
 ): ServicesForSending {
   let session: SideSession | null = null;
@@ -37,7 +46,10 @@ export function servicesForSending(
     if (session && session.side === side && session.world === world) return session;
     await takeDown();
     await makeRoom(m, checkout, progress);
+    const roots = rootsOf(await copiesOn(side));
     let running = await liveServices(m, checkout);
+    const fromAnotherCopy = running.map((r) => upFromAnotherCopy(m, r, roots)).find(Boolean);
+    if (fromAnotherCopy) throw new RehearseError('service', fromAnotherCopy);
     const already = running.find((r) => (r.world ?? null) !== world);
     if (already)
       throw new RehearseError(
@@ -54,6 +66,7 @@ export function servicesForSending(
           world,
           real: new Set(),
           vars: baseVars(m, checkout, running),
+          roots,
           progress,
         });
         started.push(r);

@@ -13,6 +13,7 @@ import {
 import { errorText, RehearseError, usage } from '../errors.ts';
 import { topOf } from '../git/index.ts';
 import type { Manifest } from '../manifest/index.ts';
+import { refsOf } from '../repositories/index.ts';
 import type { ScenarioRef } from '../scenarios/index.ts';
 import { VERSION } from '../version.ts';
 
@@ -107,6 +108,8 @@ export function compareOptionsOf(args: Args, ctx: Context, repo: string): Compar
     cwd: ctx.cwd,
     head: one(args, 'head'),
     base: one(args, 'base'),
+    headRepositories: refsOf(many(args, 'head-repository'), 'head-repository'),
+    baseRepositories: refsOf(many(args, 'base-repository'), 'base-repository'),
     ids: args.positional,
     affected: args.flags.has('affected'),
     announce: announce ? path.resolve(ctx.cwd, announce) : null,
@@ -188,11 +191,13 @@ export const compare: Command = {
   name: 'compare',
   summary: 'Runs scenarios on the base and on the head, compares them, and sorts each into a verdict.',
   usage:
-    "rehearse compare [<scenario>…] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--announce <file>] [--announce-from changesets] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--parallel <n>] [--gate [--preview <url>]] [--json]\n\nThe base defaults to the manifest's base branch; the head to this checkout as it is now.\nScenario ids may be globs: 'apps/api/**'. It exits 0 when nothing fails on the head or changed without saying so.\n--gate prints the gate answer instead, one JSON object a pull request report reads, with --preview as its stage preview link;\nit exits 0 when ok, 1 when not, and 2 when it can't compare, the base not coming up included.",
+    "rehearse compare [<scenario>…] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--base-repository <name=ref|folder>]… [--head-repository <name=ref|folder>]… [--announce <file>] [--announce-from changesets] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--parallel <n>] [--gate [--preview <url>]] [--json]\n\nThe base defaults to the manifest's base branch; the head to this checkout as it is now.\nAnother repository runs at its own base on both sides, unless --base-repository or --head-repository names it: --head-repository api=feature-x.\nScenario ids may be globs: 'apps/api/**'. It exits 0 when nothing fails on the head or changed without saying so.\n--gate prints the gate answer instead, one JSON object a pull request report reads, with --preview as its stage preview link;\nit exits 0 when ok, 1 when not, and 2 when it can't compare, the base not coming up included.",
   spec: {
     valued: [
       'base',
       'head',
+      'base-repository',
+      'head-repository',
       'announce',
       'announce-from',
       'said',

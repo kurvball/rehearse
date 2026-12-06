@@ -9,6 +9,7 @@ import { mcp } from './mcp.ts';
 import { open } from './open.ts';
 import { record } from './record.ts';
 import { tryLive } from './try.ts';
+import { answer } from './answer.ts';
 import { run } from './run.ts';
 import { down, up } from './up.ts';
 import { inbox } from './inbox.ts';
@@ -43,6 +44,7 @@ export const COMMANDS: readonly Command[] = [
   drive,
   record,
   tryLive,
+  answer,
   stage,
   open,
   clean,

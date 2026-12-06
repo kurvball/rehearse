@@ -1,27 +1,15 @@
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { compare, lineOf, type Counts } from '../compare/index.ts';
 import { RehearseError } from '../errors.ts';
 import { gitOr, infoOf } from '../git/index.ts';
 import type { CallSpec } from '../kinds/index.ts';
 import type { Manifest } from '../manifest/index.ts';
-import { scrub } from '../people/index.ts';
 import { pinnedOf, type Copies } from '../repositories/index.ts';
 import { runSide, type Observation } from '../run/index.ts';
 import { readScenarios, refOf, type Scenario } from '../scenarios/index.ts';
-import { validate } from '../schema.ts';
 import type { LastCompared } from './compared.ts';
-import {
-  bodyOf,
-  personIn,
-  nameIn,
-  sideOf,
-  speakerIn,
-  str,
-  worldIn,
-  type Handler,
-  type Side,
-  type Speaker,
-} from './http.ts';
+import { bodyOf, personIn, sideOf, str, worldIn, type Handler, type Side } from './http.ts';
+import { keepTry, nameIn, speakerIn, triesIn, type Speaker } from './tries.ts';
 import type { ServicesForSending } from './sending.ts';
 
 export interface StageScope {
@@ -56,16 +44,6 @@ const readObservation = (file: string | null): Observation | null => {
   }
 };
 
-const triesIn = (triesFile: string, id: string): unknown[] => {
-  if (!existsSync(triesFile)) return [];
-  return readFileSync(triesFile, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((l) => JSON.parse(l) as { scenario: string })
-    .filter((t) => t.scenario === id)
-    .toReversed();
-};
-
 export function apiOf(s: StageScope): Record<string, Handler> {
   const { m, head, baseRef, runs, compared } = s;
   const worldOf = (v: unknown) => worldIn(m, v);
@@ -74,12 +52,6 @@ export function apiOf(s: StageScope): Record<string, Handler> {
     const name = nameIn(gitOr(head.path, ['config', 'user.name']));
     return name ? { kind: 'person', name } : null;
   };
-  const scrubbed = (who: Speaker | undefined): Speaker | undefined =>
-    who && {
-      ...who,
-      name: scrub(who.name, s.sending.tokens()),
-      ...(who.onBehalfOf !== undefined && { onBehalfOf: scrub(who.onBehalfOf, s.sending.tokens()) }),
-    };
   return {
     'GET /api/index': async () => {
       const read = await readScenarios(m, head.path);
@@ -233,26 +205,18 @@ export function apiOf(s: StageScope): Record<string, Handler> {
       const entry = compared.newerEntryOf(id);
       if (!entry && !(await s.scenarioOn('head', id)))
         throw new RehearseError('no_scenario', `There is no scenario “${id}”.`);
-      const speaker = scrubbed(speakerIn(b.speaker));
-      const c = compared.latest();
-      const line = {
-        v: 1,
-        scenario: id,
-        works: b.works,
-        note: typeof b.note === 'string' ? scrub(b.note.slice(0, 4000), s.sending.tokens()) : '',
-        ...(speaker && { speaker }),
-        world: worldOf(b.world),
-        person: personOf(b.person),
-        mode: str(b.mode) ?? 'head',
-        verdict: entry?.verdict ?? null,
-        base: c?.base.checkout.commit ?? null,
-        head: infoOf(m, head.path, head.ref).commit,
-        at: new Date().toISOString(),
-      };
-      const invalid = validate('try', line);
-      if (invalid.length) throw new RehearseError('usage', invalid[0]!.says);
-      appendFileSync(s.triesFile, `${JSON.stringify(line)}\n`);
-      return line;
+      return keepTry(
+        { m, head, compared, triesFile: s.triesFile, tokens: () => s.sending.tokens() },
+        {
+          id,
+          works: b.works,
+          note: typeof b.note === 'string' ? b.note : '',
+          speaker: speakerIn(b.speaker),
+          world: worldOf(b.world),
+          person: personOf(b.person),
+          mode: str(b.mode) ?? 'head',
+        },
+      );
     },
     'GET /api/tries': async (_req, url) => ({
       v: 1,

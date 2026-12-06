@@ -49,41 +49,6 @@ export function worldIn(m: Manifest, v: unknown): string | null {
   return w;
 }
 
-export const SPEAKER_KINDS = ['person', 'agent', 'teammate', 'system'] as const;
-
-export interface Speaker {
-  kind: (typeof SPEAKER_KINDS)[number];
-  name: string;
-  onBehalfOf?: string;
-}
-
-const NAMED_AT_MOST = 200;
-
-export const nameIn = (v: unknown): string | null => {
-  const name =
-    typeof v === 'string'
-      ? v
-          .replace(/\s+/g, ' ')
-          .replace(/[\p{Cc}\p{Cf}]/gu, '')
-          .trim()
-      : '';
-  return name && [...name].length <= NAMED_AT_MOST ? name : null;
-};
-
-export function speakerIn(v: unknown): Speaker | undefined {
-  if (v === undefined || v === null) return undefined;
-  const given = typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  const kind = SPEAKER_KINDS.find((k) => k === given.kind);
-  const name = nameIn(given.name);
-  const onBehalfOf = given.onBehalfOf === undefined ? undefined : nameIn(given.onBehalfOf);
-  if (!kind || !name || onBehalfOf === null)
-    throw new RehearseError(
-      'usage',
-      `Say who answered as speaker: { kind, name, onBehalfOf? }, the kind ${SPEAKER_KINDS.join(', ')}, each name up to ${NAMED_AT_MOST} characters.`,
-    );
-  return { kind, name, ...(onBehalfOf !== undefined && { onBehalfOf }) };
-}
-
 export function personIn(m: Manifest, v: unknown): string | null {
   const p = str(v);
   if (p !== null && !(p in m.people))

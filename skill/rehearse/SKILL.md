@@ -220,8 +220,13 @@ rehearse try '<flow>'            # base and head side by side, for a person to t
 ```
 
 The stage's Works and Doesn't answer as the person at it. Don't click them yourself: a person's try is their evidence.
-To give an answer as an agent, post it to the stage with who you are and who you answer for:
-`POST <stage>/api/try` `{"id": "<id>", "works": true, "note": "…", "speaker": {"kind": "agent", "name": "<you>", "onBehalfOf": "<person>"}}`.
+To give an answer as an agent, say who you are and who you answer for (the MCP tool `answer` takes the same):
+
+```bash
+rehearse answer '<id>' --doesnt --by agent:<you> --for <person> --note 'What you saw.' --json
+```
+
+When a person tells you their answer, keep it as theirs: `--by person:<their name>`.
 
 ## Rules
 

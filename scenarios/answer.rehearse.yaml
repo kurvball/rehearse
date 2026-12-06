@@ -1,0 +1,8 @@
+name: rehearse answer keeps who gave a Works or Doesn't, without the stage
+describe: What rehearse answer --json prints for a person's answer and an agent's answer for them, and its refusals of an answer that says no one and of a scenario that isn't there.
+covers: ['src/commands/answer.ts', 'src/stage/tries.ts']
+contract: true
+run: node scenarios/answer.mjs test/fixtures/web {{output}}/shop > {{output}}/answers.json
+output:
+  file: answers.json
+  layout: json

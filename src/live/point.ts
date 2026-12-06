@@ -188,4 +188,4 @@ export async function pointedOn(top: CDPSession, frame: Frame, at: PointedAt): P
 }
 
 export const quoteOf = (p: Pointed): string =>
-  p.name ? `${p.role || 'element'} "${p.name.replace(/"/g, '\\"')}"` : p.role || 'element';
+  p.name ? `${p.role || 'element'} ${JSON.stringify(p.name)}` : p.role || 'element';

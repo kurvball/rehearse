@@ -141,7 +141,7 @@
           "type": "string"
         },
         "quote": {
-          "description": "Role and name as a note quotes them: button \"Save\".",
+          "description": "Role and name as a note quotes them, the name written as a JSON string: button \"Save\".",
           "type": "string"
         }
       }

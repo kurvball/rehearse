@@ -301,6 +301,7 @@ describe('what a person does, matched to a flow', () => {
     ];
     expect(pointedIn(nodes, 20)).toEqual({ role: 'text', name: 'Signed in as the owner' });
     expect(quoteOf(pointedIn(nodes, 50))).toBe('button "Save \\"now\\""');
+    expect(quoteOf({ role: 'link', name: 'C:\\Users\\"robin"' })).toBe('link "C:\\\\Users\\\\\\"robin\\""');
     expect(pointedIn(nodes, 99)).toEqual({ role: '', name: '' });
     const more = [
       { nodeId: '1', role: { value: 'RootWebArea' }, childIds: ['2', '4', '6'] },

@@ -6,6 +6,15 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.15.0
+
+_Released 2026-12-06._
+
+### Minor Changes
+
+- Services can run from other repositories. `repositories` in `rehearse.yaml` names each one and where to clone it from, and a service's `repository` says which one it runs from. Rehearse keeps a clone of each, and runs the service in a fresh copy, prepared once, at the repository's `base`, never in a folder you work in. To run another ref or a folder, `run` and `up` take `--repository billing=feature-x`, and `compare`, `stage` and `announce --draft` take `--head-repository` and `--base-repository`. An observation's `checkout.repositories` gives each copy's folder, ref, commit and whether it held changes, and the cache keys an observation by every copy's commit. `rehearse services --json` gives a service's `repository`, and the `root` each running copy runs in.
+- `rehearse init --detect` names the keys each service needs: the secret-looking environment variables (a last word such as `KEY`, `SECRET`, `TOKEN` or `PASSWORD`) that the code running with it reads without a fallback, or that its `.env.example` names. It takes names only, never a value, and never reads `.env`. It writes each under `keys` with no `from`, gives it to the service under its own `keys`, and says how to keep it.
+
 ## 1.14.0
 
 _Released 2026-12-06._

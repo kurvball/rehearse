@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.17.0
+
+_Released 2026-12-06._
+
+### Minor Changes
+
+- Rehearse has a test inbox. With `inbox: {}` in `rehearse.yaml`, it runs its own SMTP server as the service `inbox`, on a free port on 127.0.0.1: it keeps every message a service sends it, takes any sign-in, and sends nothing on. A service that names `{{inbox_url}}` (`smtp://127.0.0.1:<port>`) or `{{inbox_port}}` brings it up first. `rehearse inbox [--on <checkout>] [--to <address>] [--json]` lists what it kept while up, oldest first: who sent each message and to whom, its subject, its text and its links (schema `inbox`). `rehearse down` now stops a service before the services it names.
+
 ## 1.16.0
 
 _Released 2026-12-06._

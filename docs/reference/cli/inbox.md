@@ -1,13 +1,13 @@
 ---
-added: unreleased
+added: 1.17.0
 json: inbox
 flags:
   on:
-    added: unreleased
+    added: 1.17.0
     default: the checkout
     says: The checkout whose inbox to read.
   to:
-    added: unreleased
+    added: 1.17.0
     default: everyone
     says: Lists only the mail sent to this address, in any case.
 ---

@@ -18,8 +18,10 @@ export class RehearseError extends Error {
 
 export const usage = (says: string): RehearseError => new RehearseError('usage', says, { exit: 2 });
 
+const firstLineOf = (text: string): string => text.split('\n')[0] ?? '';
+
 export const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message.split('\n')[0] || error.name : String(error);
+  error instanceof Error ? firstLineOf(error.message) || error.name : firstLineOf(String(error));
 
 export interface ErrorJson {
   v: 1;

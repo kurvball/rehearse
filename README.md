@@ -57,22 +57,22 @@ Scenarios use formats agents already write:
 
 ## Commands
 
-| Command                                     | What it does                                           |
-| ------------------------------------------- | ------------------------------------------------------ |
-| `rehearse init [--detect]`                  | Writes `rehearse.yaml`, filled in from the repo        |
-| `rehearse check`                            | Reads the manifest and every scenario file             |
-| `rehearse services`, `people`, `worlds`     | What can come up, who you can be, where you start      |
-| `rehearse list [--affected <file>…]`        | The scenarios, or those a change reaches, and why      |
-| `rehearse up`, `rehearse down`              | Brings services up with a world, and stops them        |
-| `rehearse run <scenario> [--on <checkout>]` | One observation of one scenario                        |
-| `rehearse compare [--base <ref>]`           | Every scenario on the base and the head, compared      |
-| `rehearse announce [--draft]`               | What the change announces, or a draft to rewrite       |
-| `rehearse drive <step>`                     | One step for an agent: click, fill, snapshot…          |
-| `rehearse record <file> [--from-drive]`     | Writes a flow from a click-through or a drive          |
-| `rehearse clean`                            | Removes old base checkouts, runs and comparisons       |
-| `rehearse answer <scenario> --works --by …` | Keeps a Works or Doesn't, with who gave it             |
-| `rehearse validate <schema> [file]`         | Checks a file or stdin against a schema in v1          |
-| `rehearse mcp`                              | Serves list, compare, drive, announce, answer over MCP |
+| Command                                     | What it does                                                |
+| ------------------------------------------- | ----------------------------------------------------------- |
+| `rehearse init [--detect]`                  | Writes `rehearse.yaml`, filled in from the repo             |
+| `rehearse check`                            | Reads the manifest and every scenario file                  |
+| `rehearse services`, `people`, `worlds`     | What can come up, who you can be, where you start           |
+| `rehearse list [--affected <file>…]`        | The scenarios, or those a change reaches, and why           |
+| `rehearse up`, `rehearse down`              | Brings services up with a world, and stops them             |
+| `rehearse run <scenario> [--on <checkout>]` | One observation of one scenario                             |
+| `rehearse compare [--base <ref>]`           | Every scenario on the base and the head, compared           |
+| `rehearse announce [--draft]`               | What the change announces, or a draft to rewrite            |
+| `rehearse drive <step>`                     | One step for an agent: click, fill, snapshot…               |
+| `rehearse record <file> [--from-drive]`     | Writes a flow from a click-through or a drive               |
+| `rehearse clean`                            | Removes old base checkouts, runs and comparisons            |
+| `rehearse answer <scenario> --works --by …` | Keeps a Works or Doesn't, with who gave it                  |
+| `rehearse validate <schema> [file]`         | Checks a file or stdin against a schema in v1               |
+| `rehearse mcp`                              | Serves list, compare, drive, announce, answer, try over MCP |
 
 Every command takes `--json` and prints one object described by a schema in [`schema/v1/`](schema/v1/). Within v1 an
 output only gains optional fields and new values in open fields, so a reader ignores what it doesn't know.

@@ -74,8 +74,8 @@ Within v1, outputs only gain optional fields. Read what you know and ignore the 
 
 ## Call Rehearse through its MCP server
 
-`rehearse mcp` serves `list`, `compare`, `drive` and `announce` as [MCP](https://modelcontextprotocol.io) tools over
-stdio. Each tool answers with what its command prints with `--json`, so an agent reads the same objects either way.
+`rehearse mcp` serves `list`, `compare`, `drive`, `announce`, `answer` and `try` as
+[MCP](https://modelcontextprotocol.io) tools over stdio. Each tool answers with what its command prints with `--json`, so an agent reads the same objects either way.
 Its arguments are the command's words and flags in camelCase: `rehearse compare --base main --announce-from changesets`
 is the `compare` tool with `{"base": "main", "announceFrom": "changesets"}`, and `rehearse drive click --name Save`
 is the `drive` tool with `{"step": "click", "name": "Save"}`.

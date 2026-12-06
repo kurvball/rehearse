@@ -6,7 +6,7 @@ type: guide
 
 Rehearse ships an agent skill and an MCP server, and this site serves an `llms.txt`. Give the skill or `llms.txt` to
 an agent working in a repository with a `rehearse.yaml`, and it knows how to look, write scenarios, compare, announce,
-drive and show a person. Give it the server too, and it calls `list`, `compare`, `drive`, `announce` and `answer` as tools.
+drive and show a person. Give it the server too, and it calls `list`, `compare`, `drive`, `announce`, `answer` and `try` as tools.
 
 ## Install the skill
 
@@ -46,7 +46,7 @@ start.
 
 ## Start the MCP server
 
-`rehearse mcp` serves `list`, `compare`, `drive`, `announce` and `answer` as tools over stdio, each answering with what its
+`rehearse mcp` serves `list`, `compare`, `drive`, `announce`, `answer` and `try` as tools over stdio, each answering with what its
 command prints with `--json`. For Claude Code, name it in the repository's `.mcp.json`, or run
 `claude mcp add --scope project rehearse -- npx --no-install rehearse mcp`.
 

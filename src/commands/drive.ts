@@ -12,6 +12,8 @@ import {
   exitOf,
   parseDrive,
   resultText,
+  STEP_FLAGS,
+  STEP_WORDS,
   VERBS,
   forgetDriving,
   readDriving,
@@ -78,6 +80,7 @@ export const drive: Command = {
 
 Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 failed, 2 usage.`,
   spec: { valued: [], bare: [] },
+  steps: { verbs: VERBS, flags: STEP_FLAGS, words: STEP_WORDS },
   ownGrammar: true,
   async run(args, ctx) {
     const at = Date.now();

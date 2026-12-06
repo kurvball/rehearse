@@ -7,6 +7,7 @@ import { compare } from './compare.ts';
 import { drive } from './drive.ts';
 import { list } from './list.ts';
 import { stepsToolOf, toolOf } from './tools.ts';
+import { tryLive } from './try.ts';
 import { usage } from '../errors.ts';
 import { serveOnStdio, type Tool } from '../mcp/index.ts';
 
@@ -25,6 +26,10 @@ export const TOOLS: readonly Tool[] = [
   }),
   toolOf(answer, {
     output: 'try',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }),
+  stepsToolOf(tryLive, {
+    output: 'try-events',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   }),
 ];

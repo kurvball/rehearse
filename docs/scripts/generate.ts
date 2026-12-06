@@ -18,7 +18,6 @@ import { main, USAGE } from '../../src/cli.ts';
 import { GLOBAL_BARE, GLOBAL_VALUED } from '../../src/commands/command.ts';
 import { COMMANDS } from '../../src/commands/index.ts';
 import { synopsis, type Flag } from '../../src/commands/synopsis.ts';
-import { VERBS } from '../../src/drive/grammar.ts';
 import { SCHEMAS } from '../../src/schema.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -200,13 +199,18 @@ function commandSection(name: string, help: string, p: Part): string {
   );
 
   const rows: string[][] = [];
-  if (name === 'drive') {
+  if (command.steps) {
     const stepsData = rec(p.data.steps);
-    const lines = command.usage.split('\n').filter((l) => /^\s+rehearse drive [a-z]/.test(l));
+    const lines = command.usage.split('\n').filter((l) => new RegExp(`^\\s+rehearse ${name} [a-z]`).test(l));
     const stepRows: string[][] = [];
     const flagsSeen: Flag[] = [];
-    for (const verb of VERBS) {
-      const line = lines.find((l) => l.trim().startsWith(`rehearse drive ${verb}`));
+    const first = synopsis(command.usage.split('\n')[0]!, (flag) => command.spec.valued.includes(flag));
+    const ownWords = first.words.filter((w) => w.name !== 'step');
+    const own = [...command.spec.valued, ...command.spec.bare];
+    for (const f of ownWords.length ? first.flags.filter((f) => own.includes(f.name)) : [])
+      if (!flagsSeen.some((s) => s.name === f.name)) flagsSeen.push(f);
+    for (const verb of command.steps.verbs) {
+      const line = lines.find((l) => l.trim().startsWith(`rehearse ${name} ${verb}`));
       const read = line ? synopsis(line.trim().replace(/\s{2,}.*$/, ''), () => true) : null;
       for (const f of read?.flags ?? []) if (!flagsSeen.some((s) => s.name === f.name)) flagsSeen.push(f);
       const data = rec(stepsData[verb]);
@@ -214,9 +218,12 @@ function commandSection(name: string, help: string, p: Part): string {
         ? [...read.words.map((w) => `\`${w.shown}\``), ...read.flags.map((f) => `\`--${f.name}\``)].join(', ')
         : text(data.takes);
       const says = text(data.says);
-      if (!says) problem(where(p), `the drive step ${verb} needs “says” under steps.`);
+      if (!says) problem(where(p), `the ${name} step ${verb} needs “says” under steps.`);
       if (!read && !text(data.takes))
-        problem(where(p), `the drive step ${verb} isn't in drive's usage, so it needs “takes” under steps.`);
+        problem(
+          where(p),
+          `the ${name} step ${verb} isn't in ${name}'s usage, so it needs “takes” under steps.`,
+        );
       stepRows.push([
         `\`${verb}\``,
         takes || 'nothing',
@@ -224,9 +231,29 @@ function commandSection(name: string, help: string, p: Part): string {
       ]);
     }
     for (const verb of Object.keys(stepsData))
-      if (!(VERBS as readonly string[]).includes(verb))
-        problem(where(p), `describes the drive step ${verb}, which drive doesn't have.`);
-    out.push(`It takes one step at a time.`, '', table(['Step', 'Takes', 'What it does'], stepRows), '');
+      if (!command.steps.verbs.includes(verb))
+        problem(where(p), `describes the ${name} step ${verb}, which ${name} doesn't have.`);
+    for (const w of ownWords) {
+      const data = rec(wordsData[w.name]);
+      const says = text(data.says);
+      if (!says) problem(where(p), `the word <${w.name}> needs “says” under words.`);
+      rows.push([
+        `\`${w.shown}\``,
+        typed(w.optional ? 'word' : 'word, required', data),
+        `${says ?? ''} ${since(p, `<${w.name}>`, data.added)}`,
+      ]);
+    }
+    for (const word of Object.keys(wordsData))
+      if (!ownWords.some((w) => w.name === word))
+        problem(where(p), `describes the word <${word}>, which rehearse ${name}'s usage doesn't name.`);
+    if (ownWords.length)
+      out.push(
+        `Without a step, it takes the words and flags below. With one, it takes one step at a time.`,
+        '',
+        table(['Step', 'Takes', 'What it does'], stepRows),
+        '',
+      );
+    else out.push(`It takes one step at a time.`, '', table(['Step', 'Takes', 'What it does'], stepRows), '');
     for (const f of flagsSeen) {
       const data = rec(flagsData[f.name]);
       const says = text(data.says);
@@ -239,12 +266,15 @@ function commandSection(name: string, help: string, p: Part): string {
     }
     for (const flag of Object.keys(flagsData))
       if (!flagsSeen.some((f) => f.name === flag))
-        problem(where(p), `describes --${flag}, which no drive step takes.`);
+        problem(where(p), `describes --${flag}, which no ${name} step takes.`);
+    for (const flag of command.spec.valued)
+      if (!flagsSeen.some((f) => f.name === flag))
+        problem(`src/commands (${name})`, `--${flag} is in the spec but not in the usage.`);
     if (rows.length)
       out.push(
-        `The steps take these flags.`,
+        ownWords.length ? `It and its steps take these words and flags.` : `The steps take these flags.`,
         '',
-        table(['Flag', 'Type and default', 'What it does'], rows),
+        table([ownWords.length ? 'Word or flag' : 'Flag', 'Type and default', 'What it does'], rows),
         '',
       );
   } else {
@@ -414,7 +444,11 @@ function resolve(
   local: string,
 ): { name: string; schema: Schema; anchor: string; shared: boolean } {
   const [file, pointer] = ref.split('#');
-  const name = pointer!.split('/').at(-1)!;
+  if (!pointer) {
+    const whole = file!.replace('.schema.json', '');
+    return { name: whole, schema: read(whole), shared: true, anchor: whole };
+  }
+  const name = pointer.split('/').at(-1)!;
   const shared = Boolean(file) || local === 'common';
   const owner = file ? read(file.replace('.schema.json', '')) : read(local);
   const schema = owner.$defs?.[name] ?? {};

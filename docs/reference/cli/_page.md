@@ -117,16 +117,17 @@ Set `REHEARSE_DEBUG=1` to see the stack trace of an error Rehearse didn't expect
 Rehearse keeps its state in `.rehearse/`, beside `rehearse.yaml`. Add it to `.gitignore`. Rehearse never counts it as
 a change to the checkout.
 
-| Path                       | What it holds                                                               |
-| -------------------------- | --------------------------------------------------------------------------- |
-| `announce.yaml`            | The default [announcement](/reference/scenario-files/#announcements).       |
-| `checkouts/<commit>/`      | Base checkouts, as git worktrees, each prepared once.                       |
-| `cache/<commit>/`          | Observations of clean commits, by cache key.                                |
-| `compare/<time>/`          | Each comparison and its observations; `latest.json`, `latest-partial.json`. |
-| `runs/`                    | What runs made: screenshots, file outputs.                                  |
-| `services/`                | What Rehearse brought up and that still runs.                               |
-| `scratch/`                 | Each running service's scratch folder.                                      |
-| `logs/`                    | Each service's output (`<name>@<hash>.log`), `drive.log`, `stage.log`.      |
-| `stage.json`, `drive.json` | The running stage and the running drive.                                    |
-| `drive-steps.jsonl`        | The steps of the current or latest drive, for `record --from-drive`.        |
-| `tries.jsonl`              | Each Works or Doesn't said on the stage.                                    |
+| Path                       | What it holds                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------- |
+| `announce.yaml`            | The default [announcement](/reference/scenario-files/#announcements).                    |
+| `checkouts/<commit>/`      | Base checkouts, as git worktrees, each prepared once.                                    |
+| `cache/<commit>/`          | Observations of clean commits, by cache key.                                             |
+| `compare/<time>/`          | Each comparison and its observations; `latest.json`, `latest-partial.json`.              |
+| `runs/`                    | What runs made: screenshots, file outputs.                                               |
+| `services/`                | What Rehearse brought up and that still runs.                                            |
+| `scratch/`                 | Each running service's scratch folder.                                                   |
+| `logs/`                    | Each service's output (`<name>@<hash>.log`), `drive.log`, `stage.log`.                   |
+| `stage.json`, `drive.json` | The running stage and the running drive.                                                 |
+| `drive-steps.jsonl`        | The steps of the current or latest drive, for `record --from-drive`.                     |
+| `tries.jsonl`              | Each Works or Doesn't said on the stage or with `rehearse answer`.                       |
+| `try/`                     | The live try in the background: its events, its log, and while it runs, how to reach it. |

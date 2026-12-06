@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "events": [
+    {
+      "v": 1,
+      "type": "step",
+      "side": "head",
+      "index": 0,
+      "step": {
+        "fill": "Search",
+        "role": "searchbox",
+        "with": "pens"
+      }
+    },
+    {
+      "v": 1,
+      "type": "off",
+      "side": "head",
+      "step": {
+        "click": "Add to cart",
+        "role": "button"
+      }
+    }
+  ],
+  "next": 3,
+  "ended": false
+}

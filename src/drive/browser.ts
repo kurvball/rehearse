@@ -53,6 +53,7 @@ export interface Launching {
   headless?: boolean;
   args?: readonly string[];
   ctrlCIsHandled?: boolean;
+  stopIsHandled?: boolean;
 }
 
 export async function launch(how: Launching = {}): Promise<Browser> {
@@ -62,6 +63,7 @@ export async function launch(how: Launching = {}): Promise<Browser> {
       headless: how.headless ?? true,
       args: ['--disable-dev-shm-usage', ...(how.args ?? [])],
       ...(how.ctrlCIsHandled && { handleSIGINT: false }),
+      ...(how.stopIsHandled && { handleSIGTERM: false }),
     });
   } catch (error) {
     const said = (error as Error).message.split('\n')[0] ?? '';

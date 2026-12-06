@@ -116,11 +116,18 @@ async function sideBySide(sides: Record<Side, OpenSide>): Promise<void> {
       .catch(() => undefined);
 }
 
-export async function openLiveTry(o: LiveTryOptions): Promise<{ live: LiveTry; pages: Record<Side, Page> }> {
+export interface ForTests {
+  devtools?: Record<Side, number>;
+}
+
+export async function openLiveTry(
+  o: LiveTryOptions,
+  forTests: ForTests = {},
+): Promise<{ live: LiveTry; pages: Record<Side, Page> }> {
   const m = o.manifest;
   const cwd = o.cwd ?? process.cwd();
   const progress = o.progress ?? (() => undefined);
-  const headless = o.headless ?? false;
+  const headless = forTests.devtools ? true : (o.headless ?? false);
   const head = o.checkout ?? m.checkout ?? topOf(m.dir) ?? m.dir;
   const plan = await planOf(m, head, o);
   const baseRef = o.base ?? m.base;
@@ -147,6 +154,7 @@ export async function openLiveTry(o: LiveTryOptions): Promise<{ live: LiveTry; p
         start: plan.start,
         steps: plan.steps,
         headless,
+        devtoolsPort: forTests.devtools?.[side] ?? null,
         emit,
         progress,
       });

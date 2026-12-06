@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rehearse.kurvball.ca/schema/v1/try-events.schema.json",
+  "title": "Rehearse v1: rehearse try <step> --json",
+  "description": "What a step of a live try in the background answers with: rehearse try start, events, point and stop, and the MCP tool try. A program reads the events from next on with rehearse try events --since <next>, until ended.",
+  "type": "object",
+  "required": ["v", "events", "next", "ended"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "events": {
+      "description": "The events this step has to tell, oldest first, each a try-event: from --since on for events, every event so far for start, and those that came while it acted for point and stop.",
+      "type": "array",
+      "items": {
+        "$ref": "try-event.schema.json"
+      }
+    },
+    "next": {
+      "description": "How many events the try has had so far: pass it as --since to read on from here.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "ended": {
+      "description": "Whether the try has ended: its last event is ended, and no more will come.",
+      "type": "boolean"
+    }
+  }
+}

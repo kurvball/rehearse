@@ -44,6 +44,7 @@ export interface SideOpening {
   start: string | undefined;
   steps: readonly Step[];
   headless: boolean;
+  devtoolsPort: number | null;
   emit: (event: TryEvent) => void;
   progress: (line: string) => void;
 }
@@ -189,7 +190,12 @@ export async function openSide(o: SideOpening): Promise<OpenSide> {
     {
       headless: o.headless,
       ctrlCIsHandled: process.listenerCount('SIGINT') > 0,
-      args: [SHOWS_ITS_ACCESSIBILITY_TREE, ...(o.headless ? [] : [`--window-name=Rehearse: the ${o.side}`])],
+      stopIsHandled: process.listenerCount('SIGTERM') > 0,
+      args: [
+        SHOWS_ITS_ACCESSIBILITY_TREE,
+        ...(o.headless ? [] : [`--window-name=Rehearse: the ${o.side}`]),
+        ...(o.devtoolsPort === null ? [] : [`--remote-debugging-port=${o.devtoolsPort}`]),
+      ],
       progress: o.progress,
       viewport: o.headless ? undefined : null,
       clock: 'real',

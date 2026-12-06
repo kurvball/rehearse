@@ -62,7 +62,7 @@
     "docs:dev": "pnpm --filter rehearse-docs dev",
     "rehearse": "node dist/cli.js",
     "changeset": "changeset",
-    "release:version": "changeset version && node scripts/changelog.ts && node docs/scripts/since.ts && prettier --write CHANGELOG.md package.json",
+    "release:version": "changeset version && node scripts/changelog.ts && node docs/scripts/since.ts && prettier --write CHANGELOG.md package.json docs/reference docs/src/content/docs",
     "release:publish": "node scripts/release.ts"
   },
   "dependencies": {

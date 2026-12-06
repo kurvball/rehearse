@@ -1,3 +1,5 @@
+import { textOfHtml, withEntitiesDecoded } from './html.ts';
+
 export interface Read {
   from: string | null;
   subject: string | null;
@@ -120,51 +122,25 @@ function leaves(part: Part, depth = 0): Part[] {
   return found;
 }
 
-const ENTITIES: Readonly<Record<string, string>> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: ' ',
-};
-
-const withoutEntities = (text: string): string =>
-  text.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (asWritten, name: string) => {
-    if (name.startsWith('#')) {
-      const code = name[1]?.toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
-      return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : asWritten;
-    }
-    return ENTITIES[name.toLowerCase()] ?? asWritten;
-  });
-
-export const textOfHtml = (html: string): string =>
-  withoutEntities(
-    html
-      .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, '')
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n')
-      .replace(/<[^>]+>/g, ''),
-  )
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-
 const LINK_IN_TEXT = /https?:\/\/[^\s<>"]+/gi;
 const LINK_IN_HTML = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
 
 const count = (text: string, char: string): number => text.split(char).length - 1;
+const TRAILING = /[.,;:!?'*]/;
 
 function withoutTrailingPunctuation(link: string): string {
-  let trimmed = link;
-  for (;;) {
-    const last = trimmed.at(-1) ?? '';
-    const unbalanced =
-      (last === ')' && count(trimmed, ')') > count(trimmed, '(')) ||
-      (last === ']' && count(trimmed, ']') > count(trimmed, '['));
-    if (!unbalanced && !/[.,;:!?'*]/.test(last)) return trimmed;
-    trimmed = trimmed.slice(0, -1);
+  const opened = { ')': count(link, '('), ']': count(link, '[') };
+  const closed = { ')': count(link, ')'), ']': count(link, ']') };
+  let end = link.length;
+  while (end > 0) {
+    const last = link[end - 1] ?? '';
+    if (last === ')' || last === ']') {
+      if (closed[last] <= opened[last]) break;
+      closed[last] -= 1;
+    } else if (!TRAILING.test(last)) break;
+    end -= 1;
   }
+  return link.slice(0, end);
 }
 
 const linksInText = (text: string): string[] =>
@@ -180,11 +156,14 @@ export function readMail(raw: Buffer): Read {
   const html = all.find((p) => /^text\/html/i.test(p.headers.get('content-type') ?? ''));
   const plainText = plain ? bodyOf(plain) : null;
   const htmlText = html ? bodyOf(html) : null;
+  const htmlAsText = htmlText === null ? null : textOfHtml(htmlText);
   const links = [
     ...(htmlText
-      ? [...htmlText.matchAll(LINK_IN_HTML)].map((m) => withoutEntities(m[1] ?? m[2] ?? m[3] ?? '').trim())
+      ? [...htmlText.matchAll(LINK_IN_HTML)].map((m) =>
+          withEntitiesDecoded(m[1] ?? m[2] ?? m[3] ?? '').trim(),
+        )
       : []),
-    ...(htmlText ? linksInText(textOfHtml(htmlText)) : []),
+    ...(htmlAsText ? linksInText(htmlAsText) : []),
     ...(plainText ? linksInText(plainText) : []),
   ].filter((link) => /^https?:\/\//i.test(link));
   const from = top.headers.get('from');
@@ -192,12 +171,7 @@ export function readMail(raw: Buffer): Read {
   return {
     from: from === undefined ? null : headerText(from),
     subject: subject === undefined ? null : headerText(subject),
-    text:
-      plainText !== null
-        ? plainText.replace(/\r\n/g, '\n').trim()
-        : htmlText !== null
-          ? textOfHtml(htmlText)
-          : null,
+    text: plainText !== null ? plainText.replace(/\r\n/g, '\n').trim() : htmlAsText,
     html: htmlText !== null,
     links: [...new Set(links)],
   };

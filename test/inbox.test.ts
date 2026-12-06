@@ -1,7 +1,7 @@
 import { connect } from 'node:net';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { listen, mailDir, messagesIn, readMail } from '../src/inbox/index.ts';
+import { listen, mailDir, messagesIn, readMail, textOfHtml } from '../src/inbox/index.ts';
 import { manifestFrom } from '../src/manifest/index.ts';
 import { freePort } from '../src/services/index.ts';
 import { cli, meets, scratch } from './helpers.ts';
@@ -165,6 +165,25 @@ describe("Rehearse's test inbox", () => {
     ]);
   });
 
+  it('reads HTML as text by walking its tags, so no markup is left to run', () => {
+    expect(textOfHtml('<scr<script>x</script>ipt>alert(1)</script>after')).toBe('xipt>alert(1)after');
+    expect(textOfHtml('<head><title>T</title></head><SCRIPT type=x>bad()</SCRIPT >ok<br/>line')).toBe(
+      'ok\nline',
+    );
+    expect(textOfHtml('<style><!-- p{} </style><script>var a="<!--";</script><p>Hello</p>')).toBe('Hello');
+    expect(textOfHtml('<!-- a > b --><p>Hi</p>3 < 4, and &lt;b&gt; is text')).toBe(
+      'Hi\n3 < 4, and <b> is text',
+    );
+    expect(
+      textOfHtml('<div>Hello<div>World</div></div><table><tr><td>Name</td><td>Robin</td></tr></table>'),
+    ).toBe('Hello\nWorld\n\nName Robin');
+    expect(textOfHtml('<a title="a>b">It&rsquo;s 5&mdash;6</a> &constructor; &#xD800;')).toBe(
+      'It’s 5—6 &constructor; &#xD800;',
+    );
+    expect(textOfHtml('if 1 <a and nothing closes it')).toBe('if 1 <a and nothing closes it');
+    expect(textOfHtml(`${' '.repeat(5_000_000)}x`)).toBe('x');
+  });
+
   it('reads the text of a message that has only HTML', () => {
     const read = readMail(
       Buffer.from(
@@ -174,7 +193,7 @@ describe("Rehearse's test inbox", () => {
     expect(read).toEqual({
       from: null,
       subject: 'Hello',
-      text: 'One & two\nThree\nfour',
+      text: 'One & two\n\nThree\nfour',
       html: true,
       links: [],
     });

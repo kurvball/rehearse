@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.21.0
+
+_Released 2026-12-06._
+
+### Minor Changes
+
+- A service with `attach: cdp` in `rehearse.yaml`, such as an Electron app started with `--remote-debugging-port={{port}}`, is driven in its own window: flows, `rehearse compare` and `rehearse drive` attach to its first window over the DevTools protocol at its url, instead of opening the url in Chromium, and leave the app running. Rehearse signs the person in there (headers, cookies, storage, then a reload and their sign-in steps), fixes the clock and colour scheme, and reads a flow's `start` from the window's own address. A window that isn't shown gives no screenshot: the flow keeps none and says so. `rehearse services --json` gains `attach` (`cdp` or `null`). A service can't have both `drive` and `attach`; `rehearse try` and `rehearse record` refuse an attached service for now.
+
 ## 1.20.0
 
 _Released 2026-12-06._

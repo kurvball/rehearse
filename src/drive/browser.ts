@@ -100,17 +100,22 @@ export async function calm(page: Page): Promise<string> {
   return last;
 }
 
-async function shownWithin(page: Page, name: string, role: string | null): Promise<Found> {
+async function shownWithin(page: Page, name: string, role: string | null, within: number): Promise<Found> {
   const begun = Date.now();
   for (;;) {
     const found = findNamed(namedIn(await treeOf(page)), name, role);
-    if (found.found !== 'none' || Date.now() - begun >= ACT_MS) return found;
+    if (found.found !== 'none' || Date.now() - begun >= within) return found;
     await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN_MS));
   }
 }
 
-async function theOne(page: Page, name: string, role: string | null): Promise<{ named: Named; at: Locator }> {
-  const found = await shownWithin(page, name, role);
+async function theOne(
+  page: Page,
+  name: string,
+  role: string | null,
+  within = 0,
+): Promise<{ named: Named; at: Locator }> {
+  const found = await shownWithin(page, name, role, within);
   if (found.found === 'none')
     throw new Stopped('not_found', await secretsHiddenInWords(page, notFoundWords(name, role, found.near)));
   if (found.found === 'many')
@@ -247,7 +252,7 @@ async function acted(page: Page, command: Command, at: number): Promise<DriveRes
   try {
     switch (command.command) {
       case 'click': {
-        const { named, at: target } = await theOne(page, command.name, command.role);
+        const { named, at: target } = await theOne(page, command.name, command.role, ACT_MS);
         try {
           await target.click({ timeout: ACT_MS });
         } catch (error) {
@@ -258,7 +263,7 @@ async function acted(page: Page, command: Command, at: number): Promise<DriveRes
         return done('click', at);
       }
       case 'fill': {
-        const { named, at: target } = await theOne(page, command.name, command.role);
+        const { named, at: target } = await theOne(page, command.name, command.role, ACT_MS);
         try {
           const options = await optionsOf(target);
           if (options === null) await target.fill(command.text, { timeout: ACT_MS });
@@ -287,7 +292,7 @@ async function acted(page: Page, command: Command, at: number): Promise<DriveRes
       case 'snapshot': {
         if (command.name === null) return done('snapshot', at, { tree: await seenTree(page) });
         await calm(page);
-        const { at: target } = await theOne(page, command.name, command.role);
+        const { at: target } = await theOne(page, command.name, command.role, ACT_MS);
         return done('snapshot', at, {
           tree: await secretsHidden(target, () => target.ariaSnapshot({ timeout: ACT_MS })),
         });

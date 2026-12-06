@@ -3,16 +3,16 @@ added: 1.18.0
 json: try-event
 steps:
   start:
-    added: unreleased
+    added: 1.20.0
     says: Opens the try in the background, as `try` without a step does, and answers once both sides are up, with every event so far, `ready` first.
   events:
-    added: unreleased
+    added: 1.20.0
     says: Answers with the events from `--since` on, waiting up to `--wait` seconds for one when there is none yet.
   point:
-    added: unreleased
+    added: 1.20.0
     says: Quotes the next element the person clicks on that side, `base` or `head`, as a `pointed` event.
   stop:
-    added: unreleased
+    added: 1.20.0
     says: Ends the try, brings down what it brought up, and answers with the events that came meanwhile, `ended` last.
 words:
   scenario:
@@ -40,11 +40,11 @@ flags:
     default: "the flow's person, else `defaults.person`"
     says: The person to sign in as on both sides.
   since:
-    added: unreleased
+    added: 1.20.0
     default: '0'
     says: '`events` answers with the events from this one on, counted from 0: pass the `next` the last answer gave.'
   wait:
-    added: unreleased
+    added: 1.20.0
     default: '0'
     says: How many seconds `events` waits for an event when there is none yet, 600 at most. It answers as soon as one comes, or when the try ends.
 ---

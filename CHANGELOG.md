@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.20.0
+
+_Released 2026-12-06._
+
+### Minor Changes
+
+- `rehearse try start [<flow>] [--service] [--base] [--on] [--world] [--as]`, `rehearse try events [--since <n>] [--wait <seconds>]`, `rehearse try point base|head` and `rehearse try stop` run a person's live try in the background, one step at a time, for a program that can't hold `rehearse try` open. Each step answers with a `try-events` object (new schema `try-events`): the events it has to tell, each a `try-event`, `next` to pass as `--since`, and whether the try has `ended`. `rehearse mcp` serves the steps as the tool `try`. `$REHEARSE_TRY_CDP_PORTS=<base>,<head>` runs both sides headless with the DevTools protocol on those ports, so a program can act as the person.
+
 ## 1.19.0
 
 _Released 2026-12-06._

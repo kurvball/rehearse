@@ -18,7 +18,7 @@ import { copiesFor, refsOf, rootsOf } from '../repositories/index.ts';
 import { baseVars } from '../run/index.ts';
 import { applyWorld } from '../worlds/index.ts';
 import { overlay } from '../git/index.ts';
-import { withWhatTheyName } from '../manifest/index.ts';
+import { upOrder, withWhatTheyName } from '../manifest/index.ts';
 
 const rowOf = (r: Running) => ({
   name: r.name,
@@ -100,7 +100,9 @@ export const down: Command = {
         (checkout === null || path.resolve(r.checkout) === path.resolve(checkout)) &&
         (args.positional.length === 0 || args.positional.includes(r.name)),
     );
-    for (const r of these) await bringDown(m, r, ctx.progress);
+    const order = upOrder(m);
+    const namersFirst = these.toSorted((a, b) => order.indexOf(b.name) - order.indexOf(a.name));
+    for (const r of namersFirst) await bringDown(m, r, ctx.progress);
     const out = { v: 1 as const, checkout, world: null, services: these.map(rowOf) };
     return said(
       out,

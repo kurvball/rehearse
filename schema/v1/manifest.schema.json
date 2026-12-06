@@ -139,6 +139,11 @@
       "propertyNames": { "$ref": "#/$defs/name" },
       "additionalProperties": { "$ref": "#/$defs/key" }
     },
+    "inbox": {
+      "description": "Rehearse's own test inbox, run as the service inbox: an SMTP server on 127.0.0.1 that keeps the mail services send it, and sends none on. A service that names {{inbox_url}} (smtp://127.0.0.1:<port>) or {{inbox_port}} brings it up first. Write inbox: {}.",
+      "type": "object",
+      "additionalProperties": false
+    },
     "repositories": {
       "description": "Other repositories services run from, by name. Rehearse keeps a clone of each and runs a service in a fresh copy of the commit each side needs: its base, unless the change names another.",
       "type": "object",

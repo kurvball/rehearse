@@ -22,6 +22,7 @@ import type {
   Standin,
   World,
 } from './types.ts';
+import { INBOX, inboxService } from './inbox.ts';
 import { NamedInACircle, upOrder } from './order.ts';
 import { readYaml } from './yaml.ts';
 
@@ -300,6 +301,15 @@ export function manifestFrom(text: string, file: string): Manifest {
         : { command: raw.signIn.command, service: raw.signIn.service ?? null, cwd: raw.signIn.cwd ?? null };
   const firstService =
     Object.values(services).find((s) => s.url !== null)?.name ?? Object.keys(services)[0] ?? null;
+  if (raw.inbox !== undefined) {
+    if (INBOX in services)
+      refuse(
+        file,
+        read.lineOf(['services', INBOX]),
+        "Rehearse's own inbox is the service “inbox”, so yours can't have its name: rename it, or leave inbox out.",
+      );
+    services[INBOX] = inboxService();
+  }
   const m: Manifest = {
     file,
     dir,
@@ -331,6 +341,7 @@ export function manifestFrom(text: string, file: string): Manifest {
     repositories: Object.fromEntries(
       Object.entries(raw.repositories ?? {}).map(([n, r]) => [n, repositoryOf(dir, n, r)]),
     ),
+    inbox: raw.inbox !== undefined,
     lineOf: (at, key) => read.lineOf(at, key),
   };
   checkWhatTheSchemaCant(m);

@@ -10,6 +10,7 @@ import { open } from './open.ts';
 import { record } from './record.ts';
 import { run } from './run.ts';
 import { down, up } from './up.ts';
+import { inbox } from './inbox.ts';
 import { init } from './init.ts';
 import { keys } from './keys.ts';
 import { people } from './people.ts';
@@ -34,6 +35,7 @@ export const COMMANDS: readonly Command[] = [
   list,
   up,
   down,
+  inbox,
   run,
   compare,
   announce,

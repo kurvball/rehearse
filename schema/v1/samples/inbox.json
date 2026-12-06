@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "checkout": "/work/shop",
+  "url": "smtp://127.0.0.1:41733",
+  "messages": [
+    {
+      "id": "000001",
+      "at": "2026-12-06T10:02:11.482Z",
+      "from": "Shop <orders@shop.example>",
+      "to": ["ada@example.com"],
+      "subject": "Your sign-in link",
+      "text": "Sign in to the shop:\nhttp://127.0.0.1:5173/sign-in?code=4821",
+      "html": false,
+      "links": ["http://127.0.0.1:5173/sign-in?code=4821"]
+    }
+  ]
+}

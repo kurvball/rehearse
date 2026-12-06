@@ -23,7 +23,15 @@ import {
 import { sh, tail } from '../exec.ts';
 import { fillEnv } from '../manifest/index.ts';
 import { applyWorld, baseVars } from '../run/index.ts';
-import { alive, runningServices, stateDir, bringDown, bringUp, release } from '../services/index.ts';
+import {
+  alive,
+  runningServices,
+  stateDir,
+  bringDown,
+  bringUp,
+  handoverSettled,
+  release,
+} from '../services/index.ts';
 
 const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const here = fileURLToPath(import.meta.url);
@@ -106,6 +114,7 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
             vars: baseVars(m, checkout, running),
             progress: ctx.progress,
           });
+          await handoverSettled(r);
           release(r);
           running = [...running, r];
           if (world) await applyWorld(m, world, 'add', checkout, baseVars(m, checkout, running));

@@ -173,7 +173,7 @@ export async function focusedNow(page: Page): Promise<Looked> {
 
 export async function fieldNow(page: Page, name: string, role: string | null): Promise<Looked> {
   try {
-    const { at } = await theOne(page, name, role);
+    const { at } = await theOne(page, name, role, false);
     const looked = await at.evaluate(
       (el, key) => (window as unknown as InPage)[Symbol.for(key)]?.lookAt(el) ?? null,
       SECRETS,

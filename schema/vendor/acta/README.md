@@ -1,6 +1,6 @@
 # Acta's run record schemas, v1
 
-Copied unchanged from Acta 0.4.0 (`package/schema/v1/` in its release), the version Rehearse signed off on. Each keeps
+Copied unchanged from Acta 1.3.0 (`package/schema/v1/` in its release), the version Rehearse signed off on. Each keeps
 its own `$id`, under `https://acta.kurvball.ca/schema/v1/`, so a reader resolves it as Acta's.
 
 Rehearse's agent kind reads Acta's records and canonical forms through these. Within v1, Acta only adds optional fields

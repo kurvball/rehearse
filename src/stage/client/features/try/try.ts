@@ -7,6 +7,7 @@ import {
   state,
   type DetailWithTries,
   type Mode,
+  type Speaker,
   type Try,
 } from '../../primitives/index.ts';
 
@@ -17,11 +18,14 @@ interface UnsavedTry {
 
 const unsavedTriesKeptAcrossDraws = new Map<string, UnsavedTry>();
 
+const whoSaid = (s: Speaker): string =>
+  `${s.kind === 'person' ? s.name : `${s.name} (${s.kind})`}${s.onBehalfOf ? ` for ${s.onBehalfOf}` : ''}`;
+
 const tryLine = (t: Try) =>
   h(
     'li',
     {},
-    `${t.works ? '✓ Works' : '✗ Doesn’t'} · ${t.mode}${t.note ? ` · “${t.note}”` : ''} · ${new Date(t.at).toLocaleString()}`,
+    `${t.works ? '✓ Works' : '✗ Doesn’t'} · ${t.mode}${t.speaker ? ` · ${whoSaid(t.speaker)}` : ''}${t.note ? ` · “${t.note}”` : ''} · ${new Date(t.at).toLocaleString()}`,
   );
 
 export function tryPanel(d: DetailWithTries, mode: Mode): HTMLElement {
@@ -74,6 +78,7 @@ export function tryPanel(d: DetailWithTries, mode: Mode): HTMLElement {
       mode,
       world: state.world,
       person: state.person,
+      ...(state.index?.you && { speaker: state.index.you }),
     })
       .then((t) => {
         d.tries.unshift(t);

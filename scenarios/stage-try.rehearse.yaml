@@ -1,0 +1,8 @@
+name: The stage keeps who gave each Works or Doesn't
+describe: The lines .rehearse/tries.jsonl keeps when the stage's page answers as the person at it, an agent answers for a person, and a program says nothing, and the refusal of a speaker Rehearse can't read.
+covers: ['src/stage/api.ts', 'src/stage/http.ts']
+contract: true
+run: node scenarios/stage-try.mjs test/fixtures/web {{output}}/shop > {{output}}/tries.json
+output:
+  file: tries.json
+  layout: json

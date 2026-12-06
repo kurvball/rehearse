@@ -1,13 +1,13 @@
 ---
-added: unreleased
+added: 1.14.0
 json: keys
 words:
   key:
-    added: unreleased
+    added: 1.14.0
     says: With `add`, the key to keep on this computer, by its name in the manifest's `keys`.
 flags:
   check:
-    added: unreleased
+    added: 1.14.0
     default: off
     says: Looks each key up, and says whether it is there. Never prints a key.
 ---

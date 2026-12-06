@@ -1,5 +1,5 @@
 ---
-added: unreleased
+added: 1.14.0
 fields:
   keys: One entry per key the manifest names.
   keys[].name: Its name.

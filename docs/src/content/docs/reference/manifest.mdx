@@ -109,7 +109,7 @@ rehearse.yaml:5: services.api has no field “readdy”.
 | [`setAside`](#setaside)   | map            | none                                                       | More to set aside before comparing, and what never to.                                                     |
 | [`affected`](#affected)   | map            | [Ashlar](https://github.com/kurvball/ashlar), when present | How `list --affected` finds what a change reaches.                                                         |
 | [`budget`](#budget)       | map            | 1 set of services, 3 checkouts                             | How much may run at once on this machine.                                                                  |
-| [`keys`](#keys)           | map            | none                                                       | The keys services need, and where each comes from. <Since v="unreleased" />                                |
+| [`keys`](#keys)           | map            | none                                                       | The keys services need, and where each comes from. <Since v="1.14.0" />                                |
 
 ### prepare
 
@@ -183,7 +183,7 @@ A service is what can come up: a server, an app, a daemon. Its name matches `[A-
 | `env`      | map of strings, numbers, booleans                | none                                           | Environment variables it gets. Values take placeholders.                                     |
 | `isolate`  | `{ env: NAME }`                                  | none                                           | Gives each copy its own scratch folder, in the variable `NAME`, so base and head keep apart. |
 | `drive`    | command                                          | none                                           | The service's own driver, for flows and `rehearse drive`.                                    |
-| `keys`     | map of variable names to [keys](#keys)           | none                                           | The keys its `up` gets as it starts. <Since v="unreleased" />                                |
+| `keys`     | map of variable names to [keys](#keys)           | none                                           | The keys its `up` gets as it starts. <Since v="1.14.0" />                                |
 
 ### ready
 
@@ -623,7 +623,7 @@ each.
 
 ## keys
 
-<Since v="unreleased" />
+<Since v="1.14.0" />
 
 The following example names two keys and gives both to the API as it starts.
 

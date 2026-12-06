@@ -1,46 +1,46 @@
 ---
-added: unreleased
+added: 1.19.0
 json: try
 words:
   scenario:
-    added: unreleased
+    added: 1.19.0
     says: The scenario the answer is about, by its id.
 flags:
   works:
-    added: unreleased
+    added: 1.19.0
     says: The answer is Works.
   doesnt:
-    added: unreleased
+    added: 1.19.0
     says: The answer is Doesn't.
   by:
-    added: unreleased
+    added: 1.19.0
     says: Who answered, as `<kind:name>`, the kind `person`, `agent`, `teammate` or `system`.
   for:
-    added: unreleased
+    added: 1.19.0
     default: nobody
     says: The person an agent or a teammate answers for.
   note:
-    added: unreleased
+    added: 1.19.0
     default: none
     says: What they saw, up to 4,000 characters.
   mode:
-    added: unreleased
+    added: 1.19.0
     default: head
     says: What they looked at.
   world:
-    added: unreleased
+    added: 1.19.0
     default: none
     says: The world they tried it in.
   as:
-    added: unreleased
+    added: 1.19.0
     default: none
     says: The person they tried it as.
   base:
-    added: unreleased
+    added: 1.19.0
     default: '`base` in the manifest'
     says: The base whose comparison gives the verdict.
   on:
-    added: unreleased
+    added: 1.19.0
     default: the checkout
     says: The checkout the answer is about.
 ---

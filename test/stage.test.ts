@@ -532,7 +532,7 @@ describe('rehearse open', () => {
     };
     try {
       expect(out.text).toContain(`${kept.url}?s=`);
-      expect(out.text).toContain(`kill ${kept.pid}`);
+      expect(out.text).toContain('rehearse stage stop stops it');
       expect((await fetch(new URL('/api/index', kept.url))).status).toBe(200);
       await expect(
         startStage({
@@ -544,10 +544,9 @@ describe('rehearse open', () => {
           port: 0,
           progress: () => undefined,
         }),
-      ).rejects.toThrow(`kill ${kept.pid}`);
+      ).rejects.toThrow(`(pid ${kept.pid}). Open it, or stop it with rehearse stage stop.`);
     } finally {
-      process.kill(kept.pid, 'SIGTERM');
-      for (let i = 0; i < 50 && alive(kept.pid); i++) await new Promise((r) => setTimeout(r, 100));
+      await cli(other, 'stage', 'stop');
     }
     expect(alive(kept.pid)).toBe(false);
   }, 60_000);

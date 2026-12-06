@@ -231,6 +231,14 @@ rehearse try point head --json                # quotes the next element they cli
 rehearse try stop --json                      # ends it and brings down what it brought up
 ```
 
+To give a person the stage while you keep working, start it in the background (the `stage` tool takes `step` too):
+
+```bash
+rehearse stage start --base main --json   # answers once it is up: stage.url is the page to give them
+rehearse stage status --json              # whether one runs, and where
+rehearse stage stop --json                # stops it, with the services it brought up
+```
+
 The person tries it, not you: don't click in their windows. Read `step` (a flow step ticked on a side), `off` (what
 they did that the flow doesn't have next), `pointed` (`quote`, such as `button "Save"`) and `ended`.
 

@@ -22,9 +22,46 @@ const realFolder = (dir: string): string[] => {
   }
 };
 
-const inGitsOwnFolder = (inside: string): boolean => inside.split(path.sep).includes('.git');
+const inGitsOwnFolder = (inside: string): boolean =>
+  inside.split(path.sep).some((part) => part.toLowerCase() === '.git');
 
-export function fileThePageMayShow(file: string, keptOrCompared: readonly string[]): string | null {
+const realOrItself = (file: string): string => {
+  try {
+    return realpathSync(file);
+  } catch {
+    return path.resolve(file);
+  }
+};
+
+const NO_IDENTITY = 0n;
+
+function identityOf(file: string): string | null {
+  try {
+    const s = statSync(file, { bigint: true });
+    return s.ino === NO_IDENTITY ? null : `${s.dev}:${s.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+function isWithheld(real: string, withheld: readonly string[]): boolean {
+  const lower = real.toLowerCase();
+  const named = withheld.map((w) => realOrItself(w).toLowerCase());
+  if (named.some((w) => lower === w || lower.startsWith(w + path.sep))) return true;
+  const identities = new Set(withheld.map(identityOf).filter((id) => id !== null));
+  if (identities.size === 0) return false;
+  for (let at = real; ; at = path.dirname(at)) {
+    const id = identityOf(at);
+    if (id !== null && identities.has(id)) return true;
+    if (path.dirname(at) === at) return false;
+  }
+}
+
+export function fileThePageMayShow(
+  file: string,
+  keptOrCompared: readonly string[],
+  withheld: readonly string[] = [],
+): string | null {
   let real: string;
   try {
     real = realpathSync(file);
@@ -33,11 +70,17 @@ export function fileThePageMayShow(file: string, keptOrCompared: readonly string
   }
   const root = keptOrCompared.flatMap(realFolder).find((r) => real.startsWith(r));
   if (!root || inGitsOwnFolder(real.slice(root.length))) return null;
+  if (isWithheld(real, withheld)) return null;
   return statSync(real).isFile() ? real : null;
 }
 
-export function serveFile(res: ServerResponse, wanted: string, keptOrCompared: readonly string[]): void {
-  const file = fileThePageMayShow(wanted, keptOrCompared);
+export function serveFile(
+  res: ServerResponse,
+  wanted: string,
+  keptOrCompared: readonly string[],
+  withheld: readonly string[] = [],
+): void {
+  const file = fileThePageMayShow(wanted, keptOrCompared, withheld);
   if (!file) return fail(res, 404, 'not_found', 'No such file here.');
   res.writeHead(200, {
     'content-type': TYPES[path.extname(file)] ?? 'text/plain; charset=utf-8',

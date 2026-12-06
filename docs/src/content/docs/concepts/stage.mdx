@@ -11,15 +11,19 @@ import { Aside } from '@astrojs/starlight/components';
 ```text title="Terminal"
 $ rehearse stage
 The stage is at http://127.0.0.1:4400/
-Stop it with Ctrl-C, or kill 453619.
+Stop it with Ctrl-C, or rehearse stage stop.
 ```
+
+`rehearse stage start` starts the same stage in the background and answers once it is up, for an agent or another
+program that can't hold the command open. `rehearse stage status` says whether one runs, and `rehearse stage stop` stops
+it.
 
 `rehearse open` prints the stage's address for one scenario, and starts the stage when none is running.
 
 ```text title="Terminal"
 $ rehearse open 'packages/api/items.hurl#The count is right'
 http://127.0.0.1:4400/?s=packages%2Fapi%2Fitems.hurl%23The%20count%20is%20right
-The stage started for it; stop it with kill 454227.
+The stage started for it; rehearse stage stop stops it.
 ```
 
 The stage is one page, served by the CLI on 127.0.0.1, where a person tries any scenario: on the base, on the head, or
@@ -96,8 +100,8 @@ stage is running for this manifest, it starts one in the background first.
 | `--no-start`    | Prints the address of a stage already running, and fails when none is.           |
 | `--json`        | Prints `{"v": 1, "url", "scenario", "started"}`.                                 |
 
-The id must be exact; `rehearse list` shows them. A stage `open` started keeps running. Its pid is in
-`.rehearse/stage.json` and its log in `.rehearse/logs/stage.log`; stop it with `kill <pid>`.
+The id must be exact; `rehearse list` shows them. A stage `open` started keeps running. Its address and pid are in
+`.rehearse/stage.json` and its log in `.rehearse/logs/stage.log`; stop it with `rehearse stage stop`.
 
 ## What the stage brings up, and stops
 
@@ -124,7 +128,8 @@ The machine's budget still holds: one set of services at a time, unless `budget.
 | `--json`                 | Prints one line once it listens, `{"v": 1, "url", "port", "pid"}`, and keeps running.       |
 | `--static <dir>`         | Writes a [static copy](#a-static-copy) of the latest comparison into the folder, and exits. |
 
-Ctrl-C ends the stage with exit 130, and `kill <pid>` with exit 143. Either way, it first stops what it brought up.
+Ctrl-C ends the stage with exit 130, `kill <pid>` with exit 143, and `rehearse stage stop` with exit 0. Each way, it
+first stops what it brought up.
 One stage runs per repository: a second is refused, naming the first one's address and pid.
 
 <Aside>

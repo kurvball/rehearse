@@ -32,4 +32,16 @@ export {
   type SideShown,
   type TryEvent,
 } from './live/index.ts';
-export { recordAnswer, type AnswerOptions, type Speaker, type TryLine } from './stage/index.ts';
+export {
+  recordAnswer,
+  stageDown,
+  stageState,
+  stageUp,
+  type AnswerOptions,
+  type Speaker,
+  type StageShown,
+  type StageState,
+  type StageStep,
+  type StageUpOptions,
+  type TryLine,
+} from './stage/index.ts';

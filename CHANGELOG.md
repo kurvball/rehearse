@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.13.3
+
+_Released 2026-12-06._
+
+### Patch Changes
+
+- A service's `env` is no longer written to `.rehearse/services/`: Rehearse keeps it in memory and builds it again from the manifest when a later command stops, restarts or drives the service. A service an earlier version brought up keeps the file it wrote until it goes down.
+
 ## 1.13.2
 
 _Released 2026-12-06._

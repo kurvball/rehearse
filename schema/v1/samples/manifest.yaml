@@ -10,6 +10,7 @@ services:
     ready: http://127.0.0.1:{{port}}/health
     env: { NODE_ENV: test }
     isolate: { env: ACME_STATE_DIR }
+    keys: { PAYMENTS_KEY: payments, CARRIER_KEY: carrier }
   app:
     up: pnpm drive start --scenario {{world}}
     ready: { command: pnpm drive snapshot --json }
@@ -53,3 +54,6 @@ setAside:
   keys: ['^requestId$']
   keep: ['$.expiresAt']
 budget: { services: 1, checkouts: 3 }
+keys:
+  payments: op://Acme/Payments/test secret key
+  carrier: { find: "The carrier's developer page, under Sandbox keys" }

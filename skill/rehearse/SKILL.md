@@ -217,5 +217,9 @@ rehearse stage --static <dir> --json   # the latest comparison's stage as plain 
 ## Rules
 
 - Never print, log or commit a token from `rehearse people --json`. Rehearse scrubs them from what it keeps.
+- Never ask for a key's value, and never pass one on a command line. When a service needs a key that isn't there
+  (`no_key`), `rehearse keys --check --json` says which; a person adds it with `rehearse keys add <key>`, or in the
+  password manager its `from` names. Rehearse refuses live-looking keys (`live_key`) and shows a key it gave as
+  `{{key:<name>}}`.
 - Run one comparison at a time: services, browsers and builds are heavy.
 - `rehearse down --all` and `rehearse drive stop` stop what you started.

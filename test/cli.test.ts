@@ -1,10 +1,21 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { errorText } from '../src/errors.ts';
 import { PACKAGE_ROOT } from '../src/version.ts';
 import { cli, meets, scratch } from './helpers.ts';
 
 const SIGN_IN = `process.stdout.write(JSON.stringify({ people: { owner: { token: 'tok-owner-abcdef', membershipId: 'm1' } }, variables: { organization: 'o1' } }))`;
+
+describe('what an error says', () => {
+  it('says the first line of whatever was thrown, so a stack never reaches a page', () => {
+    const thrown = new Error('The stage stopped.\n    at serve (stage.ts:1:1)');
+    expect(errorText(thrown)).toBe('The stage stopped.');
+    expect(errorText(thrown.stack)).toBe('Error: The stage stopped.');
+    expect(errorText(new TypeError(''))).toBe('TypeError');
+    expect(errorText('Not a number')).toBe('Not a number');
+  });
+});
 
 describe('the first commands', () => {
   it('init writes a manifest that check reads, and refuses to overwrite it', async () => {

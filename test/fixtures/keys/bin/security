@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const file = process.env.FAKE_KEYS;
+const keys = JSON.parse(readFileSync(file, 'utf8'));
+const args = process.argv.slice(2);
+const verb = args[0];
+const named = (k) => args[args.indexOf(k) + 1];
+keys.asked.push(`security ${verb} ${named('-s')} ${named('-a')}`);
+if (verb === 'find-generic-password') {
+  writeFileSync(file, JSON.stringify(keys));
+  const value = keys.kept[named('-a')];
+  if (value === undefined) {
+    process.stderr.write(
+      'security: SecKeychainSearchCopyNext: The specified item could not be found in the keychain.\n',
+    );
+    process.exit(44);
+  }
+  process.stdout.write(`${value}\n`);
+} else if (verb === 'add-generic-password') {
+  keys.kept[named('-a')] = named('-w');
+  writeFileSync(file, JSON.stringify(keys));
+} else process.exit(2);

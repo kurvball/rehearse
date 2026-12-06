@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { parseArgs } from 'node:util';
 import { errorText } from '../errors.ts';
+import { withoutKeysDeep } from '../keys/index.ts';
 import { loadManifest } from '../manifest/index.ts';
 import { scrubDeep } from '../people/index.ts';
 import { freePort } from '../services/index.ts';
@@ -171,7 +172,7 @@ async function main(): Promise<void> {
           now.tokens,
         );
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify(answer), () => {
+        res.end(JSON.stringify(withoutKeysDeep(answer)), () => {
           if (command.command === 'stop') void stop().finally(() => process.exit(0));
         });
       })();

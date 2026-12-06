@@ -26,16 +26,17 @@ The private docs package, `rehearse-docs`, is never versioned or tagged (`ignore
 Agents, CI gates and tools such as Ashlar read Rehearse only through what it prints, how it exits and the files it reads,
 so these are Rehearse's public API:
 
-- **The commands and their options**: `rehearse init`, `check`, `services`, `people`, `worlds`, `list`, `up`,
-  `down`, `run`, `compare`, `announce`, `drive`, `stage`, `open`, `clean`, `validate` and `mcp`, every flag each one
-  takes, and the global `--json`, `--manifest` and `--help`.
+- **The commands and their options**: `rehearse init`, `check`, `services`, `keys`, `people`, `worlds`, `list`,
+  `up`, `down`, `run`, `compare`, `announce`, `drive`, `record`, `stage`, `open`, `clean`, `validate` and `mcp`, every
+  flag each one takes, and the global `--json`, `--manifest` and `--help`.
 - **The MCP tools and their arguments**: the tools `rehearse mcp` serves (`list`, `compare`, `drive` and `announce`),
   each argument each one takes, and what each answers, which is its command's JSON.
 - **The GitHub Action** (`action.yml`): its inputs and outputs, and what it does with them.
 - **The exit codes**: 0 when it did what was asked (for `compare`, the comparison is ok), 1 when it failed, 2 for
   usage; 130 or 143 when stopped.
 - **The JSON outputs**, as `schema/v1/*.schema.json` describes them.
-- **The files it reads**: `rehearse.yaml`, `*.flow.yaml`, `*.rehearse.yaml` and announcements.
+- **The files it reads**: `rehearse.yaml`, `*.flow.yaml`, `*.rehearse.yaml` and announcements; and the keys the manifest
+  names, from 1Password's `op` and this computer's key store, under the service `rehearse` and each key's name.
 - **Scenario ids** (`file#name`) and **the stage's address** (`?s=<id>`), which pull requests link to.
 - **The exports** of `@kurvball/rehearse`, `@kurvball/rehearse/worlds` and `@kurvball/rehearse/schema/v1/*`.
 

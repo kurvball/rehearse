@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
+import { knowKeys } from '../keys/index.ts';
 import { fill, type Manifest } from '../manifest/index.ts';
 import { scrub, signIn } from '../people/index.ts';
 import { startPieceServer, type PieceServer, type PieceSpec } from '../kinds/index.ts';
@@ -83,7 +84,8 @@ export async function openPage(
       service = svc.name;
       let running = runningServices(m.dir).filter((r) => path.resolve(r.checkout) === path.resolve(checkout));
       let mine = running.find((r) => r.name === svc.name);
-      if (!mine) {
+      if (mine) await knowKeys(m, svc);
+      else {
         if (o.world) await applyWorld(m, o.world, 'before', checkout, baseVars(m, checkout, running));
         mine = await bringUp(m, svc, checkout, {
           world: o.world,

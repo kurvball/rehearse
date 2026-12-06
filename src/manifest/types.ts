@@ -20,6 +20,15 @@ export interface RawManifest {
   setAside?: SetAsideRules;
   affected?: { graph?: string; inert?: string[] };
   budget?: { services?: number; checkouts?: number };
+  keys?: Record<string, RawKey>;
+}
+
+export type RawKey = string | null | { from?: string; find?: string };
+
+export interface Key {
+  name: string;
+  from: string | null;
+  find: string | null;
 }
 
 export type Env = Record<string, string | number | boolean>;
@@ -38,6 +47,7 @@ export interface RawService {
   env?: Env;
   isolate?: { env: string };
   drive?: string;
+  keys?: Record<string, string>;
 }
 
 export type Ready = { http: string } | { command: string } | { log: string } | null;
@@ -55,6 +65,7 @@ export interface Service {
   env: Record<string, string>;
   isolate: { env: string } | null;
   drive: string | null;
+  keys: Record<string, string>;
 }
 
 export type Real = 'local' | 'stand-in' | 'real';
@@ -195,5 +206,6 @@ export interface Manifest {
   setAside: Required<SetAsideRules>;
   affected: { graph: string | null; inert: string[] };
   budget: { services: number; checkouts: number };
+  keys: Record<string, Key>;
   lineOf(at: readonly string[], key?: string): number | undefined;
 }

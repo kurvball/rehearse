@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { RehearseError, errorText } from '../errors.ts';
+import { withoutKeysDeep } from '../keys/index.ts';
 import type { Manifest } from '../manifest/index.ts';
 
 export type Side = 'base' | 'head';
@@ -8,7 +9,7 @@ export type Handler = (req: IncomingMessage, url: URL) => Promise<unknown>;
 
 export const json = (res: ServerResponse, status: number, body: unknown): void => {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(body));
+  res.end(JSON.stringify(withoutKeysDeep(body)));
 };
 
 export const fail = (res: ServerResponse, status: number, code: string, says: string): void =>

@@ -18,6 +18,7 @@ Each `code` is one of these, and new codes may come within v1. Read `says` to a 
 | `no_checkout`, `git`, `prepare`, `overlay`         | A checkout isn't there; git couldn't do it; `prepare` failed; an overlay file is missing.                              |
 | `no_scenario`, `no_service`, `no_world`, `no_real` | A scenario, service or world isn't declared; a stand-in has no real one.                                               |
 | `service`, `world`, `sign_in`                      | A service didn't come up; a world didn't build; the sign-in failed.                                                    |
+| `no_key`, `live_key`, `key`                        | A service's key isn't there; it looks live; it is too short, or its password manager or key store didn't answer.       |
 | `announce`, `no_browser`, `piece`                  | An announcement can't be read; no Chromium; a piece's package can't render.                                            |
 | `not_compared`                                     | `announce --draft` couldn't compare: the base or the head didn't come up.                                              |
 | `no_comparison`                                    | `stage --static` found no comparison of this checkout with the base that it can read.                                  |

@@ -21,6 +21,7 @@ import {
   type Verb,
 } from '../drive/index.ts';
 import { sh, tail } from '../exec.ts';
+import { knowKeys } from '../keys/index.ts';
 import { fillEnv } from '../manifest/index.ts';
 import { applyWorld, baseVars } from '../run/index.ts';
 import {
@@ -107,7 +108,8 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
           (r) => path.resolve(r.checkout) === path.resolve(checkout),
         );
         const already = running.some((r) => r.name === svc.name);
-        if (!already) {
+        if (already) await knowKeys(m, svc);
+        else {
           if (world) await applyWorld(m, world, 'before', checkout, baseVars(m, checkout, running));
           const r = await bringUp(m, svc, checkout, {
             world,

@@ -14,6 +14,7 @@ export { runSide, type SideRun, type SessionOptions } from './run/index.ts';
 export type { Observation } from './run/index.ts';
 export { affected } from './affected/index.ts';
 export { bringUp, bringDown } from './services/index.ts';
+export { keepKey, keysOut, withoutKeys, type KeyRow, type KeysOut } from './keys/index.ts';
 export {
   defineWorld,
   buildWorld,

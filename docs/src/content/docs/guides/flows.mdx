@@ -418,7 +418,8 @@ Rehearse waits for the app's first window, signs the person in there, reloads it
 window is, or at the flow's `start`, read from the window's address. It leaves the app running when the flow ends.
 
 The window has to be shown, on a display: a window that isn't shown gives no screenshot, and the flow says so, and it
-may stop answering clicks. In CI, run the app under a virtual display, such as `xvfb-run pnpm exec electron …`.
+may stop answering clicks. In CI, run the app under a virtual display, such as `xvfb-run pnpm exec electron …`, with
+`--no-sandbox` on a runner that gives Chromium's sandbox no user namespaces, such as GitHub's Ubuntu 24.04.
 
 Between flows, the app starts afresh only as a driver's does, with a `down` and an `up` that hands over to a daemon.
 A foreground Electron app is shared by the flows, in order: each later one starts at the window's first address, or at

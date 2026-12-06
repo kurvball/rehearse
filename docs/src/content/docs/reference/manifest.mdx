@@ -290,7 +290,8 @@ opening the url in Chromium, and leave the app running when they are done. <Sinc
   `/login` is `file:///login`, so a hash route needs `'#/login'`. A flow without one starts at that first address.
 - The window has to be shown, on a display. A window that isn't shown gives no screenshot, so the flow keeps none and
   says so, and `rehearse drive screenshot` times out; it may stop answering clicks too. In CI, run the app under a
-  virtual display, such as `xvfb-run`.
+  virtual display, such as `xvfb-run`, and with `--no-sandbox` where the runner gives Chromium's sandbox no user
+  namespaces, as GitHub's Ubuntu 24.04 runners don't.
 - As with `drive`, each flow after the first starts from a fresh app only when the service has a `down` and an `up`
   that hands over to a daemon. Otherwise the flows share the app, in order, and each later one says so.
 - It can't have a `drive` too, and it needs a `port` or a `url`. `rehearse try` and `rehearse record` refuse it: walk

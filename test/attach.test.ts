@@ -17,7 +17,8 @@ type Flow = {
 const APP = `  app:
     describe: The shop in a window of its own, as an Electron app shows it
     up: >-
-      '${chromium.executablePath()}' --headless=new --remote-debugging-port={{port}} --user-data-dir={{scratch}}
+      '${chromium.executablePath()}' --headless=new --no-sandbox --remote-debugging-port={{port}}
+      --user-data-dir={{scratch}}
       --no-first-run --no-default-browser-check --disable-dev-shm-usage {{web_url}}
     port: auto
     attach: cdp

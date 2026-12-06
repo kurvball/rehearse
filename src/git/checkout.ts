@@ -19,11 +19,17 @@ import { preparedMark, seedDependencies, unseed } from './seed.ts';
 
 export const checkoutsDir = (m: Manifest): string => path.join(stateDir(m.dir), 'checkouts');
 
+const withoutTrailingSlashes = (given: string): string => {
+  let end = given.length;
+  while (end > 0 && given[end - 1] === '/') end--;
+  return given.slice(0, end);
+};
+
 export function dirtyOf(m: Manifest, checkout: string): boolean {
   const status = gitOr(checkout, ['status', '--porcelain', '--untracked-files=all']);
   if (status === null) return true;
   const rehearsesOwnFiles = [
-    ...m.overlay.map((o) => o.to.replace(/\/+$/, '')),
+    ...m.overlay.map((o) => withoutTrailingSlashes(o.to)),
     path.relative(checkout, stateDir(m.dir)).split(path.sep).join('/'),
   ];
   return status

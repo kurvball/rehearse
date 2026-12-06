@@ -1,7 +1,15 @@
-import { existsSync, lstatSync, readFileSync, readlinkSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkoutFor } from '../src/git/index.ts';
+import { checkoutFor, infoOf } from '../src/git/index.ts';
 import { loadManifest } from '../src/manifest/index.ts';
 import { gitIn, scratch } from './helpers.ts';
 
@@ -114,5 +122,32 @@ describe('preparing a base checkout', () => {
       'export default 2;\n',
     );
     expect(existsSync(`${next.path}.prepared`)).toBe(true);
+  });
+});
+
+describe('whether a checkout is dirty', () => {
+  it('sets aside what an overlay writes, however many slashes end its folder, and quickly', () => {
+    const dir = scratch({
+      'rehearse.yaml': "overlay:\n  - { from: kept, to: 'generated///' }\n",
+      'kept/a.txt': 'a',
+      '.gitignore': '.rehearse\n',
+    });
+    gitIn(dir, 'init', '-q', '-b', 'main');
+    gitIn(dir, 'add', '-A');
+    gitIn(dir, 'commit', '-qm', 'Kept');
+    writeFileSync(path.join(dir, 'generated.txt'), '');
+    gitIn(dir, 'add', 'generated.txt');
+    gitIn(dir, 'commit', '-qm', 'A file whose name starts like the overlay');
+    const m = loadManifest(path.join(dir, 'rehearse.yaml'));
+    mkdirSync(path.join(dir, 'generated'));
+    writeFileSync(path.join(dir, 'generated', 'b.txt'), 'b');
+    expect(infoOf(m, dir, null).dirty).toBe(false);
+    writeFileSync(path.join(dir, 'generated.txt'), 'changed');
+    expect(infoOf(m, dir, null).dirty).toBe(true);
+    const started = performance.now();
+    expect(
+      infoOf({ ...m, overlay: [{ from: 'kept', to: `${'/'.repeat(100_000)}x` }] }, dir, null).dirty,
+    ).toBe(true);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

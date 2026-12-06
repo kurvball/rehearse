@@ -43,6 +43,7 @@
 | [Inbox](areas/src--inbox.md) `src/inbox` | area | @daguenette | 0 |
 | [Keys](areas/src--keys.md) `src/keys` | area | @daguenette | 0 |
 | [Kinds](areas/src--kinds.md) `src/kinds` | area | @daguenette | 0 |
+| [Live](areas/src--live.md) `src/live` | area | @daguenette | 0 |
 | [Manifest](areas/src--manifest.md) `src/manifest` | area | @daguenette | 0 |
 | [Mcp](areas/src--mcp.md) `src/mcp` | area | @daguenette | 0 |
 | [People](areas/src--people.md) `src/people` | area | @daguenette | 0 |

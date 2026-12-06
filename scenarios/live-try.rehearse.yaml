@@ -1,0 +1,8 @@
+name: A live try ticks a person's steps on each side, and reports what they point at and the mail that lands
+describe: The events of a headless live try of the web fixture's basket flow, where the head renamed a button, as startLiveTry yields them and rehearse try --json prints them.
+covers: ['src/live/index.ts', 'src/commands/try.ts']
+contract: true
+run: node scenarios/live-try.mjs test/fixtures/web {{output}}/shop > {{output}}/events.json
+output:
+  file: events.json
+  layout: json

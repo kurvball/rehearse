@@ -33,6 +33,8 @@ export interface Opening {
 export interface Showing extends Launching {
   prepare?: (context: BrowserContext) => Promise<void>;
   progress?: (line: string) => void;
+  viewport?: { width: number; height: number } | null;
+  clock?: 'fixed' | 'real';
 }
 
 export interface OpenedPage {
@@ -115,11 +117,17 @@ export async function openPage(
     const person = o.as ?? m.defaults.person;
     const signedIn = signInOf(m, person, tokens);
     browser = await launch(showing);
-    context = await contextFor(browser, url, signedIn, o.scheme === 'dark' ? 'dark' : 'light');
+    context = await contextFor(
+      browser,
+      url,
+      signedIn,
+      o.scheme === 'dark' ? 'dark' : 'light',
+      showing.viewport,
+    );
     await context.addInitScript(watchForSecrets, { key: SECRETS, autocomplete: [...SECRET_AUTOCOMPLETE] });
     await showing.prepare?.(context);
     const page = await context.newPage();
-    await page.clock.setFixedTime(FIXED_TIME);
+    if (showing.clock !== 'real') await page.clock.setFixedTime(FIXED_TIME);
     const errors = errorsOf(page);
     if (signedIn?.steps.length && !o.piece) {
       const stopped = await signInBySteps(page, new URL(url).origin, signedIn.steps);

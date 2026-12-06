@@ -1,0 +1,79 @@
+---
+added: unreleased
+json: try-event
+words:
+  scenario:
+    added: unreleased
+    says: The flow the person follows, by its id. Its steps tick on each side as the person takes them. Without one, the person tries the service freely.
+flags:
+  service:
+    added: unreleased
+    default: "the flow's service, else `scenarios.flows.service`, else the default service"
+    says: The service each side opens.
+  base:
+    added: unreleased
+    default: '`base` in the manifest'
+    says: The ref, or `./folder`, the base runs from.
+  on:
+    added: unreleased
+    default: the checkout
+    says: The checkout the head runs from.
+  world:
+    added: unreleased
+    default: "the flow's world, else `defaults.world`"
+    says: The world to build when it brings each side's services up.
+  as:
+    added: unreleased
+    default: "the flow's person, else `defaults.person`"
+    says: The person to sign in as on both sides.
+---
+
+`try` opens the base and the head side by side, each in its own Chromium window, for a person to try a change with
+their own hands. It brings each side's services up, as [`drive start`](#drive) does, in a fresh base checkout and in
+the head, and signs the person in on both. Both sides are up at once whatever `budget.services` says, so each service a
+side opens must have `port: auto`; one with a fixed port is refused (code `service`). A flow whose service has its own
+`drive` is refused too.
+
+With a flow, Rehearse reads what the person does on each page, as [`record`](#record) does, and ticks the flow's steps
+in order: a click or a fill by its accessible name (and role, when the step gives one), a key, typing for a `type`
+step, and a `snapshot` step once its element shows. What a person does can tick a step up to three steps ahead, by its
+name, and the steps it skips stay unticked; typing ticks a `type` step only when it is next. A `snapshot` step the
+person moved past ticks later if its element shows. What they do that the flow doesn't have next is reported as off
+the flow, without what they typed; Tab between fields isn't. A value a secret field holds is hidden in the names it
+reports, as `record` hides it.
+
+To quote an element into a note, type `point base` or `point head`, then click it on that side, or Alt-click it on
+either. The click doesn't reach the page, and it quotes a disabled control or an element inside a frame too. Rehearse
+reads the element's role and accessible name from the browser's accessibility tree, over the DevTools protocol, and
+quotes it as `button "Save"`; plain text is quoted as `text`. A field is quoted by its label, never by what it
+holds.
+
+When the manifest has an [`inbox`](/reference/manifest/#inbox), each message a side's inbox keeps is reported as it
+lands. Close either window, type `stop`, or press Ctrl-C to end: Rehearse brings down what it brought up, and exits 0.
+
+With `--json`, `try` prints one [`try-event`](/reference/json/#try-event) per line as it happens, instead of one object
+at the end: `ready` first, then `step`, `off`, `pointed` and `mail` events, and `ended` last. The library's
+`startLiveTry` yields the same events.
+
+The following tries the shop's basket flow, where the head renamed a button.
+
+```text title="Terminal"
+$ rehearse try flows/basket.flow.yaml
+Type point base or point head to quote what you click next there, or stop to end.
+The base (main) is at http://127.0.0.1:41871/; the head is at http://127.0.0.1:41873/.
+flows/basket.flow.yaml has 4 steps:
+  1. fill “Search” with “pens”
+  2. click “Add to basket” (button)
+  3. click “Add to basket”
+  4. look at “Basket” (status)
+The base did step 1: fill “Search” with “pens”.
+The base did step 2: click “Add to basket” (button).
+The base did step 3: click “Add to basket”.
+The base did step 4: look at “Basket” (status).
+The head did step 1: fill “Search” with “pens”.
+The head: click “Add to cart” (button), which isn't a step the flow has next.
+point head
+Pointed at on the head: button "Add to cart"
+stop
+The try was stopped.
+```

@@ -9,10 +9,11 @@ export {
   type Written,
 } from './flow.ts';
 export { keyOf, type KeySeen, type KeyTaken } from './keys.ts';
-export type { Seen } from './page.ts';
+export { listenAsThePersonActs, SHOWS_ITS_ACCESSIBILITY_TREE, type Seen } from './page.ts';
 export {
   interruptsUntilWritten,
   recordAPerson,
+  seenOf,
   type Interrupts,
   type Watched,
   type Watching,

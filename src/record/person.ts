@@ -68,7 +68,7 @@ function roleAndName(s: Record<string, unknown>): { role: string; name: string }
   return { role: s.role, name: s.name.slice(0, MOST_TEXT_SEEN) };
 }
 
-function seenOf(v: unknown): Seen | null {
+export function seenOf(v: unknown): Seen | null {
   const s = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
   if (!s) return null;
   if (s.kind === 'unseen') return { kind: 'unseen' };

@@ -216,6 +216,7 @@ with code `exists` when the file is there (`--force` replaces it), and `no_steps
 ```bash
 rehearse open '<id>' --json      # the stage's address for it, for a PR or a message
 rehearse stage --static <dir> --json   # the latest comparison's stage as plain files, for a PR's preview
+rehearse try '<flow>'            # base and head side by side, for a person to try; its steps tick as they go
 ```
 
 ## Rules

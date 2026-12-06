@@ -1,5 +1,5 @@
 import { RehearseError } from '../errors.ts';
-import { fill, type Manifest } from '../manifest/index.ts';
+import { fill, upOrder, type Manifest } from '../manifest/index.ts';
 import { signIn } from '../people/index.ts';
 import { applyWorld, baseVars } from '../run/index.ts';
 import { rootsOf, type Copies } from '../repositories/index.ts';
@@ -58,9 +58,10 @@ export function servicesForSending(
       );
     const started: Running[] = [];
     try {
-      const fresh = Object.values(m.services).some((s) => !running.some((r) => r.name === s.name));
+      const inOrder = upOrder(m).map((name) => m.services[name]!);
+      const fresh = inOrder.some((s) => !running.some((r) => r.name === s.name));
       if (world && fresh) await applyWorld(m, world, 'before', checkout, baseVars(m, checkout, running));
-      for (const s of Object.values(m.services)) {
+      for (const s of inOrder) {
         if (running.some((r) => r.name === s.name)) continue;
         const r = await bringUp(m, s, checkout, {
           world,

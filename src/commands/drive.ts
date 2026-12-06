@@ -22,7 +22,7 @@ import {
 } from '../drive/index.ts';
 import { sh, tail } from '../exec.ts';
 import { knowKeys } from '../keys/index.ts';
-import { fillEnv } from '../manifest/index.ts';
+import { fillEnv, withWhatTheyName } from '../manifest/index.ts';
 import { applyWorld, baseVars } from '../run/index.ts';
 import {
   alive,
@@ -34,6 +34,7 @@ import {
   envOf,
   handoverSettled,
   release,
+  type Running,
 } from '../services/index.ts';
 import { copiesFor, rootsOf } from '../repositories/index.ts';
 
@@ -110,23 +111,43 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
           (r) => path.resolve(r.checkout) === path.resolve(checkout),
         );
         const already = running.some((r) => r.name === svc.name);
+        const alsoStarted: string[] = [];
         if (already) await knowKeys(m, svc);
         else {
           if (world) await applyWorld(m, world, 'before', checkout, baseVars(m, checkout, running));
-          const r = await bringUp(m, svc, checkout, {
-            world,
-            real: new Set(),
-            vars: baseVars(m, checkout, running),
-            roots: rootsOf(await copiesFor(m, {}, checkout, ctx.progress, ctx.cwd)),
-            progress: ctx.progress,
-          });
-          await handoverSettled(r);
-          release(r);
-          running = [...running, r];
+          const roots = rootsOf(await copiesFor(m, {}, checkout, ctx.progress, ctx.cwd));
+          const startedHere: Running[] = [];
+          try {
+            for (const named of withWhatTheyName(m, [svc.name])) {
+              if (running.some((r) => r.name === named)) continue;
+              const r = await bringUp(m, m.services[named]!, checkout, {
+                world,
+                real: new Set(),
+                vars: baseVars(m, checkout, running),
+                roots,
+                progress: ctx.progress,
+              });
+              startedHere.push(r);
+              if (named === svc.name) await handoverSettled(r);
+              else alsoStarted.push(named);
+              release(r);
+              running = [...running, r];
+            }
+          } catch (error) {
+            for (const r of startedHere.toReversed()) await bringDown(m, r, ctx.progress);
+            throw error;
+          }
           if (world) await applyWorld(m, world, 'add', checkout, baseVars(m, checkout, running));
         }
         const since = new Date().toISOString();
-        writeDriving(m.dir, { driver: 'service', service: svc.name, checkout, started: !already, since });
+        writeDriving(m.dir, {
+          driver: 'service',
+          service: svc.name,
+          checkout,
+          started: !already,
+          ...(alsoStarted.length && { alsoStarted }),
+          since,
+        });
         beginWalk(m.dir, {
           driver: 'service',
           service: svc.name,
@@ -231,6 +252,12 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
       );
       if (command.command === 'stop') {
         if (running && driving.started) await bringDown(m, running, ctx.progress);
+        for (const named of (driving.alsoStarted ?? []).toReversed()) {
+          const up = runningServices(m.dir).find(
+            (r) => r.name === named && path.resolve(r.checkout) === path.resolve(driving.checkout),
+          );
+          if (up) await bringDown(m, up, ctx.progress);
+        }
         forgetDriving(m.dir);
         return answer({
           v: 1,

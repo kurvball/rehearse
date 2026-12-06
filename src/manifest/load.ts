@@ -22,6 +22,7 @@ import type {
   Standin,
   World,
 } from './types.ts';
+import { NamedInACircle, upOrder } from './order.ts';
 import { readYaml } from './yaml.ts';
 
 export const INERT_BY_DEFAULT: readonly string[] = [
@@ -224,6 +225,12 @@ function checkWhatTheSchemaCant(m: Manifest): void {
           `${s.name} gets ${env} from both ${alsoFrom.includes(' ') || alsoFrom === 'Rehearse' ? alsoFrom : `the stand-in ${alsoFrom}`} and its keys: give it one of them.`,
         );
     }
+  try {
+    upOrder(m);
+  } catch (error) {
+    if (!(error instanceof NamedInACircle)) throw error;
+    refuse(m.file, at(['services', error.circle[0]!]), error.message);
+  }
   for (const [i, rule] of [...m.setAside.keys, ...m.setAside.values].entries()) {
     try {
       void new RegExp(rule);

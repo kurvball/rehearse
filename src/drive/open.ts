@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { knowKeys } from '../keys/index.ts';
-import { fill, type Manifest } from '../manifest/index.ts';
+import { fill, withWhatTheyName, type Manifest } from '../manifest/index.ts';
 import { scrub, signIn } from '../people/index.ts';
 import { startPieceServer, type PieceServer, type PieceSpec } from '../kinds/index.ts';
 import { applyWorld, baseVars } from '../run/index.ts';
@@ -88,17 +88,23 @@ export async function openPage(
       if (mine) await knowKeys(m, svc);
       else {
         if (o.world) await applyWorld(m, o.world, 'before', checkout, baseVars(m, checkout, running));
-        mine = await bringUp(m, svc, checkout, {
-          world: o.world,
-          real: new Set(),
-          vars: baseVars(m, checkout, running),
-          roots: rootsOf(await copiesFor(m, {}, checkout, showing.progress ?? (() => undefined))),
-          ...(showing.progress && { progress: showing.progress }),
-        });
-        started.push(mine);
-        running = [...running, mine];
+        const roots = rootsOf(await copiesFor(m, {}, checkout, showing.progress ?? (() => undefined)));
+        for (const named of withWhatTheyName(m, [svc.name])) {
+          if (running.some((r) => r.name === named)) continue;
+          const r = await bringUp(m, m.services[named]!, checkout, {
+            world: o.world,
+            real: new Set(),
+            vars: baseVars(m, checkout, running),
+            roots,
+            ...(showing.progress && { progress: showing.progress }),
+          });
+          started.push(r);
+          running = [...running, r];
+          if (named === svc.name) mine = r;
+        }
         if (o.world) await applyWorld(m, o.world, 'add', checkout, baseVars(m, checkout, running));
       }
+      if (!mine) throw new Error(`${svc.name} didn't come up.`);
       if (!mine.url) throw new Error(`${svc.name} has no URL to open.`);
       url = new URL(o.start ?? '/', mine.url).href;
       if (m.signIn || Object.values(m.people).some((p) => p.token)) {

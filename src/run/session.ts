@@ -12,7 +12,7 @@ import {
   type StandinUse,
 } from '../kinds/index.ts';
 import { knowKeys, withoutKeysDeep } from '../keys/index.ts';
-import { fill, type Kind, type Manifest } from '../manifest/index.ts';
+import { fill, upOrder, withWhatTheyName, type Kind, type Manifest } from '../manifest/index.ts';
 import { signIn } from '../people/index.ts';
 import { rootsOf, type Copies } from '../repositories/index.ts';
 import {
@@ -159,17 +159,22 @@ async function planOf(m: Manifest, world: string | null, group: Scenario[]): Pro
     ...everyServiceWhenTheWorldAdds(m, world),
     ...(m.signIn?.service ? [m.signIn.service] : []),
   ];
-  const needed = new Set<string>([
-    ...group.flatMap((s) => runners.get(s.kind)!.services(s, m)),
-    ...everyServiceWhenTheWorldAdds(m, world),
-  ]);
-  if (m.signIn?.service) needed.add(m.signIn.service);
+  const needed = new Set<string>(
+    withWhatTheyName(m, [
+      ...group.flatMap((s) => runners.get(s.kind)!.services(s, m)),
+      ...everyServiceWhenTheWorldAdds(m, world),
+      ...(m.signIn?.service ? [m.signIn.service] : []),
+    ]),
+  );
   return {
     world,
     group,
     runners,
     needed,
-    servicesOf: (s) => [...new Set([...runners.get(s.kind)!.services(s, m), ...forEveryScenario])],
+    servicesOf: (s) => {
+      const own = [...new Set([...runners.get(s.kind)!.services(s, m), ...forEveryScenario])];
+      return [...own, ...withWhatTheyName(m, own).filter((name) => !own.includes(name))];
+    },
   };
 }
 
@@ -223,7 +228,7 @@ async function runGroup(
     const fresh = [...needed].filter((name) => !running.some((r) => r.name === name));
     if (fresh.length) await makeRoom(m, checkout, o.progress);
     if (world && fresh.length) await applyWorld(m, world, 'before', checkout, vars());
-    for (const name of Object.keys(m.services).filter((n) => fresh.includes(n))) {
+    for (const name of upOrder(m).filter((n) => fresh.includes(n))) {
       bringingUp = name;
       const r = await bringUp(m, m.services[name]!, checkout, {
         world,
@@ -236,7 +241,7 @@ async function runGroup(
       running = [...running, r];
     }
   } catch (error) {
-    for (const r of started) await bringDown(m, r, o.progress);
+    for (const r of started.toReversed()) await bringDown(m, r, o.progress);
     out.broke = {
       step: error instanceof RehearseError && error.code === 'world' ? 'world' : 'up',
       says: errorText(error),

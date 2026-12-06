@@ -40,6 +40,7 @@
                   "prepare",
                   "build",
                   "service",
+                  "key",
                   "pieces",
                   "flows",
                   "calls",
@@ -50,7 +51,7 @@
                 ]
               },
               "name": {
-                "description": "The service's name in the manifest, for a service it wrote.",
+                "description": "The name it wrote in the manifest, for a service or a key.",
                 "type": "string"
               },
               "from": {

@@ -56,7 +56,7 @@ export const init: Command = {
   summary:
     'Writes a starter rehearse.yaml in this folder, every block commented, or with --detect, filled in from what it finds.',
   usage:
-    "rehearse init [--detect] [--force] [--json]\n\n--detect looks at the repository and fills in what it finds: the base branch, prepare, services and scenarios.\nEach block says what it was detected from; what it found but couldn't write is named, with the next step.",
+    "rehearse init [--detect] [--force] [--json]\n\n--detect looks at the repository and fills in what it finds: the base branch, prepare, services, the keys they read by name, and scenarios.\nEach block says what it was detected from; what it found but couldn't write is named, with the next step.",
   spec: { valued: [], bare: ['detect', 'force'] },
   async run(args, ctx) {
     const file = path.join(ctx.cwd, MANIFEST_FILE);

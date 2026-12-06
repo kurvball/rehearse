@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { manifestFrom } from '../src/manifest/index.ts';
-import { runningServices, bringDown, bringUp, liveServices, stateDir } from '../src/services/index.ts';
+import { runningServices, bringDown, bringUp, envOf, liveServices, stateDir } from '../src/services/index.ts';
 import { scratch } from './helpers.ts';
 
 const SERVER = `require('node:http').createServer((q, r) => r.end(JSON.stringify({ state: process.env.STATE_DIR, ai: process.env.AI ?? null }))).listen(Number(process.argv[2]), '127.0.0.1'); console.log('listening');`;
@@ -148,5 +148,70 @@ describe('the services Rehearse remembers', () => {
     expect(runningServices(dir).map((r) => r.name)).toEqual(['daemon', 'stoppable']);
     expect(existsSync(path.join(registry, 'starting.json'))).toBe(false);
     expect(existsSync(path.join(registry, 'gone.json'))).toBe(false);
+  });
+});
+
+describe("a service's environment", () => {
+  const registryOf = (dir: string) => path.join(stateDir(dir), 'services');
+  const onDisk = (dir: string) =>
+    readdirSync(registryOf(dir)).map((f) => readFileSync(path.join(registryOf(dir), f), 'utf8'));
+
+  it('stays out of the files Rehearse keeps, and is built again from the manifest in another process', async () => {
+    const dir = scratch({
+      'rehearse.yaml': `services:\n  d:\n    up: sh -c 'echo up > "$STATE/ready"'\n    ready: { command: 'test -f "$STATE/ready"' }\n    env: { STATE: '{{scratch}}', TOKEN: token-kept-off-disk, AT: '{{web_url}}' }\n    down: sh -c 'echo "$TOKEN $AI $AT" > "{{checkout}}/down-saw"'\nstandins:\n  ai: { replaces: The model, env: { AI: fake }, real: { env: { AI: real-model } } }\n`,
+    });
+    const m = manifestFrom(
+      readFileSync(path.join(dir, 'rehearse.yaml'), 'utf8'),
+      path.join(dir, 'rehearse.yaml'),
+    );
+    const r = await bringUp(m, m.services.d!, dir, {
+      ...options,
+      real: new Set(['ai']),
+      vars: { web_url: 'http://127.0.0.1:4000' },
+    });
+    expect(r.env?.TOKEN).toBe('token-kept-off-disk');
+    const files = onDisk(dir);
+    expect(files.join('')).not.toContain('token-kept-off-disk');
+    expect(files.join('')).not.toContain('real-model');
+    const fromDisk = runningServices(dir)[0]!;
+    expect(fromDisk.env).toBeUndefined();
+    expect(envOf(m, fromDisk)).toEqual(r.env);
+    expect((await liveServices(m, dir)).map((x) => x.name)).toEqual(['d']);
+    await bringDown(m, fromDisk);
+    expect(readFileSync(path.join(dir, 'down-saw'), 'utf8').trim()).toBe(
+      'token-kept-off-disk real-model http://127.0.0.1:4000',
+    );
+    expect(runningServices(dir)).toEqual([]);
+  });
+
+  it('is the one an earlier version wrote, while its file holds one', async () => {
+    const dir = scratch();
+    const m = manifestFrom('services: {}\n', path.join(dir, 'rehearse.yaml'));
+    mkdirSync(registryOf(dir), { recursive: true });
+    const gone = spawnSync('true').pid!;
+    const entry = (name: string, more: object) =>
+      writeFileSync(
+        path.join(registryOf(dir), `${name}.json`),
+        JSON.stringify({
+          name,
+          checkout: dir,
+          pid: gone,
+          port: 4100,
+          url: null,
+          since: '2026-01-15T12:00:00.000Z',
+          down: `sh -c 'echo "$TOKEN $PORT" > "${dir}/${name}-saw"'`,
+          scratch: null,
+          standins: [],
+          ...more,
+        }),
+      );
+    entry('before', { env: { TOKEN: 'from-before', PORT: '4100' } });
+    entry('removed', {});
+    const [before, removed] = runningServices(dir);
+    expect(before?.env).toEqual({ TOKEN: 'from-before', PORT: '4100' });
+    await bringDown(m, before!);
+    await bringDown(m, removed!);
+    expect(readFileSync(path.join(dir, 'before-saw'), 'utf8').trim()).toBe('from-before 4100');
+    expect(readFileSync(path.join(dir, 'removed-saw'), 'utf8').trim()).toBe('4100');
   });
 });

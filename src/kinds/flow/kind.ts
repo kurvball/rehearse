@@ -28,14 +28,21 @@ import {
 } from '../../drive/index.ts';
 import { errorText } from '../../errors.ts';
 import { sh, tail } from '../../exec.ts';
-import { fill, fillEnv, hashOf, readYaml } from '../../manifest/index.ts';
+import { fill, hashOf, readYaml } from '../../manifest/index.ts';
 import { scrub, scrubDeep } from '../../people/index.ts';
 import { readScenarios, registerReader, type Scenario } from '../../scenarios/index.ts';
 import { validate } from '../../schema.ts';
 import { broken, registerRunner, type Ran, type RunContext } from '../kind.ts';
 import type { PieceSpec } from '../piece/kind.ts';
 import { startPieceServer } from '../piece/server.ts';
-import { handoverSettled, restart, restartable, stateDir, type Running } from '../../services/index.ts';
+import {
+  envOf,
+  handoverSettled,
+  restart,
+  restartable,
+  stateDir,
+  type Running,
+} from '../../services/index.ts';
 import { applyWorld } from '../../worlds/index.ts';
 import { defaultExportOf, LiteralError } from './literal.ts';
 
@@ -145,10 +152,7 @@ async function throughDriver(s: Scenario, ctx: RunContext): Promise<Ran> {
   const svc = m.services[s.service!]!;
   const running = ctx.running.find((r) => r.name === svc.name)!;
   const cwd = svc.cwd ? path.resolve(ctx.checkout, svc.cwd) : ctx.checkout;
-  const env = running.env ?? {
-    ...fillEnv(svc.env, ctx.variables),
-    ...(svc.isolate && running.scratch && { [svc.isolate.env]: running.scratch }),
-  };
+  const env = envOf(m, running);
   const drive = async (argv: string[]): Promise<DriveResult> => {
     const ran = await sh(`${svc.drive} ${argv.map(quote).join(' ')} --json`, { cwd, env, timeoutMs: 60_000 });
     try {

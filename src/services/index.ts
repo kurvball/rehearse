@@ -3,6 +3,7 @@ export {
   bringDown,
   bringUp,
   downStartedHere,
+  envOf,
   freePort,
   handoverSettled,
   inUse,

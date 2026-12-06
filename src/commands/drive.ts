@@ -29,6 +29,7 @@ import {
   stateDir,
   bringDown,
   bringUp,
+  envOf,
   handoverSettled,
   release,
 } from '../services/index.ts';
@@ -248,10 +249,7 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
           ),
         );
       const cwd = svc.cwd ? path.resolve(driving.checkout, svc.cwd) : driving.checkout;
-      const env = running?.env ?? {
-        ...fillEnv(svc.env, {}),
-        ...(svc.isolate && running?.scratch && { [svc.isolate.env]: running.scratch }),
-      };
+      const env = running ? envOf(m, running) : fillEnv(svc.env, {});
       const ran = await sh(`${svc.drive} ${driveArgv(command).map(quote).join(' ')} --json`, {
         cwd,
         env,

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export interface Running {
@@ -14,6 +14,7 @@ export interface Running {
   standins: string[];
   up?: string;
   env?: Record<string, string>;
+  vars?: Record<string, string>;
   world?: string | null;
   daemon?: boolean;
   starting?: boolean;
@@ -39,8 +40,12 @@ export const alive = (pid: number): boolean => {
 };
 
 export function remember(manifestDir: string, r: Running): void {
+  const { env: _keptInMemoryOnly, ...onDisk } = r;
+  const file = fileOf(manifestDir, r.name, r.checkout);
+  const writing = `${file}.${process.pid}.writing`;
   mkdirSync(registryDir(manifestDir), { recursive: true });
-  writeFileSync(fileOf(manifestDir, r.name, r.checkout), `${JSON.stringify(r, null, 2)}\n`);
+  writeFileSync(writing, `${JSON.stringify(onDisk, null, 2)}\n`);
+  renameSync(writing, file);
 }
 
 export function rememberIfStillUp(manifestDir: string, r: Running): void {

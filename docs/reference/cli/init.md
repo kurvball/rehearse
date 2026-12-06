@@ -44,6 +44,7 @@ fill in stays commented, so you still see every option.
 | A `dev` (or `start`) script running Vite, Next, Astro, or a Node server that reads `PORT` | A service on a free port, with a `ready` URL; one per app in pnpm, npm and Yarn workspaces             |
 | Storybook stories in a package with Vite and React, and `.storybook/preview.*`            | `scenarios.pieces`, with `preview`                                                                     |
 | `*.flow.yaml` and reach scripts, `*.hurl`, `*.rehearse.yaml`                              | `scenarios.flows`, `scenarios.calls`, `scenarios.files`                                                |
+| A secret's name a service's code reads, or its `.env.example` names                       | `keys`, by name, and the service's `keys`                                                              |
 
 A service runs the package's own script, as `pnpm run dev --port {{port}}`, so every step of the script runs as it
 does for you. When Rehearse can't run exactly what the script runs, it writes no service and says why instead: a script
@@ -51,6 +52,13 @@ that fixes its own port, runs two commands side by side (`&`) or pipes its outpu
 `npm run` without `--`, which doesn't pass the port on. It installs with the manager `packageManager` names; when
 lockfiles disagree and nothing says which one installs, it writes no `prepare`. It writes `preview` only when every
 story package has its preview at the same path, and a flows or files glob only when every file it holds reads.
+
+A secret's name is an environment variable whose last word is `KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `PASSWD`,
+`PASS` or `CREDENTIALS`, unless a word says it's meant to be seen (`PUBLIC`, `PUBLISHABLE`): `STRIPE_SECRET_KEY` is
+one, `NEXT_PUBLIC_MAPS_KEY` and `CACHE_KEY_PREFIX` aren't. It reads names only: in the service's code, leaving out
+tests, and in its `.env.example`, `.env.sample` or `.env.template`, never in `.env` and never a value. Each key it
+writes has no `from`, so the service doesn't come up until the key is there: keep it with
+[`rehearse keys add`](#keys), or say where it is with `from: op://…` (see [keys](/reference/manifest/#keys)).
 
 What it finds and can't write, it names with the next step: an OpenAPI file (Rehearse compares calls written in Hurl,
 see [Calls](/guides/calls/)), Playwright tests (see [Flows](/guides/flows/)), a dev script it can't run as it is, a

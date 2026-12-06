@@ -1,6 +1,7 @@
 import { STARTER_BLOCKS } from '../manifest/index.ts';
 import { escapeGlob } from '../scenarios/index.ts';
 import { counted, hasControl, printable } from './finding.ts';
+import type { DetectedKey } from './keys.ts';
 import { joined } from './repository.ts';
 import type { Blocks } from './scenarios.ts';
 import type { Service } from './services.ts';
@@ -9,6 +10,7 @@ export interface Plan {
   base: { branch: string; from: string } | null;
   prepare: { command: string; from: string[] } | null;
   services: readonly Service[];
+  keys: readonly DetectedKey[];
   blocks: Blocks;
   prefix: string;
 }
@@ -86,9 +88,29 @@ function services(plan: Plan): string {
       '    port: auto',
       `    ready: ${scalar(s.ready)}`,
       ...(env.length ? ['    env:', ...env.map(([k, v]) => `      ${k}: ${scalar(v)}`)] : []),
+      ...keysGivenTo(plan, s),
     );
   }
   return `${lines.join('\n')}\n`;
+}
+
+function keysGivenTo(plan: Plan, s: Service): string[] {
+  const given = plan.keys.filter((k) => k.services.includes(s.name));
+  return given.length ? ['    keys:', ...given.map((k) => `      ${k.env}: ${scalar(k.name)}`)] : [];
+}
+
+function keys(plan: Plan): string | null {
+  if (plan.keys.length === 0) return null;
+  return [
+    '# The keys services get as they start, by name: where each comes from, never its value.',
+    '# None says where it is yet: keep each with rehearse keys add <key>, or give it from: op://vault/item/field.',
+    'keys:',
+    ...plan.keys.flatMap((k) => [
+      `  # ${k.onlyNamed ? 'Named' : 'Read'} in ${printable(k.from)}.`,
+      `  ${scalar(k.name)}:`,
+    ]),
+    '',
+  ].join('\n');
 }
 
 function scenarios(plan: Plan): string {
@@ -151,6 +173,7 @@ export function manifestText(plan: Plan): string {
     base(plan),
     prepare(plan),
     services(plan),
+    ...[keys(plan)].filter((block): block is string => block !== null),
     commented(STARTER_BLOCKS.people),
     commented(STARTER_BLOCKS.worlds),
     commented(STARTER_BLOCKS.standins),

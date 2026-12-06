@@ -56,13 +56,15 @@ scenario new: the base has never heard of them. Once they are merged, every chan
    ```
 
    It fills in the base branch, `prepare` from the lockfile, a service for each app whose dev script runs Vite, Next,
-   Astro or a Node server that reads `PORT`, and the scenarios it finds. Each block it fills in says what it was
-   detected from; the rest stay commented. `--force` replaces a manifest that is there, and plain `rehearse init`
-   writes every block commented. [`init`](/reference/cli/#detect-what-the-repository-has) lists what it looks for.
+   Astro or a Node server that reads `PORT`, the keys those apps read, by name, and the scenarios it finds. Each block
+   it fills in says what it was detected from; the rest stay commented. `--force` replaces a manifest that is there,
+   and plain `rehearse init` writes every block commented.
+   [`init`](/reference/cli/#detect-what-the-repository-has) lists what it looks for.
 
 2. **Fill in what it couldn't.** It names what it found but couldn't write, with the next step, and it never writes
-   people or worlds. Every block is optional. A component library may need only `scenarios`; an API adds `signIn`,
-   `people` and `worlds`. The shop above has no dev script for its API, so its calls wait for a service. The following
+   people or worlds. A key it wrote has no value: keep each with `rehearse keys add <key>`, or say where it is with
+   `from: op://…`, and `rehearse keys --check` says which are there. Every block is optional. A component library
+   may need only `scenarios`; an API adds `signIn`, `people` and `worlds`. The shop above has no dev script for its API, so its calls wait for a service. The following
    manifest fills in the blocks of the shop: one API, two people and one world.
 
    ```yaml title="rehearse.yaml"

@@ -1,4 +1,5 @@
 import type { Detected, Finding } from './finding.ts';
+import { keysOf } from './keys.ts';
 import { buildsOf, prepareOf } from './prepare.ts';
 import { defaultBranch, readRepository } from './repository.ts';
 import { scenariosOf } from './scenarios.ts';
@@ -15,6 +16,7 @@ export function detect(root: string): Detection {
   const repo = readRepository(root);
   const branch = defaultBranch(root);
   const found = servicesOf(repo);
+  const keys = keysOf(repo, found.services);
   const scenarios = scenariosOf(repo, found.services);
   const prepare = prepareOf(repo, buildsOf(repo, found.services, scenarios.pieceDirs));
   const findings: Finding[] = [
@@ -23,6 +25,7 @@ export function detect(root: string): Detection {
       : []),
     ...prepare.findings,
     ...found.findings,
+    ...keys.findings,
     ...scenarios.findings,
     ...(repo.git && !repo.ignored('.rehearse/runs')
       ? [
@@ -43,6 +46,7 @@ export function detect(root: string): Detection {
       base: branch,
       prepare: prepare.command === null ? null : { command: prepare.command, from: prepare.from },
       services: found.services,
+      keys: keys.keys,
       blocks: scenarios.blocks,
       prefix: repo.prefix,
     }),

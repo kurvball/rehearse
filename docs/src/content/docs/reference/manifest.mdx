@@ -119,7 +119,7 @@ rehearse.yaml:5: services.api has no field “readdy”.
 | [`budget`](#budget)             | map            | 1 set of services, 3 checkouts                             | How much may run at once on this machine.                                                                  |
 | [`repositories`](#repositories) | map            | none                                                       | Other repositories services run from, each in a fresh copy. <Since v="1.15.0" />                           |
 | [`keys`](#keys)                 | map            | none                                                       | The keys services need, and where each comes from. <Since v="1.14.0" />                                    |
-| [`inbox`](#inbox)               | `{}`           | none                                                       | Rehearse's test inbox: it keeps the mail services send, and sends none on. <Since v="unreleased" />        |
+| [`inbox`](#inbox)               | `{}`           | none                                                       | Rehearse's test inbox: it keeps the mail services send, and sends none on. <Since v="1.17.0" />            |
 
 ### prepare
 
@@ -773,7 +773,7 @@ link, a receipt) while it rehearses, and no one gets it. A service that names `{
 
 Each checkout's inbox keeps its mail in its own scratch folder while it is up, and `rehearse down` empties it.
 [`rehearse inbox`](../cli/#inbox) lists what it kept: who sent each message and to whom, its subject, its text and its
-links. <Since v="unreleased" />
+links. <Since v="1.17.0" />
 
 ## Placeholders
 

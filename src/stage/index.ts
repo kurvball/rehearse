@@ -2,6 +2,7 @@ export { runningStage, startStage, type RunningStage, type Stage } from './serve
 export {
   isStageStep,
   STAGE_START_FLAGS,
+  STARTED_FOR,
   STAGE_STEPS,
   stageDown,
   stageState,

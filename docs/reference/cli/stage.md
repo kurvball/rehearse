@@ -97,9 +97,11 @@ its `prepare` can take a while: it waits up to 10 minutes. `stage status` says w
 stops it with the services it brought up, and answers once it has. Each answers with one
 [`stage-state`](/reference/json/#stage-state) object: the `step`, whether a stage is `running` once the step is done,
 and the `stage` it started, found or stopped, with its `url`, `port`, `pid`, `since`, `base` and `head`. A second
-`stage start` is refused with code `usage`; `stop` with no stage running answers with `stage` null. A `start` that
-fails exits 1 with code `stage` and the end of the stage's log, `.rehearse/logs/stage.log`; interrupting it, as
-cancelling the MCP call does, stops the stage it was starting. [`open`](#open) starts a stage the same way.
+`stage start` is refused with code `usage`, and so is one asked while another is still starting; `stop` with no stage
+running answers with `stage` null, and stops a stage that is still starting. A `start` that fails exits 1 with code
+`stage` and the end of the stage's log, `.rehearse/logs/stage.log`, or “The stage was stopped before it started.”
+Interrupting it, as cancelling the MCP call does, stops the stage it was starting, and so does ending the program that
+asked: a stage still starting stops once what started it is gone. [`open`](#open) starts a stage the same way.
 
 ```text title="Terminal"
 $ rehearse stage start --base main
@@ -114,8 +116,11 @@ The stage at http://127.0.0.1:4400/ stopped.
 ```
 
 `stage stop` asks the stage over its API, with the secret the stage keeps in `.rehearse/stage.json`, so it stops the
-same way on every system, Windows included. A stage that doesn't answer, such as one an earlier version started, gets
-`SIGTERM`, then `SIGKILL` after 2 minutes.
+same way on every system, Windows included. `stage status` and `stop` count a stage as running only when the process
+`stage.json` names is alive and the stage at its address answers with that pid, so a stale file never stops another
+process. A stage that answers but refuses the secret isn't stopped: `stop` exits 1 with code `stage`. One that doesn't
+answer, such as one an earlier version started, gets `SIGTERM`, then `SIGKILL` after 2 minutes. On Windows that is a
+kill at once, which leaves the services the stage started up: [`down --all`](#down) stops them.
 
 ### A static copy
 
@@ -190,4 +195,6 @@ The stage's page talks to it through a small JSON API at the same address. The A
   never from `.git`.
 - Runs, comparisons and sends happen one at a time, on one set of services.
 - `POST /api/stop` stops the stage only when its `x-rehearse-stage` header holds the secret in `.rehearse/stage.json`,
-  as `rehearse stage stop` sends it; the page itself can't stop it.
+  as `rehearse stage stop` sends it; the page itself can't stop it, and can't read `stage.json` through its files.
+- `GET /api/who` answers with the stage's pid, as `{"v":1,"pid":453912}`, so Rehearse knows the stage at an address is
+  the one `stage.json` names.

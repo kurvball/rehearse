@@ -24,7 +24,19 @@ const realFolder = (dir: string): string[] => {
 
 const inGitsOwnFolder = (inside: string): boolean => inside.split(path.sep).includes('.git');
 
-export function fileThePageMayShow(file: string, keptOrCompared: readonly string[]): string | null {
+const realOrItself = (file: string): string => {
+  try {
+    return realpathSync(file);
+  } catch {
+    return path.resolve(file);
+  }
+};
+
+export function fileThePageMayShow(
+  file: string,
+  keptOrCompared: readonly string[],
+  withheld: readonly string[] = [],
+): string | null {
   let real: string;
   try {
     real = realpathSync(file);
@@ -33,11 +45,17 @@ export function fileThePageMayShow(file: string, keptOrCompared: readonly string
   }
   const root = keptOrCompared.flatMap(realFolder).find((r) => real.startsWith(r));
   if (!root || inGitsOwnFolder(real.slice(root.length))) return null;
+  if (withheld.map(realOrItself).some((w) => real === w || real.startsWith(w + path.sep))) return null;
   return statSync(real).isFile() ? real : null;
 }
 
-export function serveFile(res: ServerResponse, wanted: string, keptOrCompared: readonly string[]): void {
-  const file = fileThePageMayShow(wanted, keptOrCompared);
+export function serveFile(
+  res: ServerResponse,
+  wanted: string,
+  keptOrCompared: readonly string[],
+  withheld: readonly string[] = [],
+): void {
+  const file = fileThePageMayShow(wanted, keptOrCompared, withheld);
   if (!file) return fail(res, 404, 'not_found', 'No such file here.');
   res.writeHead(200, {
     'content-type': TYPES[path.extname(file)] ?? 'text/plain; charset=utf-8',

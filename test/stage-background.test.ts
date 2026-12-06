@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadManifest } from '../src/manifest/index.ts';
 import { alive, runningServices } from '../src/services/index.ts';
-import { stageDown, stageState, stageUp } from '../src/stage/index.ts';
+import { STARTED_FOR, stageDown, stageState, stageUp } from '../src/stage/index.ts';
 import { cli, meets, shop } from './helpers.ts';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -16,6 +16,34 @@ const stopAsked = (url: string, headers: Record<string, string>) =>
     headers: { 'content-type': 'application/json', ...headers },
     body: '{}',
   }).then((r) => r.status);
+
+const PREPARE_TAKES_MS = 8_000;
+
+function slowToStart(dir: string) {
+  const file = path.join(dir, 'rehearse.yaml');
+  appendFileSync(file, `prepare: node -e "setTimeout(() => {}, ${PREPARE_TAKES_MS})"\n`);
+  return loadManifest(file);
+}
+
+function startingStage(dir: string): number | null {
+  try {
+    return (
+      JSON.parse(readFileSync(path.join(dir, '.rehearse', 'stage-starting.json'), 'utf8')) as {
+        stage: number | null;
+      }
+    ).stage;
+  } catch {
+    return null;
+  }
+}
+
+async function until(holds: () => boolean, ms = 30_000): Promise<void> {
+  const begun = Date.now();
+  while (!holds()) {
+    if (Date.now() - begun > ms) throw new Error(`Still waiting after ${ms} ms.`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
 
 beforeAll(() => {
   if (!existsSync(path.join(ROOT, 'dist', 'stage', 'client', 'main.js')))
@@ -88,12 +116,83 @@ describe('a stage in the background', () => {
       expect(await stopAsked(up.url, { 'x-rehearse-stage': 'a guess', origin: 'https://example.com' })).toBe(
         403,
       );
+      for (const kept of [
+        path.join(dir, '.rehearse', 'stage.json'),
+        path.join(dir, '.rehearse', 'try', 'trying.json'),
+      ]) {
+        mkdirSync(path.dirname(kept), { recursive: true });
+        if (!existsSync(kept)) writeFileSync(kept, '{"secret":"kept"}');
+        expect((await fetch(new URL(`/files?path=${encodeURIComponent(kept)}`, up.url))).status).toBe(404);
+      }
       expect((await stageState(m)).stage).toEqual(up);
     } finally {
       expect(await stageDown(m)).toEqual({ v: 1, step: 'stop', running: false, stage: up });
     }
     expect(alive(up.pid)).toBe(false);
   }, 120_000);
+
+  it('never takes another repository’s stage, or a live process that isn’t its stage, for its own', async () => {
+    const dir = shop();
+    const m = loadManifest(path.join(dir, 'rehearse.yaml'));
+    const up = (await stageUp({ manifest: m, cwd: dir })).stage!;
+    const other = shop();
+    const n = loadManifest(path.join(other, 'rehearse.yaml'));
+    try {
+      const stale = { url: up.url, port: up.port, pid: process.pid, secret: 'not its own' };
+      mkdirSync(path.join(other, '.rehearse'), { recursive: true });
+      writeFileSync(path.join(other, '.rehearse', 'stage.json'), JSON.stringify(stale));
+      expect(await stageState(n)).toEqual({ v: 1, step: 'status', running: false, stage: null });
+      expect(await stageDown(n)).toEqual({ v: 1, step: 'stop', running: false, stage: null });
+      expect(alive(up.pid)).toBe(true);
+      expect((await stageState(m)).stage).toEqual(up);
+    } finally {
+      await stageDown(m);
+    }
+  }, 120_000);
+
+  it('starts one stage at a time, and stops one that is still starting', async () => {
+    const dir = shop();
+    const m = loadManifest(path.join(dir, 'rehearse.yaml'));
+    const [first, second] = await Promise.allSettled([
+      stageUp({ manifest: m, cwd: dir }),
+      new Promise((resolve) => setTimeout(resolve, 50)).then(() => stageUp({ manifest: m, cwd: dir })),
+    ]);
+    try {
+      expect(first).toMatchObject({ status: 'fulfilled', value: { running: true } });
+      expect(second).toMatchObject({
+        status: 'rejected',
+        reason: { code: 'usage', message: expect.stringContaining('Another stage is starting') },
+      });
+    } finally {
+      await stageDown(m);
+    }
+    const slow = slowToStart(dir);
+    const starting = stageUp({ manifest: slow, cwd: dir, head: 'main' }).catch((error: unknown) => error);
+    await until(() => startingStage(dir) !== null);
+    expect(await stageDown(slow)).toEqual({ v: 1, step: 'stop', running: false, stage: null });
+    expect(await starting).toMatchObject({
+      code: 'stage',
+      message: 'The stage was stopped before it started.',
+    });
+    expect(await stageState(slow)).toMatchObject({ running: false });
+  }, 180_000);
+
+  it('doesn’t stay up when what started it is gone before it is up', async () => {
+    const dir = shop();
+    const slow = slowToStart(dir);
+    const gone = spawnSync(process.execPath, ['-e', '']).pid!;
+    const begun = Date.now();
+    const ran = spawnSync(process.execPath, [path.join(ROOT, 'src', 'cli.ts'), 'stage', '--head', 'main'], {
+      cwd: dir,
+      env: { ...process.env, [STARTED_FOR]: String(gone) },
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+    expect(ran.status).toBe(143);
+    expect(Date.now() - begun).toBeLessThan(PREPARE_TAKES_MS);
+    expect(ran.stdout).toBe('');
+    expect((await stageState(slow)).running).toBe(false);
+  }, 90_000);
 
   it('says why it didn’t start, and leaves nothing running', async () => {
     const dir = shop();

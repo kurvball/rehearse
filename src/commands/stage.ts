@@ -3,6 +3,7 @@ import type { Command, Context, Said } from './command.ts';
 import { announceFromOf, checkoutOf, GLOBAL_VALUED, manifestOf, said } from './command.ts';
 import { many, one, type Args } from '../args.ts';
 import { refsOf } from '../repositories/index.ts';
+import { alive } from '../services/index.ts';
 import { errorText, usage } from '../errors.ts';
 import {
   baseWords,
@@ -10,6 +11,7 @@ import {
   isStageStep,
   STAGE_START_FLAGS,
   STAGE_STEPS,
+  STARTED_FOR,
   stageDown,
   stageState,
   stageUp,
@@ -59,6 +61,26 @@ function stateText(r: StageState): string {
   if (!s) return 'No stage is running for this repository: rehearse stage start starts one.\n';
   const comparing = `comparing ${s.head ?? 'this checkout'} with ${s.base ?? 'the base'}`;
   return `${r.step === 'start' ? 'The stage started' : 'The stage runs'} at ${s.url} (pid ${s.pid}), ${comparing}.\nrehearse stage stop stops it.\n`;
+}
+
+const LOOKS_FOR_ITS_STARTER_EVERY_MS = 500;
+
+function whileItsStarterLives(given: string | undefined): () => void {
+  const starter = Number(given);
+  if (!Number.isInteger(starter) || starter <= 0) return () => undefined;
+  let done = false;
+  const look = () => {
+    if (done || alive(starter)) return;
+    done = true;
+    clearInterval(looking);
+    process.emit('SIGTERM', 'SIGTERM');
+  };
+  const looking = setInterval(look, LOOKS_FOR_ITS_STARTER_EVERY_MS);
+  setImmediate(look);
+  return () => {
+    done = true;
+    clearInterval(looking);
+  };
 }
 
 export async function untilInterrupted<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
@@ -150,6 +172,7 @@ Each step answers with whether a stage runs, and the stage it started, found or 
     const m = manifestOf(ctx);
     const { port, anyPort } = portOf(one(args, 'port'));
     const announce = one(args, 'announce');
+    const stopsWithItsStarter = whileItsStarterLives(ctx.env[STARTED_FOR]);
     const s = await startStage({
       manifest: m,
       repo: checkoutOf(m, null, ctx.cwd),
@@ -164,14 +187,17 @@ Each step answers with whether a stage runs, and the stage it started, found or 
       announceFrom: announceFromOf(args),
       said: many(args, 'said'),
       progress: ctx.progress,
-    });
+    }).finally(stopsWithItsStarter);
     process.stdout.write(
       ctx.json
         ? `${JSON.stringify({ v: 1, url: s.url, port: s.port, pid: process.pid })}\n`
         : `The stage is at ${s.url}\nStop it with Ctrl-C, or rehearse stage stop.\n`,
     );
     const code = await new Promise<number>((resolve) => {
+      let stopping = false;
       const stopWithTheServicesItBroughtUp = (exit: number) => () => {
+        if (stopping) return;
+        stopping = true;
         s.forget();
         void s.close().finally(() => resolve(exit));
       };

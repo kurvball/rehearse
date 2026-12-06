@@ -206,8 +206,9 @@ function commandSection(name: string, help: string, p: Part): string {
     const flagsSeen: Flag[] = [];
     const first = synopsis(command.usage.split('\n')[0]!, (flag) => command.spec.valued.includes(flag));
     const ownWords = first.words.filter((w) => w.name !== 'step');
+    const standsAlone = !first.words.some((w) => w.name === 'step');
     const own = [...command.spec.valued, ...command.spec.bare];
-    for (const f of ownWords.length ? first.flags.filter((f) => own.includes(f.name)) : [])
+    for (const f of standsAlone ? first.flags.filter((f) => own.includes(f.name)) : [])
       if (!flagsSeen.some((s) => s.name === f.name)) flagsSeen.push(f);
     for (const verb of command.steps.verbs) {
       const line = lines.find((l) => l.trim().startsWith(`rehearse ${name} ${verb}`));
@@ -246,9 +247,9 @@ function commandSection(name: string, help: string, p: Part): string {
     for (const word of Object.keys(wordsData))
       if (!ownWords.some((w) => w.name === word))
         problem(where(p), `describes the word <${word}>, which rehearse ${name}'s usage doesn't name.`);
-    if (ownWords.length)
+    if (standsAlone)
       out.push(
-        `Without a step, it takes the words and flags below. With one, it takes one step at a time.`,
+        `Without a step, it takes the ${ownWords.length ? 'words and flags' : 'flags'} below. With one, it takes one step at a time.`,
         '',
         table(['Step', 'Takes', 'What it does'], stepRows),
         '',
@@ -272,7 +273,11 @@ function commandSection(name: string, help: string, p: Part): string {
         problem(`src/commands (${name})`, `--${flag} is in the spec but not in the usage.`);
     if (rows.length)
       out.push(
-        ownWords.length ? `It and its steps take these words and flags.` : `The steps take these flags.`,
+        ownWords.length
+          ? `It and its steps take these words and flags.`
+          : standsAlone
+            ? `It and its steps take these flags.`
+            : `The steps take these flags.`,
         '',
         table([ownWords.length ? 'Word or flag' : 'Flag', 'Type and default', 'What it does'], rows),
         '',

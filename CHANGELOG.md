@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.13.2
+
+_Released 2026-12-06._
+
+### Patch Changes
+
+- `drive fill` on a name that isn't on the page answers after 5 seconds, not 10. `drive start` and `run --keep-up` wait for a driven service's late handover before they leave it up, as `rehearse up` does. `rehearse record` hides a secret that the page rewrites as it is typed, such as a field that turns what you type into capitals, in the form the page shows as well as the form you typed.
+
 ## 1.13.1
 
 _Released 2026-12-04._

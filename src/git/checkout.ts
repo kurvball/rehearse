@@ -50,13 +50,17 @@ const NAMED_AS_A_FOLDER = /^(?:\.{1,2}(?:\/|$)|\/|~\/)/;
 
 export type Tree = { folder: string } | { repo: string; commit: string };
 
+export function folderNamed(given: string, cwd: string = process.cwd()): string | null {
+  if (!NAMED_AS_A_FOLDER.test(given)) return null;
+  const asPath = path.resolve(cwd, given.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
+  if (!existsSync(asPath) || !statSync(asPath).isDirectory())
+    throw new RehearseError('no_checkout', `There is no checkout at ${asPath}.`);
+  return topOf(asPath) ?? asPath;
+}
+
 export function locate(repo: string, given: string, cwd: string = process.cwd()): Tree {
-  if (NAMED_AS_A_FOLDER.test(given)) {
-    const asPath = path.resolve(cwd, given.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
-    if (!existsSync(asPath) || !statSync(asPath).isDirectory())
-      throw new RehearseError('no_checkout', `There is no checkout at ${asPath}.`);
-    return { folder: topOf(asPath) ?? asPath };
-  }
+  const folder = folderNamed(given, cwd);
+  if (folder !== null) return { folder };
   const commit = commitOf(repo, given);
   if (!commit)
     throw new RehearseError(
@@ -64,6 +68,29 @@ export function locate(repo: string, given: string, cwd: string = process.cwd())
       `${given} isn't a commit Rehearse can find in ${repo}.${existsSync(path.resolve(cwd, given)) ? ` To mean the folder, write ./${given}.` : ''}`,
     );
   return { repo: topOf(repo) ?? repo, commit };
+}
+
+export async function preparedOnce(
+  dir: string,
+  how: { prepare: string | null; seed: boolean; given: string },
+  progress: (line: string) => void,
+): Promise<void> {
+  const { prepare, given } = how;
+  if (!prepare || existsSync(preparedMark(dir))) return;
+  const seeded = how.seed ? seedDependencies(dir, progress) : [];
+  progress(`Preparing ${dir}: ${prepare}`);
+  let ran = await sh(prepare, { cwd: dir, timeoutMs: 30 * 60_000 });
+  if (ran.code !== 0 && seeded.length > 0) {
+    progress(`Preparing ${dir} again, without the seeded dependencies: ${prepare}`);
+    unseed(seeded);
+    ran = await sh(prepare, { cwd: dir, timeoutMs: 30 * 60_000 });
+  }
+  if (ran.code !== 0)
+    throw new RehearseError(
+      'prepare',
+      `Preparing ${given} failed (${prepare}): ${tail(ran.stderr || ran.stdout) || `exit ${ran.code}`}`,
+    );
+  writeFileSync(preparedMark(dir), `${new Date().toISOString()}\n`);
 }
 
 export async function checkoutFor(
@@ -84,22 +111,7 @@ export async function checkoutFor(
     gitOr(repo, ['worktree', 'prune']);
     git(repo, ['worktree', 'add', '--detach', dir, commit]);
   }
-  if (m.prepare && !existsSync(preparedMark(dir))) {
-    const seeded = m.seed ? seedDependencies(dir, progress) : [];
-    progress(`Preparing ${dir}: ${m.prepare}`);
-    let ran = await sh(m.prepare, { cwd: dir, timeoutMs: 30 * 60_000 });
-    if (ran.code !== 0 && seeded.length > 0) {
-      progress(`Preparing ${dir} again, without the seeded dependencies: ${m.prepare}`);
-      unseed(seeded);
-      ran = await sh(m.prepare, { cwd: dir, timeoutMs: 30 * 60_000 });
-    }
-    if (ran.code !== 0)
-      throw new RehearseError(
-        'prepare',
-        `Preparing ${given} failed (${m.prepare}): ${tail(ran.stderr || ran.stdout) || `exit ${ran.code}`}`,
-      );
-    writeFileSync(preparedMark(dir), `${new Date().toISOString()}\n`);
-  }
+  await preparedOnce(dir, { prepare: m.prepare, seed: m.seed, given }, progress);
   const now = new Date();
   utimesSync(dir, now, now);
   evict(m, repo, [dir, ...keep]);

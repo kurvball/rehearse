@@ -11,6 +11,10 @@ flags:
     added: 0.2.0
     default: the checkout
     says: The folder to bring them up in.
+  repository:
+    added: unreleased
+    default: each repository at its `base`
+    says: Brings the services from [another repository](/reference/manifest/#repositories) up at this ref or folder, as `billing=feature-x`. Once for each repository.
   world:
     added: 0.2.0
     default: '`defaults.world`, else the world marked `default`'

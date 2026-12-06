@@ -6,6 +6,7 @@ import { scrub, signIn } from '../people/index.ts';
 import { startPieceServer, type PieceServer, type PieceSpec } from '../kinds/index.ts';
 import { applyWorld, baseVars } from '../run/index.ts';
 import { bringDown, bringUp, runningServices, stateDir, type Running } from '../services/index.ts';
+import { copiesFor, rootsOf } from '../repositories/index.ts';
 import { readScenarios } from '../scenarios/index.ts';
 import {
   calm,
@@ -91,6 +92,7 @@ export async function openPage(
           world: o.world,
           real: new Set(),
           vars: baseVars(m, checkout, running),
+          roots: rootsOf(await copiesFor(m, {}, checkout, showing.progress ?? (() => undefined))),
           ...(showing.progress && { progress: showing.progress }),
         });
         started.push(mine);

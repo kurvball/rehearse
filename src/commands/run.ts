@@ -4,7 +4,8 @@ import { checkoutOf, manifestOf, parallelOf, said } from './command.ts';
 import { many, one } from '../args.ts';
 import { RehearseError, usage } from '../errors.ts';
 import { readScenarios, refOf } from '../scenarios/index.ts';
-import { runSide, keep, type Observation } from '../run/index.ts';
+import { copiesFor, refsOf } from '../repositories/index.ts';
+import { runSide, keep, withCopies, type Observation } from '../run/index.ts';
 import { infoOf, checkoutFor } from '../git/index.ts';
 import { VERSION } from '../version.ts';
 
@@ -33,8 +34,8 @@ export const run: Command = {
   name: 'run',
   summary: 'Runs one scenario on a checkout and prints what it observed.',
   usage:
-    'rehearse run <scenario> [--on <checkout|ref>] [--world <name>] [--as <person>] [--real <stand-in>]… [--keep] [--parallel <n>] [--json]',
-  spec: { valued: ['on', 'world', 'as', 'real', 'parallel'], bare: ['keep'] },
+    'rehearse run <scenario> [--on <checkout|ref>] [--repository <name=ref|folder>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--keep] [--parallel <n>] [--json]',
+  spec: { valued: ['on', 'repository', 'world', 'as', 'real', 'parallel'], bare: ['keep'] },
   async run(args, ctx) {
     const id = args.positional[0];
     if (!id) throw usage('Name the scenario to run: rehearse list shows their ids.');
@@ -43,6 +44,7 @@ export const run: Command = {
     const repo = checkoutOf(m, null, ctx.cwd);
     const on = one(args, 'on');
     const target = on ? await checkoutFor(m, repo, on, ctx.progress, [], ctx.cwd) : { path: repo, ref: null };
+    const repositories = refsOf(many(args, 'repository'), 'repository');
     const read = await readScenarios(m, target.path);
     const s =
       read.scenarios.find((x) => x.id === id) ??
@@ -56,6 +58,7 @@ export const run: Command = {
           : `There is no scenario “${id}” in ${target.path}. rehearse list shows them.`,
       );
     }
+    const copies = await copiesFor(m, repositories, target.path, ctx.progress, ctx.cwd);
     const side = await runSide(m, target.path, [s], {
       world: one(args, 'world'),
       as: one(args, 'as'),
@@ -64,6 +67,7 @@ export const run: Command = {
       progress: ctx.progress,
       ref: target.ref,
       parallel,
+      copies,
     });
     let o = side.observations.get(s.id);
     if (!o) {
@@ -72,7 +76,7 @@ export const run: Command = {
         v: 1,
         ok: false,
         scenario: refOf(s),
-        checkout: infoOf(m, target.path, target.ref),
+        checkout: withCopies(infoOf(m, target.path, target.ref), copies),
         world: one(args, 'world') ?? s.world,
         person: one(args, 'as') ?? s.person,
         standins: [],

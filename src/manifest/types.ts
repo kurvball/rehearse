@@ -21,6 +21,20 @@ export interface RawManifest {
   affected?: { graph?: string; inert?: string[] };
   budget?: { services?: number; checkouts?: number };
   keys?: Record<string, RawKey>;
+  repositories?: Record<string, RawRepository>;
+}
+
+export interface RawRepository {
+  from: string;
+  base?: string;
+  prepare?: string;
+}
+
+export interface Repository {
+  name: string;
+  from: string;
+  base: string | null;
+  prepare: string | null;
 }
 
 export type RawKey = string | null | { from?: string; find?: string };
@@ -48,6 +62,7 @@ export interface RawService {
   isolate?: { env: string };
   drive?: string;
   keys?: Record<string, string>;
+  repository?: string;
 }
 
 export type Ready = { http: string } | { command: string } | { log: string } | null;
@@ -66,6 +81,7 @@ export interface Service {
   isolate: { env: string } | null;
   drive: string | null;
   keys: Record<string, string>;
+  repository: string | null;
 }
 
 export type Real = 'local' | 'stand-in' | 'real';
@@ -207,5 +223,6 @@ export interface Manifest {
   affected: { graph: string | null; inert: string[] };
   budget: { services: number; checkouts: number };
   keys: Record<string, Key>;
+  repositories: Record<string, Repository>;
   lineOf(at: readonly string[], key?: string): number | undefined;
 }

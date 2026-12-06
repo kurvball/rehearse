@@ -28,7 +28,7 @@ const ONLY_FOR_A_GATE: readonly string[] = ['gate', 'preview'];
 
 const ONLY_WITH_A_DRAFT = {
   bare: ['affected', 'fresh'],
-  valued: ['world', 'as', 'real', 'parallel'],
+  valued: ['base-repository', 'head-repository', 'world', 'as', 'real', 'parallel'],
 } as const;
 
 function formatOf(args: Args): Format {
@@ -86,7 +86,7 @@ export const announce: Command = {
   name: 'announce',
   summary:
     'Prints what the change announces, or, with --draft, proposes an announcement for each scenario that changed without saying so.',
-  usage: `rehearse announce [<scenario>…] [--draft] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--announce <file>] [--announce-from changesets] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--parallel <n>] [--format yaml|changeset] [--json]
+  usage: `rehearse announce [<scenario>…] [--draft] [--affected] [--base <ref|checkout>] [--head <ref|checkout>] [--base-repository <name=ref|folder>]… [--head-repository <name=ref|folder>]… [--announce <file>] [--announce-from changesets] [--said <scenario>]… [--world <name>] [--as <person>] [--real <stand-in>]… [--fresh] [--parallel <n>] [--format yaml|changeset] [--json]
 
 Without --draft it reads what rehearse compare would read: the announcement file, each --said, and with
 --announce-from changesets the changesets the change adds. With --draft it compares as rehearse compare does, and

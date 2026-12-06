@@ -5,6 +5,7 @@ import path from 'node:path';
 export interface Running {
   name: string;
   checkout: string;
+  root?: string;
   pid: number;
   port: number | null;
   url: string | null;

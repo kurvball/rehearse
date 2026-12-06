@@ -138,6 +138,32 @@
       "type": "object",
       "propertyNames": { "$ref": "#/$defs/name" },
       "additionalProperties": { "$ref": "#/$defs/key" }
+    },
+    "repositories": {
+      "description": "Other repositories services run from, by name. Rehearse keeps a clone of each and runs a service in a fresh copy of the commit each side needs: its base, unless the change names another.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["from"],
+        "properties": {
+          "from": {
+            "description": "Where to clone it from: a git address (https://, ssh://, git@host:path, file://) or a folder, relative to the manifest's folder.",
+            "type": "string",
+            "minLength": 1
+          },
+          "base": {
+            "description": "The branch, tag or commit a comparison's base runs, and what runs when nothing names another. Default: the branch the repository's HEAD named when Rehearse cloned it.",
+            "type": "string",
+            "minLength": 1
+          },
+          "prepare": {
+            "description": "Run once in each fresh copy, before a service comes up in it, as the manifest's prepare is in its own.",
+            "$ref": "#/$defs/command"
+          }
+        },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false,
@@ -237,6 +263,10 @@
           "type": "object",
           "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
           "additionalProperties": { "$ref": "#/$defs/name" }
+        },
+        "repository": {
+          "description": "The repository, in the manifest's repositories, whose copy it runs in: up, cwd and {{checkout}} are that copy's. Default: the manifest's own.",
+          "$ref": "#/$defs/name"
         }
       },
       "additionalProperties": false

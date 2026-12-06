@@ -11,8 +11,10 @@ import {
   makeRoom,
   release,
   runningServices,
+  upFromAnotherCopy,
   type Running,
 } from '../services/index.ts';
+import { copiesFor, refsOf, rootsOf } from '../repositories/index.ts';
 import { baseVars } from '../run/index.ts';
 import { applyWorld } from '../worlds/index.ts';
 import { overlay } from '../git/index.ts';
@@ -30,8 +32,9 @@ const rowOf = (r: Running) => ({
 export const up: Command = {
   name: 'up',
   summary: 'Brings services up and leaves them running, with a world built on them.',
-  usage: 'rehearse up [<service>…] [--on <checkout>] [--world <name>] [--real <stand-in>]… [--json]',
-  spec: { valued: ['on', 'world', 'real'], bare: [] },
+  usage:
+    'rehearse up [<service>…] [--on <checkout>] [--repository <name=ref|folder>]… [--world <name>] [--real <stand-in>]… [--json]',
+  spec: { valued: ['on', 'repository', 'world', 'real'], bare: [] },
   async run(args, ctx) {
     const m = manifestOf(ctx);
     const checkout = checkoutOf(m, one(args, 'on'), ctx.cwd);
@@ -45,7 +48,14 @@ export const up: Command = {
     const world = one(args, 'world') ?? m.defaults.world;
     overlay(m, checkout);
     await makeRoom(m, checkout, ctx.progress);
+    const roots = rootsOf(
+      await copiesFor(m, refsOf(many(args, 'repository'), 'repository'), checkout, ctx.progress, ctx.cwd),
+    );
     let running = await liveServices(m, checkout);
+    for (const r of running.filter((x) => names.includes(x.name))) {
+      const another = upFromAnotherCopy(m, r, roots);
+      if (another) throw new RehearseError('service', another);
+    }
     const fresh = names.filter((n) => !running.some((r) => r.name === n));
     if (world && fresh.length) await applyWorld(m, world, 'before', checkout, baseVars(m, checkout, running));
     for (const n of fresh) {
@@ -53,6 +63,7 @@ export const up: Command = {
         world,
         real: new Set(many(args, 'real')),
         vars: baseVars(m, checkout, running),
+        roots,
         progress: ctx.progress,
       });
       running = [...running, r];

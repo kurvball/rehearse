@@ -46,6 +46,7 @@
 | [Mcp](areas/src--mcp.md) `src/mcp` | area | @daguenette | 0 |
 | [People](areas/src--people.md) `src/people` | area | @daguenette | 0 |
 | [Record](areas/src--record.md) `src/record` | area | @daguenette | 0 |
+| [Repositories](areas/src--repositories.md) `src/repositories` | area | @daguenette | 0 |
 | [Run](areas/src--run.md) `src/run` | area | @daguenette | 0 |
 | [Scenarios](areas/src--scenarios.md) `src/scenarios` | area | @daguenette | 0 |
 | [Services](areas/src--services.md) `src/services` | area | @daguenette | 0 |

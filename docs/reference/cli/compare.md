@@ -19,6 +19,14 @@ flags:
     added: 0.2.0
     default: this checkout as it is now, uncommitted changes included
     says: The head.
+  base-repository:
+    added: unreleased
+    default: each repository at its `base`
+    says: The base of [another repository](/reference/manifest/#repositories), as `billing=v2.3.0`. Once for each repository.
+  head-repository:
+    added: unreleased
+    default: each repository at its `base`
+    says: The head of another repository, as `billing=feature-x`, a ref or a folder. Once for each repository.
   announce:
     added: 0.2.0
     default: '`.rehearse/announce.yaml` beside `rehearse.yaml`, when it is there'

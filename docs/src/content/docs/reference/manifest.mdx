@@ -28,6 +28,10 @@ services:
     ready: { command: pnpm drive snapshot --json }
     down: pnpm drive stop
     drive: pnpm drive
+  billing:
+    repository: billing
+    up: pnpm serve --port {{port}}
+    port: auto
 signIn:
   command: node scripts/people.mjs --api {{api_url}}
   service: api
@@ -66,6 +70,10 @@ setAside:
   keys: ['^requestId$']
   keep: ['$.expiresAt']
 budget: { services: 1, checkouts: 3 }
+repositories:
+  billing:
+    from: git@github.com:acme/billing-api.git
+    prepare: pnpm install --frozen-lockfile --offline
 keys:
   payments: op://Acme/Payments/test secret key
   carrier: { find: "The carrier's developer page, under Sandbox keys" }
@@ -91,25 +99,26 @@ rehearse.yaml:5: services.api has no field “readdy”.
 
 ## Top level
 
-| Field                     | Type           | Default                                                    | What it is                                                                                                 |
-| ------------------------- | -------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `version`                 | `1`            | none                                                       | The manifest's version. Only 1 exists.                                                                     |
-| `base`                    | string         | `main`                                                     | The branch production runs. `compare` and `stage` use it as the base.                                      |
-| `checkout`                | path           | the git repository holding this file                       | The checkout to run in when none is given, relative to this file. For a manifest kept outside the product. |
-| `prepare`                 | command        | none                                                       | Runs once in each fresh base checkout, before anything else: install, build.                               |
-| `seed`                    | boolean        | `true`                                                     | Seeds a new base checkout's `node_modules` from one prepared with the same lockfile. See below.            |
-| `overlay`                 | list           | none                                                       | Files copied into each checkout before a run.                                                              |
-| [`services`](#services)   | map            | none                                                       | What can come up.                                                                                          |
-| [`signIn`](#signin)       | command or map | none                                                       | Prints the people you can sign in as, with their tokens.                                                   |
-| [`people`](#people)       | map            | none                                                       | Who you can sign in as.                                                                                    |
-| [`worlds`](#worlds)       | map            | none                                                       | Named starting states.                                                                                     |
-| [`standins`](#standins)   | map            | none                                                       | Fakes for what can't run locally.                                                                          |
-| [`scenarios`](#scenarios) | map            | none                                                       | Where the scenarios are, by kind.                                                                          |
-| [`defaults`](#defaults)   | map            | see below                                                  | What a scenario runs with when it says nothing.                                                            |
-| [`setAside`](#setaside)   | map            | none                                                       | More to set aside before comparing, and what never to.                                                     |
-| [`affected`](#affected)   | map            | [Ashlar](https://github.com/kurvball/ashlar), when present | How `list --affected` finds what a change reaches.                                                         |
-| [`budget`](#budget)       | map            | 1 set of services, 3 checkouts                             | How much may run at once on this machine.                                                                  |
-| [`keys`](#keys)           | map            | none                                                       | The keys services need, and where each comes from. <Since v="1.14.0" />                                    |
+| Field                           | Type           | Default                                                    | What it is                                                                                                 |
+| ------------------------------- | -------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `version`                       | `1`            | none                                                       | The manifest's version. Only 1 exists.                                                                     |
+| `base`                          | string         | `main`                                                     | The branch production runs. `compare` and `stage` use it as the base.                                      |
+| `checkout`                      | path           | the git repository holding this file                       | The checkout to run in when none is given, relative to this file. For a manifest kept outside the product. |
+| `prepare`                       | command        | none                                                       | Runs once in each fresh base checkout, before anything else: install, build.                               |
+| `seed`                          | boolean        | `true`                                                     | Seeds a new base checkout's `node_modules` from one prepared with the same lockfile. See below.            |
+| `overlay`                       | list           | none                                                       | Files copied into each checkout before a run.                                                              |
+| [`services`](#services)         | map            | none                                                       | What can come up.                                                                                          |
+| [`signIn`](#signin)             | command or map | none                                                       | Prints the people you can sign in as, with their tokens.                                                   |
+| [`people`](#people)             | map            | none                                                       | Who you can sign in as.                                                                                    |
+| [`worlds`](#worlds)             | map            | none                                                       | Named starting states.                                                                                     |
+| [`standins`](#standins)         | map            | none                                                       | Fakes for what can't run locally.                                                                          |
+| [`scenarios`](#scenarios)       | map            | none                                                       | Where the scenarios are, by kind.                                                                          |
+| [`defaults`](#defaults)         | map            | see below                                                  | What a scenario runs with when it says nothing.                                                            |
+| [`setAside`](#setaside)         | map            | none                                                       | More to set aside before comparing, and what never to.                                                     |
+| [`affected`](#affected)         | map            | [Ashlar](https://github.com/kurvball/ashlar), when present | How `list --affected` finds what a change reaches.                                                         |
+| [`budget`](#budget)             | map            | 1 set of services, 3 checkouts                             | How much may run at once on this machine.                                                                  |
+| [`repositories`](#repositories) | map            | none                                                       | Other repositories services run from, each in a fresh copy. <Since v="unreleased" />                       |
+| [`keys`](#keys)                 | map            | none                                                       | The keys services need, and where each comes from. <Since v="1.14.0" />                                    |
 
 ### prepare
 
@@ -170,20 +179,21 @@ services:
 
 A service is what can come up: a server, an app, a daemon. Its name matches `[A-Za-z_][A-Za-z0-9_-]*`.
 
-| Field      | Type                                             | Default                                        | What it does                                                                                 |
-| ---------- | ------------------------------------------------ | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `describe` | string                                           | none                                           | One line about it.                                                                           |
-| `up`       | command, required                                |                                                | Brings it up. It may keep running, or start a daemon and exit 0.                             |
-| `cwd`      | path                                             | the checkout                                   | Where `up`, `ready`, `down` and `drive` run, relative to the checkout.                       |
-| `port`     | 1–65535, or `auto`                               | none                                           | The port it listens on. `auto` picks a free one on 127.0.0.1.                                |
-| `url`      | string                                           | `http://127.0.0.1:{{port}}` when it has a port | Where it answers.                                                                            |
-| `ready`    | URL, command, or one of `http`, `command`, `log` | see below                                      | How Rehearse knows it is ready.                                                              |
-| `timeout`  | seconds                                          | 60                                             | How long to wait until it is ready.                                                          |
-| `down`     | command                                          | end its process group                          | Stops it.                                                                                    |
-| `env`      | map of strings, numbers, booleans                | none                                           | Environment variables it gets. Values take placeholders.                                     |
-| `isolate`  | `{ env: NAME }`                                  | none                                           | Gives each copy its own scratch folder, in the variable `NAME`, so base and head keep apart. |
-| `drive`    | command                                          | none                                           | The service's own driver, for flows and `rehearse drive`.                                    |
-| `keys`     | map of variable names to [keys](#keys)           | none                                           | The keys its `up` gets as it starts. <Since v="1.14.0" />                                    |
+| Field        | Type                                             | Default                                        | What it does                                                                                                                            |
+| ------------ | ------------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `describe`   | string                                           | none                                           | One line about it.                                                                                                                      |
+| `up`         | command, required                                |                                                | Brings it up. It may keep running, or start a daemon and exit 0.                                                                        |
+| `cwd`        | path                                             | the checkout                                   | Where `up`, `ready`, `down` and `drive` run, relative to the checkout.                                                                  |
+| `port`       | 1–65535, or `auto`                               | none                                           | The port it listens on. `auto` picks a free one on 127.0.0.1.                                                                           |
+| `url`        | string                                           | `http://127.0.0.1:{{port}}` when it has a port | Where it answers.                                                                                                                       |
+| `ready`      | URL, command, or one of `http`, `command`, `log` | see below                                      | How Rehearse knows it is ready.                                                                                                         |
+| `timeout`    | seconds                                          | 60                                             | How long to wait until it is ready.                                                                                                     |
+| `down`       | command                                          | end its process group                          | Stops it.                                                                                                                               |
+| `env`        | map of strings, numbers, booleans                | none                                           | Environment variables it gets. Values take placeholders.                                                                                |
+| `isolate`    | `{ env: NAME }`                                  | none                                           | Gives each copy its own scratch folder, in the variable `NAME`, so base and head keep apart.                                            |
+| `drive`      | command                                          | none                                           | The service's own driver, for flows and `rehearse drive`.                                                                               |
+| `keys`       | map of variable names to [keys](#keys)           | none                                           | The keys its `up` gets as it starts. <Since v="1.14.0" />                                                                               |
+| `repository` | name                                             | the manifest's own                             | The [repository](#repositories) it runs from, in a fresh copy: `up`, `cwd` and `{{checkout}}` are that copy's. <Since v="unreleased" /> |
 
 ### ready
 
@@ -621,6 +631,64 @@ budget: { services: 1, checkouts: 3 }
 With `services` of 2 or more, `rehearse compare --parallel 2` runs the base and the head at once, one set of services
 each.
 
+## repositories
+
+<Since v="unreleased" />
+
+The following example runs the billing API from its own repository, beside a web app in this one.
+
+```yaml title="rehearse.yaml"
+repositories:
+  billing:
+    from: git@github.com:acme/billing-api.git
+    prepare: pnpm install --frozen-lockfile --offline
+services:
+  billing:
+    repository: billing
+    up: pnpm serve --port {{port}}
+    port: auto
+  web:
+    up: pnpm --filter web dev --port {{port}}
+    port: auto
+    env: { BILLING_URL: '{{billing_url}}' }
+```
+
+A product whose services live in several repositories names each other repository here, and each service says which
+one it runs from. A service with no `repository` runs from the manifest's own checkout. Scenarios always come from the
+manifest's own checkout. A repository's name matches `[A-Za-z_][A-Za-z0-9_-]*`.
+
+| Field     | Type             | Default                                                        | What it is                                                                                                                   |
+| --------- | ---------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `from`    | string, required |                                                                | Where to clone it from: a git address (`https://`, `ssh://`, `git@host:path`, `file://`) or a folder, relative to this file. |
+| `base`    | string           | the branch the repository's HEAD named when Rehearse cloned it | The branch, tag or commit it runs at when nothing names another.                                                             |
+| `prepare` | command          | none                                                           | Runs once in each fresh copy, before a service comes up in it: install, build.                                               |
+
+Rehearse keeps a bare clone of each in `.rehearse/repositories/<name>.git`. Each time a command brings services up, it
+fetches every clone; when it can't, it says so and uses what it fetched before. When `from` changes, the clone fetches
+from the new address. It runs a service in a fresh copy of the commit it needs, under `.rehearse/repositories/<name>/`,
+never in a folder you work in, and prepares each copy once. The base and the head get copies of their own, so a
+comparison can run both sides at once. [`rehearse clean`](../cli/#clean) removes the copies beyond twice
+`budget.checkouts`, and `--all` removes every copy no service runs in.
+
+Each repository runs at its `base`, on both sides of a comparison and in every run, unless a flag names it with its
+name, `=` and a ref or folder:
+
+| Command                                                           | Flag                                                                      |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `rehearse run`, `rehearse up`                                     | `--repository billing=feature-x`                                          |
+| `rehearse compare`, `rehearse stage`, `rehearse announce --draft` | `--head-repository billing=feature-x`, `--base-repository billing=v2.3.0` |
+
+Give a flag once for each repository it names. A ref is a branch, tag or commit of that repository. A folder starts
+with `./`, `../`, `/` or `~/`, and is used as it is, uncommitted changes included.
+
+In what Rehearse prints and keeps, a copy's folder reads `{{<repository>_checkout}}`, as the checkout's reads
+`{{checkout}}`. An observation's `checkout.repositories` gives each copy's folder, the ref it was asked for, its commit,
+and whether its tracked files held changes. The baseline cache keys an observation by every copy's commit too, and never keeps one
+whose copy held changes.
+
+A service is up from one copy at a time. A run that needs it from another copy refuses, and says to stop it with
+`rehearse down <service>`.
+
 ## keys
 
 <Since v="1.14.0" />
@@ -683,20 +751,20 @@ them out of what it prints as well.
 Commands and values in the manifest take placeholders in double braces. A placeholder with no value stays as written,
 for the command to see.
 
-| Placeholder                           | Value                                                                                    | Where                                                                    |
-| ------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `{{port}}`                            | The service's port.                                                                      | A service's `up`, `url`, `ready`, `down`, `env`; its stand-ins' `env`.   |
-| `{{url}}`                             | In a service's own fields: its URL. Elsewhere: the default service's URL, when it is up. | Everywhere below, but not in a world's `before`.                         |
-| `{{checkout}}`                        | The checkout's folder.                                                                   | Services, worlds, `signIn`, `token.command`, calls, file scenarios.      |
-| `{{manifest}}`                        | The folder that holds `rehearse.yaml`.                                                   | The same.                                                                |
-| `{{scratch}}`                         | The service's scratch folder.                                                            | A service's fields; its stand-ins' `env`.                                |
-| `{{world}}`                           | The world being built, or run from.                                                      | Services, worlds, `signIn` during a run, calls, file scenarios.          |
-| `{{person}}`                          | The person a scenario runs as.                                                           | A person's `browser` entry; file scenarios.                              |
-| `{{<service>_url}}`                   | That service's URL, once it is up in the checkout.                                       | Services that come up after it; worlds, `signIn`, calls, file scenarios. |
-| `{{<service>_port}}`                  | That service's port, once it is up.                                                      | The same.                                                                |
-| `{{token}}`                           | The person's token.                                                                      | A person's `browser` entry; a flow step's `with`; file scenarios.        |
-| `{{input}}`, `{{output}}`, `{{here}}` | A file scenario's input file, output folder, and own folder.                             | [File scenarios](../scenario-files/#files).                              |
-| `{{api}}`, `{{<person>}}`             | The calls service's URL; a person's token.                                               | [Calls](../scenario-files/#calls).                                       |
+| Placeholder                           | Value                                                                                     | Where                                                                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `{{port}}`                            | The service's port.                                                                       | A service's `up`, `url`, `ready`, `down`, `env`; its stand-ins' `env`.   |
+| `{{url}}`                             | In a service's own fields: its URL. Elsewhere: the default service's URL, when it is up.  | Everywhere below, but not in a world's `before`.                         |
+| `{{checkout}}`                        | The checkout's folder; in a service from [another repository](#repositories), its copy's. | Services, worlds, `signIn`, `token.command`, calls, file scenarios.      |
+| `{{manifest}}`                        | The folder that holds `rehearse.yaml`.                                                    | The same.                                                                |
+| `{{scratch}}`                         | The service's scratch folder.                                                             | A service's fields; its stand-ins' `env`.                                |
+| `{{world}}`                           | The world being built, or run from.                                                       | Services, worlds, `signIn` during a run, calls, file scenarios.          |
+| `{{person}}`                          | The person a scenario runs as.                                                            | A person's `browser` entry; file scenarios.                              |
+| `{{<service>_url}}`                   | That service's URL, once it is up in the checkout.                                        | Services that come up after it; worlds, `signIn`, calls, file scenarios. |
+| `{{<service>_port}}`                  | That service's port, once it is up.                                                       | The same.                                                                |
+| `{{token}}`                           | The person's token.                                                                       | A person's `browser` entry; a flow step's `with`; file scenarios.        |
+| `{{input}}`, `{{output}}`, `{{here}}` | A file scenario's input file, output folder, and own folder.                              | [File scenarios](../scenario-files/#files).                              |
+| `{{api}}`, `{{<person>}}`             | The calls service's URL; a person's token.                                                | [Calls](../scenario-files/#calls).                                       |
 
 `prepare`, `overlay` and `drive` take no placeholders.
 

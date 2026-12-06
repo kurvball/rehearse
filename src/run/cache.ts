@@ -6,7 +6,7 @@ import { hashOf, type Manifest } from '../manifest/index.ts';
 import type { Scenario } from '../scenarios/index.ts';
 import { stateDir } from '../services/index.ts';
 import { chainOf } from '../worlds/index.ts';
-import type { Observation } from './observation.ts';
+import { dirtyAnywhere, type Observation } from './observation.ts';
 
 export function hashOfContents(at: string): string {
   const hash = createHash('sha256');
@@ -76,6 +76,7 @@ export async function groupsOf(
 export interface KeyParts {
   group?: string | null;
   commit: string;
+  copies?: Readonly<Record<string, string>> | undefined;
   scenario: Scenario;
   world: string | null;
   person: string | null;
@@ -88,6 +89,7 @@ export function cacheKeyOf(p: KeyParts): string {
   const services = p.runner.services(p.scenario, p.manifest);
   return hashOf({
     commit: p.commit,
+    ...(p.copies && { copies: p.copies }),
     id: p.scenario.id,
     definition: p.scenario.definition,
     context: p.scenario.context ?? null,
@@ -117,7 +119,7 @@ const didntAnswer = (o: Observation): boolean =>
   o.failures.some((f) => typeof f.got === 'string' && /^It didn’t answer|timed out/.test(f.got));
 
 export function keep(m: Manifest, o: Observation): boolean {
-  if (!o.cacheKey || !o.checkout.commit || o.checkout.dirty || o.broke) return false;
+  if (!o.cacheKey || !o.checkout.commit || dirtyAnywhere(o.checkout) || o.broke) return false;
   if (didntAnswer(o)) return false;
   const file = fileOf(m, o.checkout.commit, o.cacheKey);
   mkdirSync(path.dirname(file), { recursive: true });

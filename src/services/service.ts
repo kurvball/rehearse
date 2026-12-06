@@ -108,7 +108,24 @@ export interface UpOptions {
   world: string | null;
   real: ReadonlySet<string>;
   vars: Record<string, string>;
+  roots?: Readonly<Record<string, string>>;
   progress?: (line: string) => void;
+}
+
+export const rootOf = (r: Running): string => r.root ?? r.checkout;
+
+export const cwdOf = (s: Service | undefined, r: Running): string =>
+  s?.cwd ? path.resolve(rootOf(r), s.cwd) : rootOf(r);
+
+export function upFromAnotherCopy(
+  m: Manifest,
+  r: Running,
+  roots: Readonly<Record<string, string>>,
+): string | null {
+  const repository = m.services[r.name]?.repository;
+  const wanted = repository ? roots[repository] : undefined;
+  if (!wanted || path.resolve(rootOf(r)) === path.resolve(wanted)) return null;
+  return `${r.name} is already up from ${rootOf(r)}, and this needs it from ${wanted}: stop it with \`rehearse down ${r.name}\`.`;
 }
 
 const logDir = (m: Manifest) => path.join(stateDir(m.dir), 'logs');
@@ -169,14 +186,7 @@ export async function liveServices(m: Manifest, checkout: string | null = null):
     }
     const s = m.services[r.name];
     const answers = s?.ready
-      ? await readyNow(
-          s.ready,
-          varsOf(m, r),
-          envOf(m, r),
-          s.cwd ? path.resolve(r.checkout, s.cwd) : r.checkout,
-          '',
-          r.port,
-        )
+      ? await readyNow(s.ready, varsOf(m, r), envOf(m, r), cwdOf(s, r), '', r.port)
       : r.port !== null
         ? await portTaken(r.port)
         : false;
@@ -206,7 +216,7 @@ export async function handoverSettled(r: Running): Promise<void> {
 function varsOf(m: Manifest, r: Running): Record<string, string> {
   return (
     r.vars ?? {
-      checkout: r.checkout,
+      checkout: rootOf(r),
       manifest: m.dir,
       ...(r.scratch && { scratch: r.scratch }),
       ...(r.world && { world: r.world }),
@@ -260,7 +270,7 @@ export async function restart(
 ): Promise<string | null> {
   const s = m.services[r.name];
   if (!s || !restartable(r)) return null;
-  const cwd = s.cwd ? path.resolve(r.checkout, s.cwd) : r.checkout;
+  const cwd = cwdOf(s, r);
   const env = envOf(m, r);
   let keys: Record<string, string>;
   try {
@@ -307,12 +317,20 @@ export async function bringUp(
   checkout: string,
   options: UpOptions,
 ): Promise<Running> {
+  const root = s.repository === null ? checkout : options.roots?.[s.repository];
+  if (root === undefined)
+    throw new RehearseError(
+      'service',
+      `${s.name} runs in the repository ${s.repository}, and Rehearse has no copy of it for ${checkout}.`,
+    );
   const upThere = () =>
     runningServices(m.dir).find(
       (r) => r.name === s.name && path.resolve(r.checkout) === path.resolve(checkout),
     );
   const already = upThere();
   if (already) {
+    const another = upFromAnotherCopy(m, already, options.roots ?? {});
+    if (another) throw new RehearseError('service', another);
     await knowKeys(m, s);
     if (alive(already.pid) || !s.ready) return already;
     if (
@@ -323,7 +341,7 @@ export async function bringUp(
           ...(already.port !== null && { port: String(already.port) }),
         },
         envOf(m, already),
-        s.cwd ? path.resolve(checkout, s.cwd) : checkout,
+        cwdOf(s, already),
         '',
         already.port,
       )
@@ -345,13 +363,13 @@ export async function bringUp(
       );
   }
   const standins = standinsFor(m, s.name, options.real);
-  const cwd = s.cwd ? path.resolve(checkout, s.cwd) : checkout;
+  const cwd = s.cwd ? path.resolve(root, s.cwd) : root;
   if (!existsSync(cwd)) throw new RehearseError('service', `${s.name} runs in ${cwd}, which isn't there.`);
   mkdirSync(path.join(stateDir(m.dir), 'scratch'), { recursive: true });
   const scratch = mkdtempSync(path.join(stateDir(m.dir), 'scratch', `${s.name}-${checkoutKey(checkout)}-`));
   const vars: Record<string, string> = {
     ...options.vars,
-    checkout,
+    checkout: root,
     manifest: m.dir,
     scratch,
     ...(options.world !== null && { world: options.world }),
@@ -368,7 +386,7 @@ export async function bringUp(
   const log = logOf(m, s.name, checkout);
   const out = openSync(log, 'w');
   const command = fill(s.up, vars);
-  options.progress?.(`Bringing ${s.name} up in ${checkout}: ${command}`);
+  options.progress?.(`Bringing ${s.name} up in ${root}: ${command}`);
   const child = spawn('/bin/sh', ['-c', command], {
     cwd,
     env: { ...process.env, ...env, ...keys },
@@ -390,6 +408,7 @@ export async function bringUp(
   const running: Running = {
     name: s.name,
     checkout,
+    ...(s.repository !== null && { root }),
     pid,
     port,
     url,
@@ -445,7 +464,7 @@ export async function bringUp(
 export async function bringDown(m: Manifest, r: Running, progress?: (line: string) => void): Promise<void> {
   if (r.down) {
     const s = m.services[r.name];
-    const cwd = s?.cwd ? path.resolve(r.checkout, s.cwd) : r.checkout;
+    const cwd = cwdOf(s, r);
     await sh(r.down, {
       cwd,
       timeoutMs: 30_000,

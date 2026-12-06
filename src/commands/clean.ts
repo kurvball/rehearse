@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Command } from './command.ts';
 import { checkoutOf, manifestOf, said } from './command.ts';
 import { evict } from '../git/index.ts';
+import { evictCopies } from '../repositories/index.ts';
 import { stateDir } from '../services/index.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -17,9 +18,11 @@ export const clean: Command = {
     const m = manifestOf(ctx);
     const repo = checkoutOf(m, null, ctx.cwd);
     const all = args.flags.has('all');
-    const removed: string[] = all
-      ? evict({ ...m, budget: { ...m.budget, checkouts: 0 } }, repo)
-      : evict(m, repo);
+    const budgeted = all ? { ...m, budget: { ...m.budget, checkouts: 0 } } : m;
+    const removed: string[] = [
+      ...evict(budgeted, repo),
+      ...Object.keys(m.repositories).flatMap((name) => evictCopies(budgeted, name)),
+    ];
     for (const folder of ['runs', 'compare', 'pieces', ...(all ? ['cache'] : [])]) {
       const dir = path.join(stateDir(m.dir), folder);
       if (!existsSync(dir)) continue;

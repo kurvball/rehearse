@@ -19,12 +19,20 @@ export async function servicesOut(m: Manifest) {
       isolate: s.isolate,
       drive: s.drive,
       keys: s.keys,
+      repository: s.repository,
       standins: Object.values(m.standins)
         .filter((x) => x.services === null || x.services.includes(s.name))
         .map((x) => x.name),
       running: running
         .filter((r) => r.name === s.name)
-        .map((r) => ({ checkout: r.checkout, url: r.url, port: r.port, pid: r.pid, since: r.since })),
+        .map((r) => ({
+          checkout: r.checkout,
+          ...(r.root !== undefined && { root: r.root }),
+          url: r.url,
+          port: r.port,
+          pid: r.pid,
+          since: r.since,
+        })),
     })),
   };
 }

@@ -14,6 +14,14 @@ flags:
     added: 0.4.0
     default: 4400, or a free port when 4400 is taken
     says: The port, from 1 to 65535. A port given that is taken is refused.
+  base-repository:
+    added: unreleased
+    default: each repository at its `base`
+    says: The base of [another repository](/reference/manifest/#repositories), as `billing=v2.3.0`. Once for each repository.
+  head-repository:
+    added: unreleased
+    default: each repository at its `base`
+    says: The head of another repository, as `billing=feature-x`, a ref or a folder. Once for each repository.
   announce:
     added: 1.3.0
     default: '`.rehearse/announce.yaml` beside `rehearse.yaml`, when it is there'

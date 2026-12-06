@@ -14,6 +14,7 @@ import {
 import { knowKeys, withoutKeysDeep } from '../keys/index.ts';
 import { fill, type Kind, type Manifest } from '../manifest/index.ts';
 import { signIn } from '../people/index.ts';
+import { rootsOf, type Copies } from '../repositories/index.ts';
 import {
   stateDir,
   bringDown,
@@ -24,6 +25,7 @@ import {
   makeRoom,
   release,
   standinsFor,
+  upFromAnotherCopy,
   type Running,
 } from '../services/index.ts';
 import { VERSION } from '../version.ts';
@@ -31,7 +33,7 @@ import { applyWorld, chainOf } from '../worlds/index.ts';
 
 export { applyWorld };
 import { cacheKeyOf, groupsOf } from './cache.ts';
-import type { CheckoutInfo, Observation } from './observation.ts';
+import { commitsOf, dirtyAnywhere, withCopies, type CheckoutInfo, type Observation } from './observation.ts';
 import { inTurn, slotsFor, unitsOf, type Slots, type Unit } from './parallel.ts';
 import { baseVars } from './vars.ts';
 
@@ -44,6 +46,7 @@ export interface SessionOptions {
   ref: string | null;
   groups?: ReadonlyMap<string, string>;
   parallel?: number;
+  copies?: Copies;
 }
 
 export interface NotRun {
@@ -180,18 +183,20 @@ function undeclaredIn(m: Manifest, needed: ReadonlySet<string>): { step: string;
     : null;
 }
 
-function upInAnotherWorld(
-  checkout: string,
+function leftUpOtherwise(
+  scope: SideScope,
   world: string | null,
   leftUp: readonly Running[],
 ): { step: string; says: string } | null {
   const other = leftUp.find((r) => (r.world ?? null) !== world);
-  return other
-    ? {
-        step: 'world',
-        says: `${other.name} is already up in ${checkout} with ${other.world ? `the world ${other.world}` : 'no world Rehearse built'}, not ${world ?? 'no world'}: run with --world ${other.world ?? '…'}, or stop it with \`rehearse down\`.`,
-      }
-    : null;
+  if (other)
+    return {
+      step: 'world',
+      says: `${other.name} is already up in ${scope.checkout} with ${other.world ? `the world ${other.world}` : 'no world Rehearse built'}, not ${world ?? 'no world'}: run with --world ${other.world ?? '…'}, or stop it with \`rehearse down\`.`,
+    };
+  const roots = rootsOf(scope.o.copies);
+  const fromAnotherCopy = leftUp.map((r) => upFromAnotherCopy(scope.m, r, roots)).find(Boolean);
+  return fromAnotherCopy ? { step: 'up', says: fromAnotherCopy } : null;
 }
 
 const everyOneOf = (group: readonly Scenario[], why: { step: string; says: string }): LeftOut[] =>
@@ -224,6 +229,7 @@ async function runGroup(
         world,
         real: o.real,
         vars: vars(),
+        roots: rootsOf(o.copies),
         progress: o.progress,
       });
       started.push(r);
@@ -311,10 +317,11 @@ async function runGroup(
           rehearse: VERSION,
           runner: runner.version,
           cacheKey:
-            side.info.commit && !side.info.dirty && rehearseCanVouchForTheirState
+            side.info.commit && !dirtyAnywhere(side.info) && rehearseCanVouchForTheirState
               ? cacheKeyOf({
                   group: side.groups.get(s.id) ?? null,
                   commit: side.info.commit,
+                  copies: commitsOf(side.info),
                   scenario: s,
                   world,
                   person,
@@ -370,7 +377,7 @@ async function oneWorldAfterAnother(
     }
     const running = await liveServices(m, checkout);
     const leftUp = running.filter((r) => plan.needed.has(r.name));
-    const elsewhere = upInAnotherWorld(checkout, world, leftUp);
+    const elsewhere = leftUpOtherwise(scope, world, leftUp);
     if (elsewhere) {
       side.notRun.push(...everyOneOf(group, elsewhere).map(asNotRun));
       continue;
@@ -425,7 +432,7 @@ async function inTurns(
   for (const [world, group] of worlds) {
     const plan = await planOf(m, world, group);
     const leftUp = upAtFirst.filter((r) => plan.needed.has(r.name));
-    const refused = undeclaredIn(m, plan.needed) ?? upInAnotherWorld(checkout, world, leftUp);
+    const refused = undeclaredIn(m, plan.needed) ?? leftUpOtherwise(scope, world, leftUp);
     if (refused) {
       planned.push({ refused: everyOneOf(group, refused) });
       continue;
@@ -482,7 +489,7 @@ export function runSideSharing(
 ): Promise<SideRun> {
   return inUse(checkout, async () => {
     const side: SideRun = {
-      checkout: infoOf(m, checkout, o.ref),
+      checkout: withCopies(infoOf(m, checkout, o.ref), o.copies),
       observations: new Map(),
       broke: null,
       notRun: [],
@@ -494,7 +501,7 @@ export function runSideSharing(
       side.broke = { step: 'overlay', says: errorText(error) };
       return side;
     }
-    side.checkout = infoOf(m, checkout, o.ref);
+    side.checkout = withCopies(infoOf(m, checkout, o.ref), o.copies);
     const manifestAs = manifestFolderAsOnBothSides(m);
     const keepDir = path.join(
       stateDir(m.dir),
@@ -513,6 +520,10 @@ export function runSideSharing(
         placedIn(v, [
           [path.resolve(checkout), '{{checkout}}'],
           [path.resolve(m.dir), manifestAs],
+          ...Object.entries(o.copies ?? {}).map(([name, c]): [string, string] => [
+            path.resolve(c.path),
+            `{{${name}_checkout}}`,
+          ]),
         ]),
     };
     const worlds = new Map<string | null, Scenario[]>();

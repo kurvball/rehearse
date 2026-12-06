@@ -6,7 +6,21 @@ export interface CheckoutInfo {
   ref: string | null;
   commit: string | null;
   dirty: boolean;
+  repositories?: Record<string, CheckoutInfo>;
 }
+
+export const withCopies = (
+  info: CheckoutInfo,
+  copies: Readonly<Record<string, CheckoutInfo>> | undefined,
+): CheckoutInfo => (copies && Object.keys(copies).length ? { ...info, repositories: { ...copies } } : info);
+
+export const dirtyAnywhere = (info: CheckoutInfo): boolean =>
+  info.dirty || Object.values(info.repositories ?? {}).some((c) => c.dirty || c.commit === null);
+
+export const commitsOf = (info: CheckoutInfo): Record<string, string> | undefined =>
+  info.repositories
+    ? Object.fromEntries(Object.entries(info.repositories).map(([name, c]) => [name, c.commit ?? '']))
+    : undefined;
 
 export interface Observation {
   v: 1;

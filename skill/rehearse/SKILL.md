@@ -130,6 +130,10 @@ Read `line`, then each entry of `scenarios`:
 `byChange` groups unannounced changes by what changed. `notRun` lists scenarios that couldn't run, and `base.ok: false`
 means the base didn't come up. The command exits 0 only when nothing fails on the head and nothing changed unsaid.
 
+When the manifest has `repositories`, a service runs from a fresh copy of its own repository, at that repository's
+`base`. If your change is in one of them, name it: `rehearse compare --head-repository api=<your branch or ./folder>`,
+and `rehearse run '<id>' --repository api=<…>`. `checkout.repositories` says which commit of each ran.
+
 ## 5. Announce what you meant, before you push
 
 Announce every change you made on purpose, so a reviewer sees what you meant apart from what slipped. Before you push:

@@ -36,6 +36,7 @@ import { broken, registerRunner, type Ran, type RunContext } from '../kind.ts';
 import type { PieceSpec } from '../piece/kind.ts';
 import { startPieceServer } from '../piece/server.ts';
 import {
+  cwdOf,
   envOf,
   handoverSettled,
   restart,
@@ -151,7 +152,7 @@ async function throughDriver(s: Scenario, ctx: RunContext): Promise<Ran> {
   const m = ctx.manifest;
   const svc = m.services[s.service!]!;
   const running = ctx.running.find((r) => r.name === svc.name)!;
-  const cwd = svc.cwd ? path.resolve(ctx.checkout, svc.cwd) : ctx.checkout;
+  const cwd = cwdOf(svc, running);
   const env = envOf(m, running);
   const drive = async (argv: string[]): Promise<DriveResult> => {
     const ran = await sh(`${svc.drive} ${argv.map(quote).join(' ')} --json`, { cwd, env, timeoutMs: 60_000 });

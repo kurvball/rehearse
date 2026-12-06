@@ -30,10 +30,12 @@ import {
   stateDir,
   bringDown,
   bringUp,
+  cwdOf,
   envOf,
   handoverSettled,
   release,
 } from '../services/index.ts';
+import { copiesFor, rootsOf } from '../repositories/index.ts';
 
 const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const here = fileURLToPath(import.meta.url);
@@ -115,6 +117,7 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
             world,
             real: new Set(),
             vars: baseVars(m, checkout, running),
+            roots: rootsOf(await copiesFor(m, {}, checkout, ctx.progress, ctx.cwd)),
             progress: ctx.progress,
           });
           await handoverSettled(r);
@@ -250,7 +253,11 @@ Each answers in the drive result shape (schema/v1/drive.schema.json): 0 done, 1 
             'service',
           ),
         );
-      const cwd = svc.cwd ? path.resolve(driving.checkout, svc.cwd) : driving.checkout;
+      const cwd = running
+        ? cwdOf(svc, running)
+        : svc.cwd
+          ? path.resolve(driving.checkout, svc.cwd)
+          : driving.checkout;
       const env = running ? envOf(m, running) : fillEnv(svc.env, {});
       const ran = await sh(`${svc.drive} ${driveArgv(command).map(quote).join(' ')} --json`, {
         cwd,

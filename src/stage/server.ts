@@ -4,6 +4,7 @@ import path from 'node:path';
 import { readAnnouncement } from '../compare/index.ts';
 import { RehearseError, errorText } from '../errors.ts';
 import { checkoutFor } from '../git/index.ts';
+import { copiesFor, type Copies } from '../repositories/index.ts';
 import {
   parseHurl,
   Refusal,
@@ -40,6 +41,8 @@ export interface StageOptions {
   announceFrom?: 'changesets' | null;
   said?: readonly string[];
   progress: (line: string) => void;
+  baseRepositories?: Readonly<Record<string, string>>;
+  headRepositories?: Readonly<Record<string, string>>;
 }
 
 export interface Stage {
@@ -118,9 +121,19 @@ export async function startStage(o: StageOptions): Promise<Stage> {
   const baseCheckout = async () =>
     (base ??= await checkoutFor(m, head.path, baseRef, o.progress, [head.path], o.cwd));
   const checkoutOf = async (side: Side) => (side === 'head' ? head.path : (await baseCheckout()).path);
+  const copies = new Map<Side, Promise<Copies>>();
+  const copiesOn = (side: Side): Promise<Copies> => {
+    const known = copies.get(side);
+    if (known) return known;
+    const given = (side === 'head' ? o.headRepositories : o.baseRepositories) ?? {};
+    const resolving = checkoutOf(side).then((dir) => copiesFor(m, given, dir, o.progress, o.cwd));
+    resolving.catch(() => copies.delete(side));
+    copies.set(side, resolving);
+    return resolving;
+  };
   const scenarioOn = async (side: Side, id: string): Promise<Scenario | null> =>
     (await readScenarios(m, await checkoutOf(side))).scenarios.find((s) => s.id === id) ?? null;
-  const sending = servicesForSending(m, checkoutOf, o.progress);
+  const sending = servicesForSending(m, checkoutOf, copiesOn, o.progress);
   const pieces = new Map<string, PieceServer>();
 
   const api: Record<string, Handler> = {
@@ -130,6 +143,7 @@ export async function startStage(o: StageOptions): Promise<Stage> {
       head,
       baseRef,
       checkoutOf,
+      copiesOn,
       scenarioOn,
       runs: new Map<string, Observation>(),
       compared: lastCompared(

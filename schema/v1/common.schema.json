@@ -61,6 +61,23 @@
         }
       }
     },
+    "copy": {
+      "description": "A copy of one of the manifest's other repositories.",
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": { "description": "The copy's folder, or the folder given as it is.", "type": "string" },
+        "ref": {
+          "description": "The ref it was asked for, or null for a folder given.",
+          "type": ["string", "null"]
+        },
+        "commit": { "description": "The commit it holds.", "type": ["string", "null"] },
+        "dirty": {
+          "description": "Whether it holds uncommitted changes to tracked files. A run with one is never cached.",
+          "type": "boolean"
+        }
+      }
+    },
     "checkout": {
       "type": "object",
       "required": ["path"],
@@ -80,6 +97,11 @@
         "dirty": {
           "description": "Whether it holds uncommitted changes. A dirty checkout is never cached.",
           "type": "boolean"
+        },
+        "repositories": {
+          "description": "The copy of each of the manifest's other repositories that its services ran in, by name: its folder, the ref asked for, its commit and whether it holds changes.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/copy" }
         }
       }
     },

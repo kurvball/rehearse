@@ -1,0 +1,8 @@
+name: A live try in the background answers each step with its events, for a program
+describe: What rehearse try start, events, point and stop print with --json while a program acts as the person on the head of the web fixture's basket flow, where the head renamed a button, and the refusals of a second start and of pointing once the try has ended.
+covers: ['src/live/background.ts', 'src/live/daemon.ts', 'src/commands/try.ts']
+contract: true
+run: node scenarios/try-background.mjs test/fixtures/web {{output}}/shop > {{output}}/steps.json
+output:
+  file: steps.json
+  layout: json

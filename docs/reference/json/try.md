@@ -1,6 +1,6 @@
 ---
 added: 0.1.0
-printedBy: Each line of `.rehearse/tries.jsonl`, written by the stage
+printedBy: Each line of `.rehearse/tries.jsonl`, written by the stage and by `rehearse answer`
 fields:
   scenario: The scenario's id.
   note: What the person wrote, up to 4,000 characters.

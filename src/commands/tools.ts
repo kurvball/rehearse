@@ -1,7 +1,6 @@
 import type { Command } from './command.ts';
 import { GLOBAL_VALUED } from './command.ts';
 import { synopsis, synopsisOf, type Flag } from './synopsis.ts';
-import { STEP_FLAGS, STEP_WORDS, VERBS } from '../drive/index.ts';
 import type { Annotations, JsonSchema, Tool } from '../mcp/index.ts';
 import type { SchemaName } from '../schema.ts';
 
@@ -63,7 +62,7 @@ function flagsOf(options: readonly Option[], args: Readonly<Record<string, unkno
 }
 
 const describedAs = (command: Command, output: SchemaName) =>
-  `${command.summary} It answers with what \`rehearse ${command.name} --json\` prints: the ${output} object of schema/v1/${output}.schema.json.`;
+  `${command.summary} It answers with what \`rehearse ${command.name}${command.steps ? ' <step>' : ''} --json\` prints: the ${output} object of schema/v1/${output}.schema.json.`;
 
 export interface ToolChoices {
   output: SchemaName;
@@ -107,32 +106,35 @@ export function toolOf(command: Command, choices: ToolChoices): Tool {
 }
 
 export function stepsToolOf(command: Command, choices: ToolChoices): Tool {
+  if (!command.steps) throw new Error(`rehearse ${command.name} takes no steps.`);
+  const { verbs, flags, words } = command.steps;
   const shapes = command.usage
     .split('\n')
     .filter((line) => new RegExp(`^\\s+rehearse ${command.name} [a-z]`).test(line))
     .flatMap((line) => synopsis(line.trim().replace(/\s{2,}.*$/, ''), () => true).flags);
-  const takenBy = (pick: (verb: (typeof VERBS)[number]) => boolean) =>
-    VERBS.filter(pick)
+  const takenBy = (pick: (verb: string) => boolean) =>
+    verbs
+      .filter(pick)
       .map((v) => `\`${v}\``)
       .join(', ');
-  const options = [...new Set([...VERBS.flatMap((v) => STEP_FLAGS[v]), ...GLOBAL_VALUED])].map((name) => {
+  const options = [...new Set([...verbs.flatMap((v) => flags[v] ?? []), ...GLOBAL_VALUED])].map((name) => {
     const flag = shapes.find((f) => f.name === name) ?? fallbackOf(name);
-    const steps = takenBy((v) => STEP_FLAGS[v].includes(name));
+    const steps = takenBy((v) => (flags[v] ?? []).includes(name));
     return optionOf(flag, true, `${shownOf(flag, true)}${steps ? `, for ${steps}` : ''}`);
   });
-  const wordNames = [...new Set(VERBS.map((v) => STEP_WORDS[v]).filter((w): w is string => w !== null))];
+  const wordNames = [...new Set(verbs.map((v) => words[v] ?? null).filter((w): w is string => w !== null))];
   const positional = [
     {
       key: 'step',
       required: true,
-      schema: { enum: [...VERBS], description: `The step, as in rehearse ${command.name} <step>.` },
+      schema: { enum: [...verbs], description: `The step, as in rehearse ${command.name} <step>.` },
     },
     ...wordNames.map((word) => ({
       key: camelCase(word),
       required: false,
       schema: {
         type: 'string',
-        description: `<${word}>, for ${takenBy((v) => STEP_WORDS[v] === word)}`,
+        description: `<${word}>, for ${takenBy((v) => words[v] === word)}`,
       },
     })),
   ];
@@ -144,10 +146,10 @@ export function stepsToolOf(command: Command, choices: ToolChoices): Tool {
     annotations: choices.annotations,
     failsWhenNotOk: true,
     argvOf(args) {
-      const words = wordNames.flatMap((w) =>
+      const given = wordNames.flatMap((w) =>
         args[camelCase(w)] === undefined ? [] : [String(args[camelCase(w)])],
       );
-      return [command.name, String(args.step), ...words, ...flagsOf(options, args), '--json'];
+      return [command.name, String(args.step), ...given, ...flagsOf(options, args), '--json'];
     },
   };
 }

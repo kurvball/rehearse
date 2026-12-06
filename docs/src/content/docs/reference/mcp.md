@@ -53,8 +53,8 @@ Each tool's docs list its tools.
 
 ### Rehearse's tools
 
-[`rehearse mcp`](/reference/cli/#mcp) serves four. `stage` serves until stopped and `people` answers with tokens, so
-neither is a tool.
+[`rehearse mcp`](/reference/cli/#mcp) serves six. `stage` serves until stopped and `people` answers with tokens, so
+neither is a tool. A person's live try, which `rehearse try` holds open, is the tool `try`, one step at a time.
 
 | Tool       | Command                 | Schema                                      | Annotations                               |
 | ---------- | ----------------------- | ------------------------------------------- | ----------------------------------------- |
@@ -62,6 +62,8 @@ neither is a tool.
 | `compare`  | `rehearse compare`      | [`comparison`](/reference/json/#comparison) | `idempotentHint`; `destructiveHint` false |
 | `drive`    | `rehearse drive <step>` | [`drive`](/reference/json/#drive)           | none: each step acts on the product       |
 | `announce` | `rehearse announce`     | [`announce`](/reference/json/#announce)     | `idempotentHint`; `destructiveHint` false |
+| `answer`   | `rehearse answer`       | [`try`](/reference/json/#try)               | `destructiveHint` false                   |
+| `try`      | `rehearse try <step>`   | [`try-events`](/reference/json/#try-events) | `destructiveHint` false                   |
 
 `announce` without `draft` changes no file and starts nothing, but with `draft` it runs a comparison, and a tool's
 annotations hold for every call, so it doesn't claim `readOnlyHint`.

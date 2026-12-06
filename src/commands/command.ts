@@ -20,11 +20,18 @@ export interface Said {
   refused?: boolean;
 }
 
+export interface Steps {
+  verbs: readonly string[];
+  flags: Readonly<Record<string, readonly string[]>>;
+  words: Readonly<Record<string, string | null>>;
+}
+
 export interface Command {
   name: string;
   summary: string;
   usage: string;
   spec: ArgSpec;
+  steps?: Steps;
   ownGrammar?: boolean;
   run(args: Args, ctx: Context): Promise<Said>;
 }

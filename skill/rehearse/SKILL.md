@@ -12,7 +12,7 @@ schema is in Rehearse's `schema/v1/`. Read JSON, not the words: the words are fo
 ## Two paths, one answer
 
 When Rehearse's MCP server is there (`rehearse mcp`, often named `rehearse` in `.mcp.json`), call its tools: `list`,
-`compare`, `drive` and `announce`. When it isn't, run the command with `--json`. A tool answers with the very object
+`compare`, `drive`, `announce`, `answer` and `try`. When it isn't, run the command with `--json`. A tool answers with the very object
 the command prints, so every field below reads the same either way.
 
 A tool's arguments are the command's words and flags in camelCase. A flag that repeats, or a word that does, is a list.
@@ -218,6 +218,18 @@ rehearse open '<id>' --json      # the stage's address for it, for a PR or a mes
 rehearse stage --static <dir> --json   # the latest comparison's stage as plain files, for a PR's preview
 rehearse try '<flow>'            # base and head side by side, for a person to try; its steps tick as they go
 ```
+
+To follow a person's try from an agent, run it in the background (the `try` tool takes `step` the same way):
+
+```bash
+rehearse try start '<flow>' --json            # opens both sides for the person; answers once they're up
+rehearse try events --since 1 --wait 60 --json   # what they did since; pass next as --since, until ended
+rehearse try point head --json                # quotes the next element they click on the head
+rehearse try stop --json                      # ends it and brings down what it brought up
+```
+
+The person tries it, not you: don't click in their windows. Read `step` (a flow step ticked on a side), `off` (what
+they did that the flow doesn't have next), `pointed` (`quote`, such as `button "Save"`) and `ended`.
 
 The stage's Works and Doesn't answer as the person at it. Don't click them yourself: a person's try is their evidence.
 To give an answer as an agent, say who you are and who you answer for (the MCP tool `answer` takes the same):

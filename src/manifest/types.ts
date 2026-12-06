@@ -22,6 +22,7 @@ export interface RawManifest {
   budget?: { services?: number; checkouts?: number };
   keys?: Record<string, RawKey>;
   repositories?: Record<string, RawRepository>;
+  inbox?: Record<string, never>;
 }
 
 export interface RawRepository {
@@ -224,5 +225,6 @@ export interface Manifest {
   budget: { services: number; checkouts: number };
   keys: Record<string, Key>;
   repositories: Record<string, Repository>;
+  inbox: boolean;
   lineOf(at: readonly string[], key?: string): number | undefined;
 }

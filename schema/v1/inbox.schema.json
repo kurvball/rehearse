@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rehearse.kurvball.ca/schema/v1/inbox.schema.json",
+  "title": "Rehearse v1: rehearse inbox --json",
+  "description": "What Rehearse's test inbox kept in one checkout: the mail its services sent while it was up, oldest first.",
+  "type": "object",
+  "required": ["v", "checkout", "url", "messages"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "checkout": {
+      "description": "The checkout whose inbox this is.",
+      "type": "string"
+    },
+    "url": {
+      "description": "Where the inbox listens, smtp://127.0.0.1:<port>, or null when it isn't up. It keeps mail only while it is up.",
+      "type": ["string", "null"]
+    },
+    "messages": {
+      "description": "What it kept, oldest first.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "at", "from", "to", "subject", "text", "html", "links"],
+        "properties": {
+          "id": {
+            "description": "Its number in this inbox, from 000001.",
+            "type": "string"
+          },
+          "at": {
+            "description": "When the inbox got it.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "description": "Its From header, else the address it was sent from.",
+            "type": ["string", "null"]
+          },
+          "to": {
+            "description": "The addresses it was sent to.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject": {
+            "description": "Its Subject header, decoded.",
+            "type": ["string", "null"]
+          },
+          "text": {
+            "description": "Its plain text, or the text of its HTML when it has no plain part. It is text, never markup: show it as text, since it can hold < and > as the mail wrote them.",
+            "type": ["string", "null"]
+          },
+          "html": {
+            "description": "Whether it has an HTML part.",
+            "type": "boolean"
+          },
+          "links": {
+            "description": "Every http and https link in it, in order, once each.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -40,6 +40,7 @@
 | [Detect](areas/src--detect.md) `src/detect` | area | @daguenette | 0 |
 | [Drive](areas/src--drive.md) `src/drive` | area | @daguenette | 0 |
 | [Git](areas/src--git.md) `src/git` | area | @daguenette | 0 |
+| [Inbox](areas/src--inbox.md) `src/inbox` | area | @daguenette | 0 |
 | [Keys](areas/src--keys.md) `src/keys` | area | @daguenette | 0 |
 | [Kinds](areas/src--kinds.md) `src/kinds` | area | @daguenette | 0 |
 | [Manifest](areas/src--manifest.md) `src/manifest` | area | @daguenette | 0 |

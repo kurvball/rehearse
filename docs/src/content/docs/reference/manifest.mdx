@@ -119,6 +119,7 @@ rehearse.yaml:5: services.api has no field “readdy”.
 | [`budget`](#budget)             | map            | 1 set of services, 3 checkouts                             | How much may run at once on this machine.                                                                  |
 | [`repositories`](#repositories) | map            | none                                                       | Other repositories services run from, each in a fresh copy. <Since v="1.15.0" />                           |
 | [`keys`](#keys)                 | map            | none                                                       | The keys services need, and where each comes from. <Since v="1.14.0" />                                    |
+| [`inbox`](#inbox)               | `{}`           | none                                                       | Rehearse's test inbox: it keeps the mail services send, and sends none on. <Since v="unreleased" />        |
 
 ### prepare
 
@@ -750,6 +751,29 @@ from its `env`, a stand-in's `env`, or Rehearse (`PORT`, `REHEARSE_SCRATCH`, the
 
 A process that finds a service already up, brought up by another `rehearse up`, looks its keys up too, so it can keep
 them out of what it prints as well.
+
+## inbox
+
+The following example gives the shop a test inbox, and its API the inbox's address to send mail through.
+
+```yaml title="rehearse.yaml"
+inbox: {}
+services:
+  api:
+    up: node packages/api/server.mjs {{port}}
+    port: auto
+    env: { SMTP_URL: '{{inbox_url}}' }
+```
+
+`inbox: {}` adds a service named `inbox` to the manifest: Rehearse's own SMTP server, on a free port on 127.0.0.1. It
+keeps every message it is sent, takes any sign-in, and sends nothing on, so a service can send its real mail (a sign-in
+link, a receipt) while it rehearses, and no one gets it. A service that names `{{inbox_url}}`
+(`smtp://127.0.0.1:<port>`) or `{{inbox_port}}` brings the inbox up first, as it would any service it names, and
+`rehearse up inbox` brings it up alone. It takes no fields yet, and a service of your own can't be named `inbox`.
+
+Each checkout's inbox keeps its mail in its own scratch folder while it is up, and `rehearse down` empties it.
+[`rehearse inbox`](../cli/#inbox) lists what it kept: who sent each message and to whom, its subject, its text and its
+links. <Since v="unreleased" />
 
 ## Placeholders
 

@@ -1,0 +1,8 @@
+name: Rehearse's test inbox keeps the mail a service sends, and lists it
+describe: rehearse inbox --json after a service that names {{inbox_url}} came up, with the inbox before it, and sent one sign-in link.
+covers: ['src/commands/inbox.ts', 'src/inbox/index.ts', 'src/manifest/inbox.ts']
+contract: true
+run: node scenarios/inbox-mail.mjs {{output}}/shop > {{output}}/inbox.json
+output:
+  file: inbox.json
+  layout: json

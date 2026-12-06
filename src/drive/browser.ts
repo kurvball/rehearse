@@ -52,6 +52,7 @@ async function playwright(): Promise<Playwright> {
 export interface Launching {
   headless?: boolean;
   args?: readonly string[];
+  ctrlCIsHandled?: boolean;
 }
 
 export async function launch(how: Launching = {}): Promise<Browser> {
@@ -60,6 +61,7 @@ export async function launch(how: Launching = {}): Promise<Browser> {
     return await pw.chromium.launch({
       headless: how.headless ?? true,
       args: ['--disable-dev-shm-usage', ...(how.args ?? [])],
+      ...(how.ctrlCIsHandled && { handleSIGINT: false }),
     });
   } catch (error) {
     const said = (error as Error).message.split('\n')[0] ?? '';
@@ -338,7 +340,7 @@ export async function contextFor(
   url: string | null,
   signIn: SignIn | null,
   colorScheme: 'light' | 'dark' = 'light',
-  viewport = { width: 1280, height: 800 },
+  viewport: { width: number; height: number } | null = { width: 1280, height: 800 },
 ): Promise<BrowserContext> {
   const context = await browser.newContext({
     viewport,

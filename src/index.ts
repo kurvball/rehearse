@@ -24,3 +24,11 @@ export {
   type WorldContext,
 } from './worlds/index.ts';
 export { setAsideJson, setAsideText } from './compare/index.ts';
+export {
+  startLiveTry,
+  type LiveTry,
+  type LiveTryOptions,
+  type Side,
+  type SideShown,
+  type TryEvent,
+} from './live/index.ts';

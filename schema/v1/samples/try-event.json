@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "step",
+  "side": "head",
+  "index": 1,
+  "step": {
+    "click": "Add to basket",
+    "role": "button"
+  }
+}

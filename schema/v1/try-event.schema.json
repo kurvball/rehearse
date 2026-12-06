@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rehearse.kurvball.ca/schema/v1/try-event.schema.json",
+  "title": "Rehearse v1: rehearse try --json",
+  "description": "One event of a live try, where a person tries the base and the head side by side. rehearse try --json prints one per line as it happens, and startLiveTry's events yields the same objects. A reader ignores a type it doesn't know.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["v", "type", "scenario", "service", "steps", "base", "head"],
+      "properties": {
+        "v": {
+          "$ref": "common.schema.json#/$defs/v"
+        },
+        "type": {
+          "description": "Both sides are up and open: the first event.",
+          "const": "ready"
+        },
+        "scenario": {
+          "description": "The flow the person follows, or null when they try a service without one.",
+          "type": ["string", "null"]
+        },
+        "service": {
+          "description": "The service each side opens.",
+          "type": "string"
+        },
+        "steps": {
+          "description": "The flow's steps, as its file writes them, in order: the person's checklist. Empty without a flow.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "base": {
+          "description": "Where the base runs.",
+          "type": "object",
+          "required": ["url", "checkout", "ref"],
+          "properties": {
+            "url": {
+              "description": "The page the person starts on.",
+              "type": "string"
+            },
+            "checkout": {
+              "description": "The folder its services run in.",
+              "type": "string"
+            },
+            "ref": {
+              "description": "The ref it was checked out from, or null for a folder.",
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "head": {
+          "description": "Where the head runs.",
+          "type": "object",
+          "required": ["url", "checkout", "ref"],
+          "properties": {
+            "url": {
+              "description": "The page the person starts on.",
+              "type": "string"
+            },
+            "checkout": {
+              "description": "The folder its services run in.",
+              "type": "string"
+            },
+            "ref": {
+              "description": "The ref it was checked out from, or null for a folder.",
+              "type": ["string", "null"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["v", "type", "side", "index", "step"],
+      "properties": {
+        "v": {
+          "$ref": "common.schema.json#/$defs/v"
+        },
+        "type": {
+          "description": "The person did one of the flow's steps on a side.",
+          "const": "step"
+        },
+        "side": {
+          "description": "Which side it happened on: base or head.",
+          "enum": ["base", "head"]
+        },
+        "index": {
+          "description": "The step's place in ready's steps, from 0. A side ticks its steps in order, up to three steps ahead of the next; the steps it skips stay unticked. A snapshot step the person moved past can tick later, when its element shows.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "step": {
+          "description": "The step, as the flow writes it.",
+          "$ref": "#/$defs/step"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["v", "type", "side", "step"],
+      "properties": {
+        "v": {
+          "$ref": "common.schema.json#/$defs/v"
+        },
+        "type": {
+          "description": "The person did something the flow doesn't have next on a side.",
+          "const": "off"
+        },
+        "side": {
+          "description": "Which side it happened on: base or head.",
+          "enum": ["base", "head"]
+        },
+        "step": {
+          "description": "What they did, written as a flow step: a click, a fill (without what was typed) or a key; Tab between fields is not reported. A value a secret field holds is hidden in its names.",
+          "$ref": "#/$defs/step"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["v", "type", "side", "role", "name", "quote"],
+      "properties": {
+        "v": {
+          "$ref": "common.schema.json#/$defs/v"
+        },
+        "type": {
+          "description": "The person pointed at an element on a side: its accessible role and name, read from the browser's accessibility tree. The click didn't reach the page.",
+          "const": "pointed"
+        },
+        "side": {
+          "description": "Which side it happened on: base or head.",
+          "enum": ["base", "head"]
+        },
+        "role": {
+          "description": "Its ARIA role, as a flow step names one, such as button, link, heading or img; text for plain text; empty when nothing with a role was there.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its accessible name, or the text pointed at, up to 120 characters, with any value a secret field holds hidden. A field is named by its label, never by what it holds. Empty when it has none.",
+          "type": "string"
+        },
+        "quote": {
+          "description": "Role and name as a note quotes them, the name written as a JSON string: button \"Save\".",
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["v", "type", "side", "message"],
+      "properties": {
+        "v": {
+          "$ref": "common.schema.json#/$defs/v"
+        },
+        "type": {
+          "description": "The side's test inbox kept a message.",
+          "const": "mail"
+        },
+        "side": {
+          "description": "Which side it happened on: base or head.",
+          "enum": ["base", "head"]
+        },
+        "message": {
+          "description": "The message, as rehearse inbox --json lists it.",
+          "$ref": "#/$defs/message"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["v", "type", "why", "side", "says"],
+      "properties": {
+        "v": {
+          "$ref": "common.schema.json#/$defs/v"
+        },
+        "type": {
+          "description": "The try ended, and Rehearse brought down what it brought up: the last event.",
+          "const": "ended"
+        },
+        "why": {
+          "description": "Why it ended.",
+          "type": "string",
+          "examples": ["closed", "stopped"]
+        },
+        "side": {
+          "description": "The side whose window was closed, or null.",
+          "enum": ["base", "head", null]
+        },
+        "says": {
+          "description": "Why, in words.",
+          "type": "string"
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "step": {
+      "description": "A flow step, as flow.schema.json writes one: one of click, fill, type, key or snapshot, with role, with and literal where it has them.",
+      "type": "object",
+      "properties": {
+        "click": {
+          "description": "Clicks the element with this accessible name.",
+          "type": "string"
+        },
+        "fill": {
+          "description": "Fills the field with this accessible name. An off event names the field and never what went in it.",
+          "type": "string"
+        },
+        "with": {
+          "description": "What the fill puts in the field, as the flow writes it.",
+          "type": "string"
+        },
+        "literal": {
+          "description": "The fill puts with in as it is written, {{…}} and all.",
+          "type": "boolean"
+        },
+        "type": {
+          "description": "Types this text into the field that has focus. In an off event it is always empty: what the person typed stays theirs.",
+          "type": "string"
+        },
+        "key": {
+          "description": "Presses this key, as Playwright names it.",
+          "type": "string"
+        },
+        "snapshot": {
+          "description": "Snapshots the element with this accessible name. In a live try, the step ticks when that element shows.",
+          "type": "string"
+        },
+        "role": {
+          "description": "The ARIA role of the element the step names.",
+          "type": "string"
+        }
+      }
+    },
+    "message": {
+      "description": "A message the side's test inbox got, as rehearse inbox --json lists it.",
+      "type": "object",
+      "required": ["id", "at", "from", "to", "subject", "text", "html", "links"],
+      "properties": {
+        "id": {
+          "description": "Its number in this inbox, from 000001.",
+          "type": "string"
+        },
+        "at": {
+          "description": "When the inbox got it.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "from": {
+          "description": "Its From header, else the address it was sent from.",
+          "type": ["string", "null"]
+        },
+        "to": {
+          "description": "The addresses it was sent to.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "subject": {
+          "description": "Its Subject header, decoded.",
+          "type": ["string", "null"]
+        },
+        "text": {
+          "description": "Its plain text, or the text of its HTML when it has no plain part. It is text, never markup: show it as text, since it can hold < and > as the mail wrote them.",
+          "type": ["string", "null"]
+        },
+        "html": {
+          "description": "Whether it has an HTML part.",
+          "type": "boolean"
+        },
+        "links": {
+          "description": "Every http and https link in it, in order, once each.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

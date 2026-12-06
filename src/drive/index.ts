@@ -37,6 +37,7 @@ export {
   type Verb,
 } from './grammar.ts';
 export { findNamed, namedIn, pickedIn, type Picked } from './names.ts';
+export { tidyName } from './aria.ts';
 export { openPage, type OpenedPage, type Opening, type Showing } from './open.ts';
 export {
   HIDDEN_VALUE,

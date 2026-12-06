@@ -21,7 +21,7 @@ export interface ExecOptions {
 export interface Shell {
   file: string;
   args: string[];
-  verbatim: boolean;
+  throughCmd: boolean;
 }
 
 export interface Machine {
@@ -55,14 +55,14 @@ const THIS_MACHINE: Machine = { platform: process.platform, env: process.env, gi
 export function shellFor(command: string, how: { theirs?: boolean } = {}, on: Machine = THIS_MACHINE): Shell {
   if (on.platform === 'win32') {
     const gits = on.gitsSh();
-    if (gits) return { file: gits, args: ['-c', command], verbatim: false };
-    return { file: on.env.ComSpec ?? 'cmd.exe', args: ['/d', '/s', '/c', `"${command}"`], verbatim: true };
+    if (gits) return { file: gits, args: ['-c', command], throughCmd: false };
+    return { file: command, args: [], throughCmd: true };
   }
   const shell = on.env.SHELL;
   return {
     file: how.theirs && shell && !shell.endsWith('fish') ? shell : '/bin/sh',
     args: ['-c', command],
-    verbatim: false,
+    throughCmd: false,
   };
 }
 
@@ -99,7 +99,7 @@ export function sh(command: string, options: ExecOptions): Promise<Ran> {
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: true,
       windowsHide: true,
-      windowsVerbatimArguments: shell.verbatim,
+      shell: shell.throughCmd,
     });
     let stdout = '';
     let stderr = '';

@@ -57,7 +57,7 @@ describe('the shell a command runs in', () => {
     expect(shellFor('pnpm dev', {}, linux('/bin/zsh'))).toEqual({
       file: '/bin/sh',
       args: ['-c', 'pnpm dev'],
-      verbatim: false,
+      throughCmd: false,
     });
     expect(shellFor('pnpm dev', { theirs: true }, linux('/bin/zsh')).file).toBe('/bin/zsh');
     expect(shellFor('pnpm dev', { theirs: true }, linux('/usr/bin/fish')).file).toBe('/bin/sh');
@@ -71,18 +71,17 @@ describe('the shell a command runs in', () => {
         {
           file: gitsSh,
           args: ['-c', 'PORT=3000 pnpm dev'],
-          verbatim: false,
+          throughCmd: false,
         },
       );
   });
 
-  it("is cmd.exe on Windows without Git's sh, given the command as cmd.exe reads it", () => {
+  it("is cmd.exe on Windows without Git's sh, which Node gives the command as cmd.exe reads it", () => {
     expect(shellFor('pnpm dev', {}, windows(null, { ComSpec: 'C:\\Windows\\system32\\cmd.exe' }))).toEqual({
-      file: 'C:\\Windows\\system32\\cmd.exe',
-      args: ['/d', '/s', '/c', '"pnpm dev"'],
-      verbatim: true,
+      file: 'pnpm dev',
+      args: [],
+      throughCmd: true,
     });
-    expect(shellFor('pnpm dev', {}, windows(null)).file).toBe('cmd.exe');
   });
 
   it("is found in Git's own folder, a few levels above its exec path, or not at all", () => {
@@ -110,7 +109,7 @@ describe('ending a process', () => {
       stdio: 'ignore',
       detached: true,
       windowsHide: true,
-      windowsVerbatimArguments: shell.verbatim,
+      shell: shell.throughCmd,
     });
     const file = path.join(dir, 'pid');
     const started = await until(() => {

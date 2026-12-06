@@ -1,5 +1,5 @@
 ---
-added: unreleased
+added: 1.20.0
 ---
 
 A program follows a live try in the background a step at a time, and each step answers with one of these:

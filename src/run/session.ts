@@ -17,6 +17,7 @@ import {
   stateDir,
   bringDown,
   bringUp,
+  handoverSettled,
   inUse,
   liveServices,
   makeRoom,
@@ -336,8 +337,10 @@ async function runGroup(
       }),
     );
   } finally {
-    if (o.keepUp) for (const r of started) release(r);
-    else for (const r of started.toReversed()) await bringDown(m, r, o.progress);
+    if (o.keepUp) {
+      await Promise.all(started.filter((r) => m.services[r.name]?.drive).map(handoverSettled));
+      for (const r of started) release(r);
+    } else for (const r of started.toReversed()) await bringDown(m, r, o.progress);
   }
   return out;
 }

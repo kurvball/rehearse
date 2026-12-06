@@ -193,10 +193,13 @@ const upsStillExiting = new WeakMap<Running, { exiting: Promise<void>; until: nu
 export async function handoverSettled(r: Running): Promise<void> {
   const still = upsStillExiting.get(r);
   if (!still) return;
-  let timer: NodeJS.Timeout | undefined;
-  const windowCloses = new Promise((resolve) => (timer = setTimeout(resolve, still.until - Date.now())));
-  await Promise.race([still.exiting, windowCloses]);
-  clearTimeout(timer);
+  const left = still.until - Date.now();
+  if (left > 0) {
+    let timer: NodeJS.Timeout | undefined;
+    const windowCloses = new Promise((resolve) => (timer = setTimeout(resolve, left)));
+    await Promise.race([still.exiting, windowCloses]);
+    clearTimeout(timer);
+  }
   upsStillExiting.delete(r);
 }
 

@@ -91,6 +91,10 @@ async function planOf(m: Manifest, head: string, o: LiveTryOptions): Promise<Pla
     throw usage(
       `${svc.name} is driven through its own driver, so Rehearse can't open it in a browser for a live try.`,
     );
+  if (svc.attach)
+    throw usage(
+      `${svc.name} shows its own window, which Rehearse attaches to, so it can't be tried live yet: walk it with \`rehearse drive\`.`,
+    );
   for (const name of withWhatTheyName(m, [svc.name])) {
     const port = m.services[name]?.port;
     if (typeof port === 'number')

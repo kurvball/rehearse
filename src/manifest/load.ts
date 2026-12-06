@@ -101,6 +101,7 @@ function serviceOf(name: string, s: RawService): Service {
     env: strings(s.env),
     isolate: s.isolate ?? null,
     drive: s.drive ?? null,
+    attach: s.attach ?? null,
     keys: s.keys ?? {},
     repository: s.repository ?? null,
   };
@@ -206,6 +207,21 @@ function checkWhatTheSchemaCant(m: Manifest): void {
   for (const s of Object.values(m.services))
     if (s.repository !== null)
       named('The repository', s.repository, Object.keys(m.repositories), ['services', s.name, 'repository']);
+  for (const s of Object.values(m.services)) {
+    if (s.attach === null) continue;
+    if (s.drive !== null)
+      refuse(
+        m.file,
+        at(['services', s.name, 'attach']),
+        `${s.name} has both a driver and attach: a service is driven one way, so give it one of them.`,
+      );
+    if (s.url === null)
+      refuse(
+        m.file,
+        at(['services', s.name, 'attach']),
+        `${s.name} is attached to over the DevTools protocol at its url, and it has none: give it a port, or a url.`,
+      );
+  }
   for (const s of Object.values(m.services))
     for (const [env, key] of Object.entries(s.keys)) {
       named('The key', key, Object.keys(m.keys), ['services', s.name, 'keys', env]);

@@ -45,6 +45,10 @@
             "description": "The service's own driver for flows and rehearse drive, when it has one.",
             "type": ["string", "null"]
           },
+          "attach": {
+            "description": "'cdp' when flows and rehearse drive attach to the service's own window over the DevTools protocol at its url, else null.",
+            "enum": ["cdp", null]
+          },
           "keys": {
             "description": "The keys its up is given as it starts: an environment variable's name, then the key's name in rehearse keys.",
             "type": "object",

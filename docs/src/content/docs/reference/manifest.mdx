@@ -180,21 +180,22 @@ services:
 
 A service is what can come up: a server, an app, a daemon. Its name matches `[A-Za-z_][A-Za-z0-9_-]*`.
 
-| Field        | Type                                             | Default                                        | What it does                                                                                                                        |
-| ------------ | ------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `describe`   | string                                           | none                                           | One line about it.                                                                                                                  |
-| `up`         | command, required                                |                                                | Brings it up. It may keep running, or start a daemon and exit 0.                                                                    |
-| `cwd`        | path                                             | the checkout                                   | Where `up`, `ready`, `down` and `drive` run, relative to the checkout.                                                              |
-| `port`       | 1–65535, or `auto`                               | none                                           | The port it listens on. `auto` picks a free one on 127.0.0.1.                                                                       |
-| `url`        | string                                           | `http://127.0.0.1:{{port}}` when it has a port | Where it answers.                                                                                                                   |
-| `ready`      | URL, command, or one of `http`, `command`, `log` | see below                                      | How Rehearse knows it is ready.                                                                                                     |
-| `timeout`    | seconds                                          | 60                                             | How long to wait until it is ready.                                                                                                 |
-| `down`       | command                                          | end its process group                          | Stops it.                                                                                                                           |
-| `env`        | map of strings, numbers, booleans                | none                                           | Environment variables it gets. Values take placeholders.                                                                            |
-| `isolate`    | `{ env: NAME }`                                  | none                                           | Gives each copy its own scratch folder, in the variable `NAME`, so base and head keep apart.                                        |
-| `drive`      | command                                          | none                                           | The service's own driver, for flows and `rehearse drive`.                                                                           |
-| `keys`       | map of variable names to [keys](#keys)           | none                                           | The keys its `up` gets as it starts. <Since v="1.14.0" />                                                                           |
-| `repository` | name                                             | the manifest's own                             | The [repository](#repositories) it runs from, in a fresh copy: `up`, `cwd` and `{{checkout}}` are that copy's. <Since v="1.15.0" /> |
+| Field        | Type                                             | Default                                        | What it does                                                                                                                                      |
+| ------------ | ------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `describe`   | string                                           | none                                           | One line about it.                                                                                                                                |
+| `up`         | command, required                                |                                                | Brings it up. It may keep running, or start a daemon and exit 0.                                                                                  |
+| `cwd`        | path                                             | the checkout                                   | Where `up`, `ready`, `down` and `drive` run, relative to the checkout.                                                                            |
+| `port`       | 1–65535, or `auto`                               | none                                           | The port it listens on. `auto` picks a free one on 127.0.0.1.                                                                                     |
+| `url`        | string                                           | `http://127.0.0.1:{{port}}` when it has a port | Where it answers.                                                                                                                                 |
+| `ready`      | URL, command, or one of `http`, `command`, `log` | see below                                      | How Rehearse knows it is ready.                                                                                                                   |
+| `timeout`    | seconds                                          | 60                                             | How long to wait until it is ready.                                                                                                               |
+| `down`       | command                                          | end its process group                          | Stops it.                                                                                                                                         |
+| `env`        | map of strings, numbers, booleans                | none                                           | Environment variables it gets. Values take placeholders.                                                                                          |
+| `isolate`    | `{ env: NAME }`                                  | none                                           | Gives each copy its own scratch folder, in the variable `NAME`, so base and head keep apart.                                                      |
+| `drive`      | command                                          | none                                           | The service's own driver, for flows and `rehearse drive`.                                                                                         |
+| `attach`     | `cdp`                                            | none                                           | Flows and `rehearse drive` attach to its own window, such as an Electron app's, over the DevTools protocol at its `url`. <Since v="unreleased" /> |
+| `keys`       | map of variable names to [keys](#keys)           | none                                           | The keys its `up` gets as it starts. <Since v="1.14.0" />                                                                                         |
+| `repository` | name                                             | the manifest's own                             | The [repository](#repositories) it runs from, in a fresh copy: `up`, `cwd` and `{{checkout}}` are that copy's. <Since v="1.15.0" />               |
 
 ### ready
 
@@ -260,6 +261,40 @@ drive result: `{ok, command, ms, file, tree}`, or `{ok: false, command, ms, fail
 `type`, `key`, `snapshot`, `screenshot` and `record`; `fill` isn't passed. A flow through such a driver takes a
 nameless `snapshot` after each action. The driver can't sign in as a person: the result says so. Placeholders in
 `drive` aren't filled.
+
+### attach
+
+The following example declares an Electron app that flows drive in its own window.
+
+```yaml title="rehearse.yaml"
+services:
+  app:
+    up: pnpm exec electron . --remote-debugging-port={{port}} --user-data-dir={{scratch}}
+    port: auto
+    attach: cdp
+```
+
+A service with `attach: cdp` shows its own window, as an Electron app does, and starts with the DevTools protocol on
+its port: Electron and Chromium take `--remote-debugging-port={{port}}`. Its `url`, `http://127.0.0.1:{{port}}` by
+default, is where the protocol answers. Flows and `rehearse drive` attach to its first window there, instead of
+opening the url in Chromium, and leave the app running when they are done. <Since v="unreleased" />
+
+- Rehearse waits up to 30 seconds for a window with an address, a splash screen's included, then signs the person in
+  there: their headers, cookies and storage from [`browser`](#browser), then it reloads the window once and takes
+  their sign-in steps in it. Cookies need a window on an `http` or `https` address.
+- Cookies and storage stay in the app's profile. Give it a profile of its own, such as
+  `--user-data-dir={{scratch}}`, so the base and the head keep apart and your own profile is left alone. A flow whose
+  person has no `browser` entry runs with whatever sign-in the app kept, and says so.
+- It fixes the window's clock and colour scheme, as in its own browser, but leaves the window's size to the app.
+- A flow's `start` is read from the address the window had when the first flow attached: on a `file:` window,
+  `/login` is `file:///login`, so a hash route needs `'#/login'`. A flow without one starts at that first address.
+- The window has to be shown, on a display. A window that isn't shown gives no screenshot, so the flow keeps none and
+  says so, and `rehearse drive screenshot` times out; it may stop answering clicks too. In CI, run the app under a
+  virtual display, such as `xvfb-run`.
+- As with `drive`, each flow after the first starts from a fresh app only when the service has a `down` and an `up`
+  that hands over to a daemon. Otherwise the flows share the app, in order, and each later one says so.
+- It can't have a `drive` too, and it needs a `port` or a `url`. `rehearse try` and `rehearse record` refuse it: walk
+  it with `rehearse drive`, then `rehearse record <file> --from-drive`.
 
 ## signIn
 

@@ -70,7 +70,9 @@ export const up: Command = {
       });
       running = [...running, r];
     }
-    await Promise.all(running.filter((r) => m.services[r.name]?.drive).map(handoverSettled));
+    await Promise.all(
+      running.filter((r) => m.services[r.name]?.drive || m.services[r.name]?.attach).map(handoverSettled),
+    );
     for (const r of running) release(r);
     if (world && fresh.length) await applyWorld(m, world, 'add', checkout, baseVars(m, checkout, running));
     const out = {

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import type { Browser } from 'playwright-core';
+import type { Browser, Page } from 'playwright-core';
 import {
   jsonDifferences,
   noCounts,
@@ -12,6 +12,8 @@ import {
 } from '../../compare/index.ts';
 import {
   act,
+  addressIn,
+  attachTo,
   contextFor,
   driveArgv,
   errorsOf,
@@ -23,6 +25,7 @@ import {
   stepCommand,
   stepOf,
   stepWords,
+  type Attached,
   type DriveResult,
   type Step,
 } from '../../drive/index.ts';
@@ -240,93 +243,175 @@ async function throughDriver(s: Scenario, ctx: RunContext): Promise<Ran> {
 
 async function throughBrowser(s: Scenario, ctx: RunContext, browser: Browser, url: string): Promise<Ran> {
   const spec = s.spec as FlowSpec;
-  const person = ctx.as ?? s.person;
-  const signIn = signInOf(ctx.manifest, person, ctx.tokens);
+  const signIn = signInOf(ctx.manifest, ctx.as ?? s.person, ctx.tokens);
   const context = await contextFor(browser, url, signIn);
   const page = await context.newPage();
   await page.clock.setFixedTime(FIXED_TIME);
   const errors = errorsOf(page);
-  const steps: StepSeen[] = [];
-  const shots = new Map<number, string>();
-  const shot = (n: number) => path.join(ctx.keep, `flow-${idOf(s.id)}-${n}.png`);
   try {
-    if (signIn?.steps.length && !spec.piece) {
-      const stopped = await signInBySteps(page, new URL(url).origin, signIn.steps);
-      if (stopped) return broken('signIn', scrub(stopped, ctx.tokens));
-    }
-    let ok = true;
-    try {
-      await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
-      const tree = await seenTree(page);
-      await page.screenshot({ path: shot(1) });
-      shots.set(1, shot(1));
-      steps.push({
-        n: 1,
-        step: { open: spec.start ?? (spec.piece ? `piece ${spec.piece}` : '/') },
-        ok: true,
-        says: null,
-        tree,
-        screenshot: null,
-      });
-    } catch (error) {
-      steps.push({
-        n: 1,
-        step: { open: spec.start ?? '/' },
-        ok: false,
-        says: `It didn't open: ${errorText(error)}`,
-        tree: null,
-        screenshot: null,
-      });
-      ok = false;
-    }
-    for (const [i, step] of spec.steps.entries()) {
-      if (!ok) break;
-      const n = i + 2;
-      const filled =
-        step.with === undefined || step.literal
-          ? step
-          : { ...step, with: fill(step.with, { token: person ? (ctx.tokens[person] ?? '') : '' }) };
-      const did = await act(page, stepCommand(filled));
-      const tree = did.ok ? (did.tree ?? (await seenTree(page))) : null;
-      if (did.ok) {
-        await page.screenshot({ path: shot(n) });
-        shots.set(n, shot(n));
-      }
-      steps.push({ n, step, ok: did.ok, says: did.ok ? null : did.says, tree, screenshot: null });
-      ok = did.ok;
-    }
-    const failedAt = steps.find((x) => !x.ok);
-    return scrubDeep(
-      {
-        ok,
-        failures: failedAt
-          ? [
-              {
-                step: failedAt.n,
-                text: 'open' in failedAt.step ? 'open' : stepWords(failedAt.step),
-                expected: 'it does',
-                got: failedAt.says,
-              },
-            ]
-          : [],
-        observed: {
-          kind: 'flow',
-          driver: 'browser',
-          said:
-            person && !signIn
-              ? `${person} has no browser sign-in in the manifest, so the flow ran signed in as no one.`
-              : null,
-          steps: steps.map(({ screenshot: _s, ...rest }) => rest),
-          errors,
-        },
-        artifacts: [...shots].map(([n, file]) => ({ kind: 'screenshot', path: file, label: `step ${n}` })),
-        broke: null,
-      },
-      ctx.tokens,
-    );
+    return await walked(s, ctx, page, errors, {
+      open: url,
+      signedIn: signIn !== null,
+      signingIn:
+        signIn?.steps.length && !spec.piece
+          ? () => signInBySteps(page, new URL(url).origin, signIn.steps)
+          : null,
+      attachedTo: null,
+    });
   } finally {
     await context.close();
   }
+}
+
+async function throughAttached(
+  s: Scenario,
+  ctx: RunContext,
+  endpoint: string,
+  homes: Map<string, string>,
+): Promise<Ran> {
+  const spec = s.spec as FlowSpec;
+  const signIn = signInOf(ctx.manifest, ctx.as ?? s.person, ctx.tokens);
+  let attached: Attached;
+  try {
+    attached = await attachTo(endpoint, { signIn });
+  } catch (error) {
+    return broken('driver', errorText(error));
+  }
+  const { page } = attached;
+  try {
+    const home = homes.get(endpoint) ?? page.url();
+    homes.set(endpoint, home);
+    let open: string | null;
+    try {
+      open = spec.start ? addressIn(home, spec.start) : home === page.url() ? null : home;
+    } catch (error) {
+      return broken('driver', errorText(error));
+    }
+    return await walked(s, ctx, page, attached.errors, {
+      open,
+      signedIn: signIn !== null,
+      signingIn: signIn?.steps.length ? () => signInBySteps(page, null, signIn.steps) : null,
+      attachedTo: s.service,
+    });
+  } finally {
+    await attached.close();
+  }
+}
+
+interface Walking {
+  open: string | null;
+  signedIn: boolean;
+  signingIn: (() => Promise<string | null>) | null;
+  attachedTo: string | null;
+}
+
+const ATTACHED_SHOT_MS = 5_000;
+
+async function walked(
+  s: Scenario,
+  ctx: RunContext,
+  page: Page,
+  errors: string[],
+  how: Walking,
+): Promise<Ran> {
+  const spec = s.spec as FlowSpec;
+  const person = ctx.as ?? s.person;
+  const steps: StepSeen[] = [];
+  const shots = new Map<number, string>();
+  const shot = (n: number) => path.join(ctx.keep, `flow-${idOf(s.id)}-${n}.png`);
+  let gaveNoShot = false;
+  const shoot = async (n: number): Promise<void> => {
+    if (gaveNoShot) return;
+    try {
+      await page.screenshot({ path: shot(n), ...(how.attachedTo && { timeout: ATTACHED_SHOT_MS }) });
+      shots.set(n, shot(n));
+    } catch (error) {
+      if (!how.attachedTo) throw error;
+      gaveNoShot = true;
+      shots.clear();
+    }
+  };
+  if (how.signingIn) {
+    const stopped = await how.signingIn();
+    if (stopped) return broken('signIn', scrub(stopped, ctx.tokens));
+  }
+  let ok = true;
+  try {
+    if (how.open !== null) await page.goto(how.open, { waitUntil: 'load', timeout: 30_000 });
+    const tree = await seenTree(page);
+    await shoot(1);
+    steps.push({
+      n: 1,
+      step: { open: spec.start ?? (spec.piece ? `piece ${spec.piece}` : '/') },
+      ok: true,
+      says: null,
+      tree,
+      screenshot: null,
+    });
+  } catch (error) {
+    steps.push({
+      n: 1,
+      step: { open: spec.start ?? '/' },
+      ok: false,
+      says: `It didn't open: ${errorText(error)}`,
+      tree: null,
+      screenshot: null,
+    });
+    ok = false;
+  }
+  for (const [i, step] of spec.steps.entries()) {
+    if (!ok) break;
+    const n = i + 2;
+    const filled =
+      step.with === undefined || step.literal
+        ? step
+        : { ...step, with: fill(step.with, { token: person ? (ctx.tokens[person] ?? '') : '' }) };
+    const did = await act(page, stepCommand(filled));
+    const tree = did.ok ? (did.tree ?? (await seenTree(page))) : null;
+    if (did.ok) {
+      await shoot(n);
+    }
+    steps.push({ n, step, ok: did.ok, says: did.ok ? null : did.says, tree, screenshot: null });
+    ok = did.ok;
+  }
+  const failedAt = steps.find((x) => !x.ok);
+  return scrubDeep(
+    {
+      ok,
+      failures: failedAt
+        ? [
+            {
+              step: failedAt.n,
+              text: 'open' in failedAt.step ? 'open' : stepWords(failedAt.step),
+              expected: 'it does',
+              got: failedAt.says,
+            },
+          ]
+        : [],
+      observed: {
+        kind: 'flow',
+        driver: 'browser',
+        said:
+          [
+            person && !how.signedIn
+              ? how.attachedTo
+                ? `${person} has no browser sign-in in the manifest, so Rehearse signed no one in: ${how.attachedTo} kept whatever sign-in it had.`
+                : `${person} has no browser sign-in in the manifest, so the flow ran signed in as no one.`
+              : null,
+            gaveNoShot
+              ? `${how.attachedTo}'s window gave no screenshot, as a window that isn't shown gives none, so the flow kept none.`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' ') || null,
+        steps: steps.map(({ screenshot: _s, ...rest }) => rest),
+        errors,
+      },
+      artifacts: [...shots].map(([n, file]) => ({ kind: 'screenshot', path: file, label: `step ${n}` })),
+      broke: null,
+    },
+    ctx.tokens,
+  );
 }
 
 async function upAgainWhereTheWorldStarts(
@@ -363,11 +448,12 @@ registerRunner({
     let browser: Browser | null = null;
     const pieces = new Map<string, Scenario>();
     const driven = new Set<string>();
+    const homes = new Map<string, string>();
     try {
       for (const s of scenarios) {
         const spec = s.spec as FlowSpec;
         const svc = s.service ? ctx.manifest.services[s.service] : undefined;
-        if (svc?.drive) {
+        if (svc?.drive || (svc?.attach && !spec.piece)) {
           const running = ctx.running.find((r) => r.name === svc.name);
           const afterAnotherFlow = driven.has(svc.name);
           const freshAlready = !afterAnotherFlow && ctx.broughtUpAndUnused.has(svc.name);
@@ -385,7 +471,11 @@ registerRunner({
             }
           }
           driven.add(svc.name);
-          const ran = await throughDriver(s, ctx);
+          const ran = !svc.attach
+            ? await throughDriver(s, ctx)
+            : running?.url
+              ? await throughAttached(s, ctx, running.url, homes)
+              : broken('up', `The flow opens ${svc.name}, which isn't up with a URL.`);
           if (shared && ran.observed)
             ran.observed.said = [ran.observed.said, shared]
               .filter((x) => typeof x === 'string' && x)

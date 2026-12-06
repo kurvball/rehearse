@@ -198,6 +198,9 @@ rehearse drive stop --json
 A result is `{ok, command, ms, file, tree}` or `{ok: false, failure, says}`. On `not_found`, `says` lists the names
 close to the one you asked for. Exit 0 done, 1 failed, 2 usage.
 
+A desktop app, such as an Electron app, is driven the same way in its own window when its service has `attach: cdp`
+and its `up` starts it with `--remote-debugging-port={{port}}`. Flows on that service run in its window too.
+
 When the walk shows something worth keeping, save it as a flow, then run it:
 
 ```bash

@@ -36,6 +36,7 @@ export {
   type Step,
   type Verb,
 } from './grammar.ts';
+export { addressIn, attachTo, type Attached } from './attach.ts';
 export { findNamed, namedIn, pickedIn, type Picked } from './names.ts';
 export { tidyName } from './aria.ts';
 export { openPage, type OpenedPage, type Opening, type Showing } from './open.ts';

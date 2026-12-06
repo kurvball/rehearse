@@ -353,7 +353,9 @@ async function runGroup(
     );
   } finally {
     if (o.keepUp) {
-      await Promise.all(started.filter((r) => m.services[r.name]?.drive).map(handoverSettled));
+      await Promise.all(
+        started.filter((r) => m.services[r.name]?.drive || m.services[r.name]?.attach).map(handoverSettled),
+      );
       for (const r of started) release(r);
     } else for (const r of started.toReversed()) await bringDown(m, r, o.progress);
   }

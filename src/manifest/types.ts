@@ -62,9 +62,12 @@ export interface RawService {
   env?: Env;
   isolate?: { env: string };
   drive?: string;
+  attach?: Attach;
   keys?: Record<string, string>;
   repository?: string;
 }
+
+type Attach = 'cdp';
 
 export type Ready = { http: string } | { command: string } | { log: string } | null;
 
@@ -81,6 +84,7 @@ export interface Service {
   env: Record<string, string>;
   isolate: { env: string } | null;
   drive: string | null;
+  attach: Attach | null;
   keys: Record<string, string>;
   repository: string | null;
 }

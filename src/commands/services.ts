@@ -18,6 +18,7 @@ export async function servicesOut(m: Manifest) {
       down: s.down,
       isolate: s.isolate,
       drive: s.drive,
+      attach: s.attach,
       keys: s.keys,
       repository: s.repository,
       standins: Object.values(m.standins)
@@ -52,6 +53,7 @@ export const services: Command = {
         : 'not up';
       const extra = [
         s.drive ? `driven by \`${s.drive}\`` : null,
+        s.attach ? 'attached to over the DevTools protocol' : null,
         s.standins.length ? `stand-ins: ${s.standins.join(', ')}` : null,
       ]
         .filter(Boolean)

@@ -18,6 +18,7 @@ import {
   signInOf,
   type Launching,
 } from './browser.ts';
+import { addressIn, attachTo } from './attach.ts';
 import { noteSecretsOn, SECRET_AUTOCOMPLETE } from './secrets.ts';
 import { SECRETS, watchForSecrets } from './watcher.ts';
 
@@ -66,6 +67,7 @@ export async function openPage(
   try {
     let url: string;
     let service: string | null = null;
+    let attachAt: string | null = null;
     let tokens: Record<string, string> = {};
     if (o.piece) {
       const piece = (await readScenarios(m, checkout, ['piece'])).scenarios.find((p) => p.id === o.piece);
@@ -108,6 +110,7 @@ export async function openPage(
       }
       if (!mine) throw new Error(`${svc.name} didn't come up.`);
       if (!mine.url) throw new Error(`${svc.name} has no URL to open.`);
+      if (svc.attach) attachAt = mine.url;
       url = new URL(o.start ?? '/', mine.url).href;
       if (m.signIn || Object.values(m.people).some((p) => p.token)) {
         const v = baseVars(m, checkout, running);
@@ -116,14 +119,30 @@ export async function openPage(
     }
     const person = o.as ?? m.defaults.person;
     const signedIn = signInOf(m, person, tokens);
+    const colorScheme = o.scheme === 'dark' ? 'dark' : 'light';
+    if (attachAt !== null) {
+      const attached = await attachTo(attachAt, {
+        signIn: signedIn,
+        colorScheme,
+        clock: showing.clock ?? 'fixed',
+        prepare: async (c) => {
+          await c.addInitScript(watchForSecrets, { key: SECRETS, autocomplete: [...SECRET_AUTOCOMPLETE] });
+          await showing.prepare?.(c);
+        },
+      });
+      browser = attached.browser;
+      const { page } = attached;
+      if (signedIn?.steps.length) {
+        const stopped = await signInBySteps(page, null, signedIn.steps);
+        if (stopped) throw new Error(scrub(stopped, tokens));
+      }
+      if (o.start) await page.goto(addressIn(page.url(), o.start), { waitUntil: 'load', timeout: 30_000 });
+      await calm(page);
+      await noteSecretsOn(page);
+      return { page, browser, url: page.url(), service, tokens, errors: attached.errors, close };
+    }
     browser = await launch(showing);
-    context = await contextFor(
-      browser,
-      url,
-      signedIn,
-      o.scheme === 'dark' ? 'dark' : 'light',
-      showing.viewport,
-    );
+    context = await contextFor(browser, url, signedIn, colorScheme, showing.viewport);
     await context.addInitScript(watchForSecrets, { key: SECRETS, autocomplete: [...SECRET_AUTOCOMPLETE] });
     await showing.prepare?.(context);
     const page = await context.newPage();

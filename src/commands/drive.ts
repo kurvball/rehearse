@@ -70,6 +70,7 @@ export const drive: Command = {
   rehearse drive start [--service <name> | --piece <id>] [--world <name>] [--as <person>] [--on <checkout>] [--start <path>] [--scheme light|dark]
       Brings the service up and opens it, signed in as the person; it stays up until stop.
       A service with its own driver (drive: in rehearse.yaml) is driven through it.
+      A service with attach: cdp, such as an Electron app, is driven in its own window.
   rehearse drive click --name <name> [--role <role>]
   rehearse drive fill --name <name> [--role <role>] --with <text>
   rehearse drive type <text>

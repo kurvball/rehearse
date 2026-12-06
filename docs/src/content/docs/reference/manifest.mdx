@@ -117,7 +117,7 @@ rehearse.yaml:5: services.api has no field “readdy”.
 | [`setAside`](#setaside)         | map            | none                                                       | More to set aside before comparing, and what never to.                                                     |
 | [`affected`](#affected)         | map            | [Ashlar](https://github.com/kurvball/ashlar), when present | How `list --affected` finds what a change reaches.                                                         |
 | [`budget`](#budget)             | map            | 1 set of services, 3 checkouts                             | How much may run at once on this machine.                                                                  |
-| [`repositories`](#repositories) | map            | none                                                       | Other repositories services run from, each in a fresh copy. <Since v="unreleased" />                       |
+| [`repositories`](#repositories) | map            | none                                                       | Other repositories services run from, each in a fresh copy. <Since v="1.15.0" />                           |
 | [`keys`](#keys)                 | map            | none                                                       | The keys services need, and where each comes from. <Since v="1.14.0" />                                    |
 
 ### prepare
@@ -179,21 +179,21 @@ services:
 
 A service is what can come up: a server, an app, a daemon. Its name matches `[A-Za-z_][A-Za-z0-9_-]*`.
 
-| Field        | Type                                             | Default                                        | What it does                                                                                                                            |
-| ------------ | ------------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `describe`   | string                                           | none                                           | One line about it.                                                                                                                      |
-| `up`         | command, required                                |                                                | Brings it up. It may keep running, or start a daemon and exit 0.                                                                        |
-| `cwd`        | path                                             | the checkout                                   | Where `up`, `ready`, `down` and `drive` run, relative to the checkout.                                                                  |
-| `port`       | 1–65535, or `auto`                               | none                                           | The port it listens on. `auto` picks a free one on 127.0.0.1.                                                                           |
-| `url`        | string                                           | `http://127.0.0.1:{{port}}` when it has a port | Where it answers.                                                                                                                       |
-| `ready`      | URL, command, or one of `http`, `command`, `log` | see below                                      | How Rehearse knows it is ready.                                                                                                         |
-| `timeout`    | seconds                                          | 60                                             | How long to wait until it is ready.                                                                                                     |
-| `down`       | command                                          | end its process group                          | Stops it.                                                                                                                               |
-| `env`        | map of strings, numbers, booleans                | none                                           | Environment variables it gets. Values take placeholders.                                                                                |
-| `isolate`    | `{ env: NAME }`                                  | none                                           | Gives each copy its own scratch folder, in the variable `NAME`, so base and head keep apart.                                            |
-| `drive`      | command                                          | none                                           | The service's own driver, for flows and `rehearse drive`.                                                                               |
-| `keys`       | map of variable names to [keys](#keys)           | none                                           | The keys its `up` gets as it starts. <Since v="1.14.0" />                                                                               |
-| `repository` | name                                             | the manifest's own                             | The [repository](#repositories) it runs from, in a fresh copy: `up`, `cwd` and `{{checkout}}` are that copy's. <Since v="unreleased" /> |
+| Field        | Type                                             | Default                                        | What it does                                                                                                                        |
+| ------------ | ------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `describe`   | string                                           | none                                           | One line about it.                                                                                                                  |
+| `up`         | command, required                                |                                                | Brings it up. It may keep running, or start a daemon and exit 0.                                                                    |
+| `cwd`        | path                                             | the checkout                                   | Where `up`, `ready`, `down` and `drive` run, relative to the checkout.                                                              |
+| `port`       | 1–65535, or `auto`                               | none                                           | The port it listens on. `auto` picks a free one on 127.0.0.1.                                                                       |
+| `url`        | string                                           | `http://127.0.0.1:{{port}}` when it has a port | Where it answers.                                                                                                                   |
+| `ready`      | URL, command, or one of `http`, `command`, `log` | see below                                      | How Rehearse knows it is ready.                                                                                                     |
+| `timeout`    | seconds                                          | 60                                             | How long to wait until it is ready.                                                                                                 |
+| `down`       | command                                          | end its process group                          | Stops it.                                                                                                                           |
+| `env`        | map of strings, numbers, booleans                | none                                           | Environment variables it gets. Values take placeholders.                                                                            |
+| `isolate`    | `{ env: NAME }`                                  | none                                           | Gives each copy its own scratch folder, in the variable `NAME`, so base and head keep apart.                                        |
+| `drive`      | command                                          | none                                           | The service's own driver, for flows and `rehearse drive`.                                                                           |
+| `keys`       | map of variable names to [keys](#keys)           | none                                           | The keys its `up` gets as it starts. <Since v="1.14.0" />                                                                           |
+| `repository` | name                                             | the manifest's own                             | The [repository](#repositories) it runs from, in a fresh copy: `up`, `cwd` and `{{checkout}}` are that copy's. <Since v="1.15.0" /> |
 
 ### ready
 
@@ -633,7 +633,7 @@ each.
 
 ## repositories
 
-<Since v="unreleased" />
+<Since v="1.15.0" />
 
 The following example runs the billing API from its own repository, beside a web app in this one.
 

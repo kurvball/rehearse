@@ -11,7 +11,7 @@ flags:
     default: the checkout
     says: Where to run it. A ref is checked out under `.rehearse/checkouts/`.
   repository:
-    added: unreleased
+    added: 1.15.0
     default: each repository at its `base`
     says: Runs the services from [another repository](/reference/manifest/#repositories) at this ref or folder, as `billing=feature-x`. Once for each repository.
   world:

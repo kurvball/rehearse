@@ -24,11 +24,11 @@ flags:
     default: this checkout as it is now, uncommitted changes included
     says: The head.
   base-repository:
-    added: unreleased
+    added: 1.15.0
     default: each repository at its `base`
     says: With `--draft`, the base of [another repository](/reference/manifest/#repositories), as `billing=v2.3.0`. Once for each repository.
   head-repository:
-    added: unreleased
+    added: 1.15.0
     default: each repository at its `base`
     says: With `--draft`, the head of another repository, as `billing=feature-x`, a ref or a folder. Once for each repository.
   announce:

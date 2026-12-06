@@ -1,0 +1,8 @@
+name: The keys a manifest names are listed, never their values
+describe: rehearse keys --json on a manifest with a password manager's key, keys kept on this computer, and one no service uses.
+covers: ['src/commands/keys.ts', 'src/keys/report.ts']
+contract: true
+run: node src/cli.ts keys --manifest test/fixtures/keys/rehearse.yaml --json > {{output}}/keys.json
+output:
+  file: keys.json
+  layout: json

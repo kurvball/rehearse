@@ -110,6 +110,25 @@ its scratch folder as `REHEARSE_SCRATCH` and as `{{scratch}}` in its `up`, `down
 env: { DRIVE_DIR: '{{scratch}}/drive' }
 ```
 
+### Keys
+
+A service that needs a secret, such as a payment provider's test key, names it in `keys`; the manifest says where the
+key comes from, never its value.
+
+```yaml title="rehearse.yaml"
+services:
+  api:
+    up: node packages/api/server.mjs --port {{port}}
+    keys: { PAYMENTS_KEY: payments }
+keys:
+  payments: op://Shop/Payments/test secret key
+```
+
+Rehearse reads the key from the password manager, or from this computer's own key store when it has no `from`, each
+time the service starts, and gives it only to `up`. It refuses a key that looks live, writes none to disk, and keeps
+each out of what it prints. [The manifest's `keys`](/reference/manifest/#keys) has the rules, and
+[`rehearse keys`](/reference/cli/#keys) lists them, checks them, and adds one to this computer.
+
 ### Daemons
 
 Some `up` commands start a daemon and exit 0. That is fine: Rehearse keeps the service as running, asks its `ready`

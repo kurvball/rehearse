@@ -2,6 +2,7 @@
 import { parseArgs } from './args.ts';
 import { columns, GLOBAL_BARE, GLOBAL_VALUED, COMMANDS, type Context, type Said } from './commands/index.ts';
 import { errorJson, RehearseError, usage } from './errors.ts';
+import { withoutKeys, withoutKeysDeep } from './keys/index.ts';
 import { VERSION } from './version.ts';
 
 export const USAGE = `Rehearse ${VERSION}: rehearse a change before it ships.
@@ -26,6 +27,11 @@ function helpOf(name: string): string {
 }
 
 export async function main(argv: readonly string[], ctx: Omit<Context, 'manifest' | 'json'>): Promise<Said> {
+  const out = await answered(argv, { ...ctx, progress: (line) => ctx.progress(withoutKeys(line)) });
+  return { ...out, json: withoutKeysDeep(out.json), text: withoutKeys(out.text) };
+}
+
+async function answered(argv: readonly string[], ctx: Omit<Context, 'manifest' | 'json'>): Promise<Said> {
   const json = argv.includes('--json');
   const words = argv.filter((a) => a !== '--json');
   const name = words[0];

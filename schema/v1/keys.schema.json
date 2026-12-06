@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rehearse.kurvball.ca/schema/v1/keys.schema.json",
+  "title": "Rehearse v1: rehearse keys --json",
+  "description": "The keys the manifest names: where each comes from, which services get it and as what, and with --check (or after keys add) whether it is there. Never a key's value. rehearse keys --check exits 1 when a key isn't there.",
+  "type": "object",
+  "required": ["v", "kept", "keys"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/v" },
+    "kept": {
+      "description": "This computer's key store, where a key with no from is kept: the Mac's keychain, the Secret Service or Credential Manager.",
+      "type": "string"
+    },
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "from", "find", "services"],
+        "properties": {
+          "name": { "type": "string" },
+          "from": {
+            "description": "The password manager's reference it is read from, or null when it is kept on this computer.",
+            "type": ["string", "null"]
+          },
+          "find": {
+            "description": "Where a person finds the key to add it.",
+            "type": ["string", "null"]
+          },
+          "services": {
+            "description": "The services that get it, and the environment variable each gets it as.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["service", "env"],
+              "properties": { "service": { "type": "string" }, "env": { "type": "string" } }
+            }
+          },
+          "state": {
+            "description": "With --check: found; missing (not there, or empty); live (it, or its reference, says live or production); short (fewer than 8 characters); unreadable (the password manager or key store didn't answer).",
+            "type": "string",
+            "pattern": "^[a-z][a-z_]*$"
+          },
+          "says": {
+            "description": "With --check: what was found, and what to do, in plain words.",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

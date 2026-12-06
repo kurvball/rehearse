@@ -5,9 +5,11 @@ import { RehearseError } from '../errors.ts';
 import { validate } from '../schema.ts';
 import type {
   Env,
+  Key,
   Manifest,
   PathEntry,
   Person,
+  RawKey,
   RawManifest,
   RawPaths,
   RawReady,
@@ -95,7 +97,14 @@ function serviceOf(name: string, s: RawService): Service {
     env: strings(s.env),
     isolate: s.isolate ?? null,
     drive: s.drive ?? null,
+    keys: s.keys ?? {},
   };
+}
+
+function keyOf(name: string, k: RawKey): Key {
+  if (k === null) return { name, from: null, find: null };
+  if (typeof k === 'string') return { name, from: k, find: null };
+  return { name, from: k.from ?? null, find: k.find ?? null };
 }
 
 const fromOf = (glob: string): PathEntry['from'] =>
@@ -180,6 +189,26 @@ function checkWhatTheSchemaCant(m: Manifest): void {
   };
   defaults('person', Object.values(m.people), 'people');
   defaults('world', Object.values(m.worlds), 'worlds');
+  for (const s of Object.values(m.services))
+    for (const [env, key] of Object.entries(s.keys)) {
+      named('The key', key, Object.keys(m.keys), ['services', s.name, 'keys', env]);
+      const alsoFrom =
+        env in s.env
+          ? 'its env'
+          : env === 'PORT' || env === 'REHEARSE_SCRATCH' || env === s.isolate?.env
+            ? 'Rehearse'
+            : Object.values(m.standins).find(
+                (x) =>
+                  (x.services === null || x.services.includes(s.name)) &&
+                  (env in x.env || env in (x.real?.env ?? {})),
+              )?.name;
+      if (alsoFrom)
+        refuse(
+          m.file,
+          at(['services', s.name, 'keys', env]),
+          `${s.name} gets ${env} from both ${alsoFrom.includes(' ') || alsoFrom === 'Rehearse' ? alsoFrom : `the stand-in ${alsoFrom}`} and its keys: give it one of them.`,
+        );
+    }
   for (const [i, rule] of [...m.setAside.keys, ...m.setAside.values].entries()) {
     try {
       void new RegExp(rule);
@@ -276,6 +305,7 @@ export function manifestFrom(text: string, file: string): Manifest {
     },
     affected: { graph: raw.affected?.graph ?? null, inert: raw.affected?.inert ?? [...INERT_BY_DEFAULT] },
     budget: { services: raw.budget?.services ?? 1, checkouts: raw.budget?.checkouts ?? 3 },
+    keys: Object.fromEntries(Object.entries(raw.keys ?? {}).map(([n, k]) => [n, keyOf(n, k)])),
     lineOf: (at, key) => read.lineOf(at, key),
   };
   checkWhatTheSchemaCant(m);

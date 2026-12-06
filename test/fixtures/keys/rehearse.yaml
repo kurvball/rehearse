@@ -1,0 +1,12 @@
+services:
+  api:
+    up: node server.cjs {{port}}
+    port: auto
+    keys: { PAYMENTS_KEY: payments, CARRIER_KEY: carrier }
+  worker:
+    up: node worker.cjs
+    keys: { PAYMENTS_KEY: payments }
+keys:
+  payments: op://Shop/Payments/test secret key
+  carrier: { find: "The carrier's developer page, under Sandbox keys" }
+  unused:

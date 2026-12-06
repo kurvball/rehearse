@@ -7,6 +7,7 @@
 - `rehearse init [--detect] [--force] [--json]`: writes a starter rehearse.yaml, every block commented. With --detect it fills in what the repository has (base from origin/HEAD, prepare from the lockfile, a service per app whose dev script runs Vite, Next, Astro or a Node server reading PORT, and globs for stories, flows, .hurl and *.rehearse.yaml), each block commented with what it was detected from; --json adds `detected` {base, findings: [{kind, name?, from, count?, written, why, next?}], next} (schema init), naming what it found but couldn't write (OpenAPI, Playwright, a dev server it can't give a port). It writes only rehearse.yaml.
 - `rehearse check [--json]`: reads the manifest and every scenario file; says what it can't read and where (schema check).
 - `rehearse services | people | worlds [--json]`: what can come up; who you can sign in as (people: the sign-in shape {name: {token, …}}, everyone described in about; tokens only with --json); the named starting states.
+- `rehearse keys [--check] [--json]` and `rehearse keys add <key>`: the keys services need (manifest `keys`: an op:// reference, or this computer's key store), where each comes from and who gets it as which variable; --check looks each up (found, missing, live, short, unreadable; exit 1 when one isn't there); add keeps one on this computer from stdin. Never prints a key (schema keys).
 - `rehearse list [--affected <file>… | --since <ref>] [--json]`: the scenarios, or those a change reaches, each with reachedBy (schema list).
 - `rehearse up [<service>…] [--world] [--real <stand-in>]` and `rehearse down [--all]`: services left running with a world built on them (schema up).
 - `rehearse run <scenario> [--on <checkout|ref>] [--world] [--as <person>] [--real <stand-in>] [--keep] [--parallel <n>] --json`: one observation (schema observation).
@@ -38,7 +39,7 @@
 ## Schemas (schema/v1/)
 
 - manifest.schema.json: rehearse.yaml. flow.schema.json: *.flow.yaml. file-scenario.schema.json: *.rehearse.yaml. announce.schema.json: announcements, and what `rehearse announce --json` prints.
-- check, init, services, people, worlds, list, up, observation, comparison, drive, record, open, static, try, clean, validate, error: one per command's --json output, each with a sample in schema/v1/samples/.
+- check, init, services, keys, people, worlds, list, up, observation, comparison, drive, record, open, static, try, clean, validate, error: one per command's --json output, each with a sample in schema/v1/samples/.
 - dependents.schema.json: what Rehearse reads from an import graph (`ashlar dependents <files> --json`, or the manifest's affected.graph).
 - Within v1 an output only gains optional fields, and open string fields may gain values: readers ignore what they don't know.
 

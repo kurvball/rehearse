@@ -4,6 +4,7 @@ export { findManifest, hashOf, INERT_BY_DEFAULT, loadManifest, MANIFEST_FILE, ma
 export {
   KIND_BLOCK,
   KINDS,
+  type Key,
   type Kind,
   type Manifest,
   type PathEntry,

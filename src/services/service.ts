@@ -13,6 +13,7 @@ import { connect, createServer } from 'node:net';
 import path from 'node:path';
 import { RehearseError } from '../errors.ts';
 import { sh, tail } from '../exec.ts';
+import { keysFor, knowKeys, maskKeysIn, withoutKeys } from '../keys/index.ts';
 import { fill, fillEnv, type Manifest, type Service, type Standin } from '../manifest/index.ts';
 import {
   alive,
@@ -261,13 +262,19 @@ export async function restart(
   if (!s || !restartable(r)) return null;
   const cwd = s.cwd ? path.resolve(r.checkout, s.cwd) : r.checkout;
   const env = envOf(m, r);
+  let keys: Record<string, string>;
+  try {
+    keys = await keysFor(m, s);
+  } catch (error) {
+    return (error as Error).message;
+  }
   await sh(r.down!, { cwd, env, timeoutMs: 60_000 });
   await whileDown();
-  const up = await sh(r.up!, { cwd, env, timeoutMs: s.timeoutMs });
+  const up = await sh(r.up!, { cwd, env: { ...env, ...keys }, timeoutMs: s.timeoutMs });
   const upSaidThisTime = logOf(m, s.name, r.checkout);
-  writeFileSync(upSaidThisTime, `${up.stdout}${up.stderr}`);
+  writeFileSync(upSaidThisTime, withoutKeys(`${up.stdout}${up.stderr}`));
   if (up.code !== 0)
-    return `${s.name} didn't come up again (exit ${up.code}): ${tail(up.stderr || up.stdout)}`;
+    return `${s.name} didn't come up again (exit ${up.code}): ${tail(withoutKeys(up.stderr || up.stdout))}`;
   const vars = varsOf(m, r);
   const begun = Date.now();
   while (!(await readyNow(s.ready, vars, env, cwd, upSaidThisTime, r.port))) {
@@ -300,10 +307,13 @@ export async function bringUp(
   checkout: string,
   options: UpOptions,
 ): Promise<Running> {
-  const already = runningServices(m.dir).find(
-    (r) => r.name === s.name && path.resolve(r.checkout) === path.resolve(checkout),
-  );
+  const upThere = () =>
+    runningServices(m.dir).find(
+      (r) => r.name === s.name && path.resolve(r.checkout) === path.resolve(checkout),
+    );
+  const already = upThere();
   if (already) {
+    await knowKeys(m, s);
     if (alive(already.pid) || !s.ready) return already;
     if (
       await readyNow(
@@ -321,6 +331,9 @@ export async function bringUp(
       return already;
     forget(m.dir, already.name, already.checkout);
   }
+  const keys = await keysFor(m, s);
+  const startedMeanwhile = upThere();
+  if (startedMeanwhile && alive(startedMeanwhile.pid)) return startedMeanwhile;
   let port: number | null = null;
   if (s.port === 'auto') port = await freePort();
   else if (typeof s.port === 'number') {
@@ -358,7 +371,7 @@ export async function bringUp(
   options.progress?.(`Bringing ${s.name} up in ${checkout}: ${command}`);
   const child = spawn('/bin/sh', ['-c', command], {
     cwd,
-    env: { ...process.env, ...env },
+    env: { ...process.env, ...env, ...keys },
     stdio: ['ignore', out, out],
     detached: true,
   });
@@ -393,8 +406,9 @@ export async function bringUp(
   remember(m.dir, running);
   startedHereNotHandedOver.set(keyOf(running), { m, r: running });
   const begun = Date.now();
-  const said = () => tail(readFileSync(log, 'utf8'), 4);
+  const said = () => tail(withoutKeys(readFileSync(log, 'utf8')), 4);
   const giveUp = async (why: string): Promise<never> => {
+    maskKeysIn(log);
     await bringDown(m, running);
     throw new RehearseError('service', why);
   };
@@ -410,6 +424,7 @@ export async function bringUp(
       );
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
+  maskKeysIn(log);
   running.starting = false;
   running.daemon = exited === 0;
   remember(m.dir, running);

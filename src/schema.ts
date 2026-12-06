@@ -11,6 +11,7 @@ export const SCHEMAS = [
   'file-scenario',
   'announce',
   'services',
+  'keys',
   'people',
   'worlds',
   'list',

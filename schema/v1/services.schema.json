@@ -45,6 +45,11 @@
             "description": "The service's own driver for flows and rehearse drive, when it has one.",
             "type": ["string", "null"]
           },
+          "keys": {
+            "description": "The keys its up is given as it starts: an environment variable's name, then the key's name in rehearse keys.",
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
           "standins": {
             "description": "The stand-ins that apply to it.",
             "type": "array",

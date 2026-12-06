@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "kept": "the Secret Service",
+  "keys": [
+    {
+      "name": "payments",
+      "from": "op://Shop/Payments/test secret key",
+      "find": null,
+      "services": [{ "service": "api", "env": "PAYMENTS_KEY" }],
+      "state": "found",
+      "says": "It's there."
+    },
+    {
+      "name": "carrier",
+      "from": null,
+      "find": "The carrier's developer page, under Sandbox keys",
+      "services": [{ "service": "api", "env": "CARRIER_KEY" }],
+      "state": "missing",
+      "says": "It isn't kept on this computer: add it with `rehearse keys add carrier`. Where to find it: The carrier's developer page, under Sandbox keys"
+    }
+  ]
+}

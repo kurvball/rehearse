@@ -18,6 +18,7 @@ export async function servicesOut(m: Manifest) {
       down: s.down,
       isolate: s.isolate,
       drive: s.drive,
+      keys: s.keys,
       standins: Object.values(m.standins)
         .filter((x) => x.services === null || x.services.includes(s.name))
         .map((x) => x.name),

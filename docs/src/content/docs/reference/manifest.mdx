@@ -5,6 +5,7 @@ type: reference
 ---
 
 import { Aside } from '@astrojs/starlight/components';
+import Since from '../../../components/Since.astro';
 
 `rehearse.yaml` says what a repository has: the branch production runs, its services, people, worlds, stand-ins and
 scenarios. Every block is optional. A repository declares what it has. The following example declares every block.
@@ -21,6 +22,7 @@ services:
     ready: http://127.0.0.1:{{port}}/health
     env: { NODE_ENV: test }
     isolate: { env: ACME_STATE_DIR }
+    keys: { PAYMENTS_KEY: payments, CARRIER_KEY: carrier }
   app:
     up: pnpm drive start --scenario {{world}}
     ready: { command: pnpm drive snapshot --json }
@@ -64,6 +66,9 @@ setAside:
   keys: ['^requestId$']
   keep: ['$.expiresAt']
 budget: { services: 1, checkouts: 3 }
+keys:
+  payments: op://Acme/Payments/test secret key
+  carrier: { find: "The carrier's developer page, under Sandbox keys" }
 ```
 
 This is `schema/v1/samples/manifest.yaml`. The schema is `schema/v1/manifest.schema.json`. `rehearse init` writes a
@@ -104,6 +109,7 @@ rehearse.yaml:5: services.api has no field “readdy”.
 | [`setAside`](#setaside)   | map            | none                                                       | More to set aside before comparing, and what never to.                                                     |
 | [`affected`](#affected)   | map            | [Ashlar](https://github.com/kurvball/ashlar), when present | How `list --affected` finds what a change reaches.                                                         |
 | [`budget`](#budget)       | map            | 1 set of services, 3 checkouts                             | How much may run at once on this machine.                                                                  |
+| [`keys`](#keys)           | map            | none                                                       | The keys services need, and where each comes from. <Since v="unreleased" />                                |
 
 ### prepare
 
@@ -177,6 +183,7 @@ A service is what can come up: a server, an app, a daemon. Its name matches `[A-
 | `env`      | map of strings, numbers, booleans                | none                                           | Environment variables it gets. Values take placeholders.                                     |
 | `isolate`  | `{ env: NAME }`                                  | none                                           | Gives each copy its own scratch folder, in the variable `NAME`, so base and head keep apart. |
 | `drive`    | command                                          | none                                           | The service's own driver, for flows and `rehearse drive`.                                    |
+| `keys`     | map of variable names to [keys](#keys)           | none                                           | The keys its `up` gets as it starts. <Since v="unreleased" />                                |
 
 ### ready
 
@@ -206,6 +213,7 @@ and says what its log last said.
 - `up` runs in a shell in its own process group, in `cwd`.
 - It gets `PORT` (when it has a port), `REHEARSE_SCRATCH` (its scratch folder under `.rehearse/scratch/`), the
   `isolate` variable, its `env`, and the `env` of each stand-in that applies to it.
+- Its `up` also gets its [keys](#keys), looked up as it starts. Its `ready` command, `down` and `drive` don't.
 - Its output goes to `.rehearse/logs/<name>@<hash>.log`.
 - To stop it, Rehearse runs `down` when there is one, then ends its process group (`SIGTERM`, then `SIGKILL` after 5
   seconds), then removes its scratch folder.
@@ -612,6 +620,63 @@ budget: { services: 1, checkouts: 3 }
 
 With `services` of 2 or more, `rehearse compare --parallel 2` runs the base and the head at once, one set of services
 each.
+
+## keys
+
+<Since v="unreleased" />
+
+The following example names two keys and gives both to the API as it starts.
+
+```yaml title="rehearse.yaml"
+services:
+  api:
+    up: pnpm --filter api serve --port {{port}}
+    port: auto
+    keys: { PAYMENTS_KEY: payments, CARRIER_KEY: carrier }
+keys:
+  payments: op://Shop/Payments/test secret key
+  carrier: { find: "The carrier's developer page, under Sandbox keys" }
+```
+
+A key is a secret a service needs, such as a payment provider's test key. The manifest says where each comes from,
+never its value, so the file stays safe to commit. A service's `keys` maps an environment variable to a key's name.
+
+| Field  | Type   | Default       | What it is                                                                                    |
+| ------ | ------ | ------------- | --------------------------------------------------------------------------------------------- |
+| `from` | string | this computer | A password manager's reference, `op://<vault>/<item>/<field>`, read through 1Password's `op`. |
+| `find` | string | none          | Where a person finds the key to add it, such as the provider's page for test keys.            |
+
+A string is the key's `from`. A key with no `from` (an empty entry, or one with only `find`) is kept in this computer's
+own key store, under the service `rehearse` and the key's name:
+
+| On      | Key store          | Rehearse asks it through                                   |
+| ------- | ------------------ | ---------------------------------------------------------- |
+| macOS   | The keychain       | `security`, a generic password                             |
+| Linux   | The Secret Service | `secret-tool`, with the attributes `service` and `account` |
+| Windows | Credential Manager | PowerShell, a generic credential named `rehearse:<key>`    |
+
+[`rehearse keys add <key>`](../cli/#keys) adds one there. Two projects on one computer that name a key alike share it,
+so name a key for its project when they differ (`shop-payments`).
+
+Rehearse looks each key up every time the service starts, and gives it only to that `up`. It never writes a key to a
+file, the registry in `.rehearse/services/` included, and replaces any key it has given with `{{key:<name>}}` in
+everything it prints or keeps: its output and errors, observations, the stage, and the service's own log up to the
+moment it is ready. What the service writes to its log after that is its own. On a Mac, `rehearse keys add` hands the
+key to `security` on its command line, where the computer's other processes could see it for that moment.
+
+It refuses a key, and leaves the service down, when:
+
+- the key isn't there, or is empty (`no_key`);
+- the key, or its `op://` reference, says `live`, `prod` or `production` as a word, as `sk_live_…` does (`live_key`):
+  services rehearse on test keys only, and a live reference is never read;
+- the key is shorter than 8 characters, too short to keep out of what Rehearse prints, or the password manager or key
+  store doesn't answer (`key`).
+
+When the manifest loads, a service's `keys` must name a key in `keys`, and a variable it gets a key as can't also come
+from its `env`, a stand-in's `env`, or Rehearse (`PORT`, `REHEARSE_SCRATCH`, the `isolate` variable).
+
+A process that finds a service already up, brought up by another `rehearse up`, looks its keys up too, so it can keep
+them out of what it prints as well.
 
 ## Placeholders
 

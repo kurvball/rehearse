@@ -11,6 +11,7 @@ import { record } from './record.ts';
 import { run } from './run.ts';
 import { down, up } from './up.ts';
 import { init } from './init.ts';
+import { keys } from './keys.ts';
 import { people } from './people.ts';
 import { services } from './services.ts';
 import { stage } from './stage.ts';
@@ -27,6 +28,7 @@ export const COMMANDS: readonly Command[] = [
   init,
   check,
   services,
+  keys,
   people,
   worlds,
   list,

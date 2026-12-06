@@ -11,6 +11,7 @@ import {
   type SignedInAgain,
   type StandinUse,
 } from '../kinds/index.ts';
+import { knowKeys, withoutKeysDeep } from '../keys/index.ts';
 import { fill, type Kind, type Manifest } from '../manifest/index.ts';
 import { signIn } from '../people/index.ts';
 import {
@@ -209,6 +210,8 @@ async function runGroup(
   const out: GroupRun = { observations: new Map(), notRun: [], broke: null };
   const started: Running[] = [];
   let running = upAlready;
+  for (const r of upAlready)
+    if (needed.has(r.name) && m.services[r.name]) await knowKeys(m, m.services[r.name]!);
   const vars = () => baseVars(m, checkout, running);
   let bringingUp: string | null = null;
   try {
@@ -279,7 +282,7 @@ async function runGroup(
       for (const s of these) for (const name of runner.services(s, m)) broughtUpAndUnused.delete(name);
       const ms = Math.round((Date.now() - begun) / Math.max(1, these.length));
       for (const s of these) {
-        const r = ran.get(s.id);
+        const r = withoutKeysDeep(ran.get(s.id));
         if (!r) continue;
         if (
           r.broke &&

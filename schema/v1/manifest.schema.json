@@ -132,12 +132,42 @@
         }
       },
       "additionalProperties": false
+    },
+    "keys": {
+      "description": "The keys services need, by name: where each comes from, never its value. A key is given to a service's up as it starts, as the service's own keys say, and is never written or printed.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/key" }
     }
   },
   "additionalProperties": false,
   "$defs": {
     "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$" },
     "command": { "type": "string", "minLength": 1 },
+    "key": {
+      "description": "Where a key comes from: a password manager's reference such as op://Shop/Payments/test key, read through 1Password's op; or, with no from, this computer's own key store (the keychain on a Mac, the Secret Service on Linux, Credential Manager on Windows), under the key's name. A string is its from.",
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/keyFrom" },
+        {
+          "type": "object",
+          "properties": {
+            "from": { "$ref": "#/$defs/keyFrom" },
+            "find": {
+              "description": "Where a person finds the key to add it, such as the provider's page for test keys.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "keyFrom": {
+      "description": "A password manager's reference to the key: op://<vault>/<item>/<field>.",
+      "type": "string",
+      "pattern": "^op://[^/]+/[^/]+/.+$"
+    },
     "env": {
       "type": "object",
       "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
@@ -201,6 +231,12 @@
         "drive": {
           "description": "The service's own driver for flows and rehearse drive, such as 'pnpm drive'. It takes the drive steps and answers in the drive result JSON (drive.schema.json).",
           "$ref": "#/$defs/command"
+        },
+        "keys": {
+          "description": "The keys its up is given as it starts: an environment variable's name, then the name of a key in the manifest's keys.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "additionalProperties": { "$ref": "#/$defs/name" }
         }
       },
       "additionalProperties": false

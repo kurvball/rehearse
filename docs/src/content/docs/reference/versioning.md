@@ -54,6 +54,9 @@ takes is a new optional field.
   caller does.
 - `bringUp(manifest, service, checkout, options)` brings one service up in a checkout and waits until it is ready.
   The caller stops it with `bringDown(manifest, running)`.
+- `keysOut(manifest, { check })` lists the keys a manifest names as `rehearse keys --json` does, and
+  `keepKey(manifest, name, value)` keeps one on this computer as `rehearse keys add` does, refusing what it refuses.
+  `withoutKeys(text)` replaces each key Rehearse gave in this process with `{{key:<name>}}`.
 - A `RehearseError` is a refusal: its `code` is stable, and its `says` is for people.
 - `@kurvball/rehearse/worlds` exports `defineWorld` and `worldMain`, to write [worlds](/reference/manifest/#worlds)
   in TypeScript.

@@ -80,14 +80,15 @@ export interface Affected {
   reached: Reached[];
 }
 
+const ASHLAR_IN_THE_CHECKOUT = 'node_modules/.bin/ashlar';
+
 export function graphCommand(m: Manifest, checkout: string): string | null {
   if (m.affected.graph) return m.affected.graph;
   const config = ['ts', 'mts', 'js', 'mjs', 'json'].some((ext) =>
     existsSync(path.join(checkout, `ashlar.config.${ext}`)),
   );
   if (!config) return null;
-  const local = path.join(checkout, 'node_modules', '.bin', 'ashlar');
-  if (existsSync(local)) return `${JSON.stringify(local)} dependents`;
+  if (existsSync(path.join(checkout, ASHLAR_IN_THE_CHECKOUT))) return `${ASHLAR_IN_THE_CHECKOUT} dependents`;
   const onPath = (process.env.PATH ?? '')
     .split(path.delimiter)
     .filter(Boolean)

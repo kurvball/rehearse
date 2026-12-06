@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Comparison } from '../src/compare/index.ts';
@@ -270,6 +270,31 @@ describe('a repository that is one package, with an import graph', () => {
       ).scenarios.map((s) => s.id);
     expect(await reached('src/util.ts')).toEqual(['scenarios/a.rehearse.yaml']);
     expect(await reached('package.json')).toEqual(['scenarios/a.rehearse.yaml', 'scenarios/b.rehearse.yaml']);
+  });
+
+  it('runs the checkout’s own Ashlar from the checkout, so the folder’s name never reaches the shell', async () => {
+    const dir = path.join(scratch({}), 'shop $(touch injected) `touch injected`');
+    const files = {
+      'package.json': '{"name": "one", "private": true}\n',
+      'ashlar.config.ts': 'export default {};\n',
+      'rehearse.yaml': "scenarios:\n  files: ['scenarios/*.rehearse.yaml']\n",
+      'scenarios/a.rehearse.yaml':
+        "name: A\ncovers: ['src/a.ts']\nrun: echo a > {{output}}/a.txt\noutput: { file: a.txt, layout: lines }\n",
+      'graph.mjs': `process.stdout.write(JSON.stringify({ v: 1, dependents: { 'src/util.ts': ['src/a.ts'] } }));\n`,
+      'node_modules/.bin/ashlar': '#!/bin/sh\nexec node graph.mjs "$@"\n',
+    };
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      writeFileSync(path.join(dir, file), text, { mode: 0o755 });
+    }
+    gitIn(dir, 'init', '-q', '-b', 'main');
+    const listed = await cli(dir, 'list', '--affected', 'src/util.ts', '--json');
+    expect(listed.json).toMatchObject({
+      by: 'graph',
+      graph: 'node_modules/.bin/ashlar dependents',
+      scenarios: [{ id: 'scenarios/a.rehearse.yaml' }],
+    });
+    expect(existsSync(path.join(dir, 'injected'))).toBe(false);
   });
 });
 

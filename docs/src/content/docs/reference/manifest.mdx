@@ -225,7 +225,7 @@ and says what its log last said.
   service's
   `{{<service>_url}}` or `{{<service>_port}}` brings that one up first, whatever brings it up: a run, `rehearse up`,
   `rehearse drive` or the stage. Otherwise services come up in the order the manifest lists them. Services that name
-  each other in a circle are refused. <Since v="unreleased" />
+  each other in a circle are refused. <Since v="1.16.0" />
 - It gets `PORT` (when it has a port), `REHEARSE_SCRATCH` (its scratch folder under `.rehearse/scratch/`), the
   `isolate` variable, its `env`, and the `env` of each stand-in that applies to it.
 - Its `up` also gets its [keys](#keys), looked up as it starts. Its `ready` command, `down` and `drive` don't.

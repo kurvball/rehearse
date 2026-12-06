@@ -150,8 +150,9 @@ export function refsOf(given: readonly string[], flag: string): Record<string, s
       throw usage(
         `--${flag} takes a repository's name, = and a ref or folder, as in api=feature-x: not “${value}”.`,
       );
-    if (named[1]! in refs) throw usage(`--${flag} names ${named[1]} twice.`);
-    refs[named[1]!] = named[2]!;
+    const [, name = '', ref = ''] = named;
+    if (name in refs) throw usage(`--${flag} names ${name} twice.`);
+    refs[name] = ref;
   }
   return refs;
 }

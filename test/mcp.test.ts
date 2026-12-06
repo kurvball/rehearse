@@ -81,8 +81,14 @@ describe('the tools rehearse mcp serves', () => {
     expect(client.getServerVersion()).toEqual({ name: 'rehearse', version: VERSION });
     expect(client.getInstructions()).toContain('SKILL.md');
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(['list', 'compare', 'drive', 'announce']);
-    const schemaOf = { list: 'list', compare: 'comparison', drive: 'drive', announce: 'announce' } as const;
+    expect(tools.map((t) => t.name)).toEqual(['list', 'compare', 'drive', 'announce', 'answer']);
+    const schemaOf = {
+      list: 'list',
+      compare: 'comparison',
+      drive: 'drive',
+      announce: 'announce',
+      answer: 'try',
+    } as const;
     for (const tool of tools) {
       const name = tool.name as keyof typeof schemaOf;
       expect(tool.outputSchema).toEqual(outputSchemaOf(schemaOf[name]));
@@ -127,6 +133,19 @@ describe('the tools rehearse mcp serves', () => {
     expect(byName.compare!.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: true });
     expect(byName.announce!.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: true });
     expect(byName.drive!.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: false });
+    expect(byName.answer!.inputSchema).toMatchObject({
+      required: ['scenario'],
+      properties: {
+        works: { type: 'boolean' },
+        by: { type: 'string' },
+        mode: { enum: ['base', 'head', 'diff'] },
+      },
+    });
+    expect(byName.answer!.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+    });
   });
 
   it('refuse what the command refuses, and arguments their schema doesn’t allow, with usage', async () => {
@@ -143,7 +162,7 @@ describe('the tools rehearse mcp serves', () => {
     );
     expect(refusedWith(await call(client, 'drive', {}), 'usage').says).toBe('The drive tool needs “step”.');
     expect(refusedWith(await call(client, 'stage'), 'usage').says).toBe(
-      'Rehearse has no tool “stage”. It has list, compare, drive, announce.',
+      'Rehearse has no tool “stage”. It has list, compare, drive, announce, answer.',
     );
   });
 });
@@ -222,6 +241,25 @@ describe('each tool answers as its command does', () => {
       v: 1,
       changes: [{ scenario: 'packages/report/**', why: 'Said on the command line.' }],
     });
+
+    const given = await call(client, 'answer', {
+      scenario: `${CALLS}#The count is right`,
+      doesnt: true,
+      by: 'agent:Lead',
+      for: 'Robin',
+      note: 'Skips the cheap items.',
+    });
+    expect(given.isError).toBe(false);
+    expect(answered(given, 'try')).toMatchObject({
+      scenario: `${CALLS}#The count is right`,
+      works: false,
+      speaker: { kind: 'agent', name: 'Lead', onBehalfOf: 'Robin' },
+      verdict: 'fails',
+    });
+    refusedWith(
+      await call(client, 'answer', { scenario: `${CALLS}#The count is right`, works: true }),
+      'usage',
+    );
   }, 400_000);
 
   it('a cancelled compare stops what it brought up, as Ctrl-C does', async () => {
@@ -279,7 +317,13 @@ describe('rehearse mcp, started the way a client starts it', () => {
     expect(initialized.result.serverInfo).toEqual({ name: 'rehearse', version: VERSION });
     server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
     const listed = (await ask(2, 'tools/list')) as { result: { tools: { name: string }[] } };
-    expect(listed.result.tools.map((t) => t.name)).toEqual(['list', 'compare', 'drive', 'announce']);
+    expect(listed.result.tools.map((t) => t.name)).toEqual([
+      'list',
+      'compare',
+      'drive',
+      'announce',
+      'answer',
+    ]);
     const answer = (await ask(3, 'tools/call', { name: 'list', arguments: {} })) as {
       result: CallToolResult;
     };

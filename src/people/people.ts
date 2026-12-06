@@ -83,6 +83,17 @@ export interface SignInPlace {
   fill(text: string): string;
 }
 
+export const tokenInTheEnvironment = (p: Person): string | undefined =>
+  (p.token && 'env' in p.token && process.env[p.token.env]) || undefined;
+
+export const tokensInTheEnvironment = (m: Manifest): Record<string, string> =>
+  Object.fromEntries(
+    Object.values(m.people).flatMap((p) => {
+      const token = tokenInTheEnvironment(p);
+      return token ? [[p.name, token]] : [];
+    }),
+  );
+
 export async function signIn(m: Manifest, place: SignInPlace): Promise<SignedIn> {
   const out: SignedIn = { tokens: {}, fields: {}, variables: {} };
   if (m.signIn) {
@@ -113,7 +124,7 @@ export async function signIn(m: Manifest, place: SignInPlace): Promise<SignedIn>
   for (const p of Object.values(m.people)) {
     if (out.tokens[p.name] || !p.token) continue;
     if ('env' in p.token) {
-      const v = process.env[p.token.env];
+      const v = tokenInTheEnvironment(p);
       if (v) out.tokens[p.name] = v;
       continue;
     }

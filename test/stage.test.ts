@@ -231,6 +231,65 @@ describe('the stage’s API', () => {
     expect(after).toMatchObject({ status: 200, body: { count: 3 } });
   });
 
+  it('keeps an answer given on the command line as the stage keeps one, and refuses one that doesn’t say who', async () => {
+    const id = `${CALLS}#The count is right`;
+    const out = await cli(
+      dir,
+      'answer',
+      id,
+      '--doesnt',
+      '--by',
+      'agent:Lead',
+      '--for',
+      'Robin',
+      '--note',
+      'Still skips the cheap items.',
+      '--mode',
+      'diff',
+      '--json',
+    );
+    expect(out.code).toBe(0);
+    meets('try', out.json);
+    expect(out.json).toMatchObject({
+      scenario: id,
+      works: false,
+      note: 'Still skips the cheap items.',
+      speaker: { kind: 'agent', name: 'Lead', onBehalfOf: 'Robin' },
+      mode: 'diff',
+      verdict: 'fails',
+    });
+    expect((out.json as { base: unknown }).base).toEqual(expect.stringMatching(/^[0-9a-f]{40}$/));
+    expect((await get<{ tries: unknown[] }>(`/api/tries?id=${encodeURIComponent(id)}`)).tries[0]).toEqual(
+      out.json,
+    );
+    expect((await cli(dir, 'answer', id, '--works', '--by', 'person:Robin')).text).toBe(
+      `Kept: ✓ Works for ${id} (head), by Robin; it was fails.\n`,
+    );
+    for (const wrong of [
+      [id, '--works'],
+      [id, '--works', '--by', 'Lead'],
+      [id, '--works', '--by', 'robot:Lead'],
+      [id, '--works', '--doesnt', '--by', 'person:Robin'],
+      [id, '--works', '--by', 'person:Robin', '--mode', 'sideways'],
+    ])
+      expect((await cli(dir, 'answer', ...wrong, '--json')).json).toMatchObject({ error: { code: 'usage' } });
+    expect(
+      (await cli(dir, 'answer', 'nope#Nothing', '--works', '--by', 'person:Robin', '--json')).json,
+    ).toMatchObject({
+      error: { code: 'no_scenario' },
+    });
+    gitIn(dir, 'commit', '-q', '--allow-empty', '-m', 'Later than the comparison');
+    try {
+      expect((await cli(dir, 'answer', id, '--works', '--by', 'person:Robin', '--json')).json).toMatchObject({
+        verdict: null,
+        base: null,
+        head: expect.stringMatching(/^[0-9a-f]{40}$/),
+      });
+    } finally {
+      gitIn(dir, 'reset', '-q', '--soft', 'HEAD~1');
+    }
+  });
+
   it('keeps only a try that says whether it works, for a scenario that exists', async () => {
     expect((await post<{ error: { code: string } }>('/api/try', {})).error.code).toBe('usage');
     expect(

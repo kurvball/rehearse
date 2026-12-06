@@ -17,6 +17,7 @@ export interface PartialComparison {
 export interface LastCompared {
   reread(): { whole: WholeComparison; partial: PartialComparison };
   latest(): Comparison | null;
+  newerOf(id: string): { entry: Compared; comparison: Comparison } | null;
   newerEntryOf(id: string): Compared | null;
   someComparedOnItsOwnSince(at: number): boolean;
 }
@@ -60,7 +61,7 @@ export function lastCompared(compareDir: string, head: string, base: BaseAsked):
   };
   let whole: WholeComparison = { at: -2, comparison: null, byId: new Map() };
   let partial: PartialComparison = { at: -2, comparison: null };
-  const eachOnItsOwn = new Map<string, { at: number; entry: Compared }>();
+  const eachOnItsOwn = new Map<string, { at: number; entry: Compared; comparison: Comparison }>();
   const rereadWhenChanged = () => {
     const wholeAt = modifiedAt(path.join(compareDir, 'latest.json'));
     if (wholeAt !== whole.at) {
@@ -75,10 +76,18 @@ export function lastCompared(compareDir: string, head: string, base: BaseAsked):
     if (partialAt !== partial.at) {
       const comparison = readIfOfThisHeadAndBase(path.join(compareDir, 'latest-partial.json'));
       partial = { at: partialAt, comparison };
-      for (const e of comparison?.scenarios ?? [])
-        eachOnItsOwn.set(e.scenario.id, { at: partialAt, entry: e });
+      if (comparison)
+        for (const e of comparison.scenarios)
+          eachOnItsOwn.set(e.scenario.id, { at: partialAt, entry: e, comparison });
     }
     return { whole, partial };
+  };
+  const newerOf = (id: string): { entry: Compared; comparison: Comparison } | null => {
+    const r = rereadWhenChanged();
+    const own = eachOnItsOwn.get(id);
+    if (own && own.at > r.whole.at) return { entry: own.entry, comparison: own.comparison };
+    const entry = r.whole.byId.get(id);
+    return entry && r.whole.comparison ? { entry, comparison: r.whole.comparison } : null;
   };
   return {
     reread: rereadWhenChanged,
@@ -86,11 +95,8 @@ export function lastCompared(compareDir: string, head: string, base: BaseAsked):
       const r = rereadWhenChanged();
       return r.whole.comparison ?? r.partial.comparison;
     },
-    newerEntryOf(id) {
-      const r = rereadWhenChanged();
-      const own = eachOnItsOwn.get(id);
-      return own && own.at > r.whole.at ? own.entry : (r.whole.byId.get(id) ?? null);
-    },
+    newerOf,
+    newerEntryOf: (id) => newerOf(id)?.entry ?? null,
     someComparedOnItsOwnSince: (at) => [...eachOnItsOwn.values()].some((e) => e.at > at),
   };
 }

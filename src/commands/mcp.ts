@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { Command } from './command.ts';
 import { said } from './command.ts';
 import { announce } from './announce.ts';
+import { answer } from './answer.ts';
 import { compare } from './compare.ts';
 import { drive } from './drive.ts';
 import { list } from './list.ts';
@@ -21,6 +22,10 @@ export const TOOLS: readonly Tool[] = [
     output: 'announce',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     notArguments: ['format'],
+  }),
+  toolOf(answer, {
+    output: 'try',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   }),
 ];
 

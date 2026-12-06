@@ -254,7 +254,7 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
     (step) => w.progress(`  ${toldWords(step)}`),
   );
   const knownSecrets = new Set<string>();
-  const typedSecrets = new Map<string, string>();
+  const typedSecrets = new Map<string, string[]>();
   const namesHidden = async (seen: Seen, read: Promise<string[] | null>): Promise<string | null> => {
     if (!('name' in seen)) return null;
     const now = await read;
@@ -262,15 +262,17 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
     if (seen.kind !== 'text') for (const value of now) knownSecrets.add(value);
     const typedElsewhere = [...typedSecrets]
       .filter(([field]) => seen.kind !== 'text' || field !== seen.field)
-      .map(([, value]) => value);
+      .flatMap(([, values]) => values);
     return hiddenInWords(seen.name, [...knownSecrets, ...now, ...typedElsewhere]);
   };
   const keepTyped = async (seen: Seen, typed: Promise<string | null> | null): Promise<void> => {
     const readAfter = typed ? await typed : null;
-    const value = (seen.kind === 'text' && seen.secretTyped) || readAfter;
-    if (value && seen.kind === 'text') typedSecrets.set(seen.field, value);
+    const values = [...new Set([seen.kind === 'text' ? seen.secretTyped : null, readAfter])].filter(
+      (v): v is string => Boolean(v),
+    );
+    if (values.length && seen.kind === 'text') typedSecrets.set(seen.field, values);
     if (seen.kind === 'text' || seen.kind === 'unseen' || onlyEdits(seen)) return;
-    for (const v of typedSecrets.values()) knownSecrets.add(v);
+    for (const held of typedSecrets.values()) for (const v of held) knownSecrets.add(v);
   };
   const beforeNow = (): PickerBefore => {
     const tree = before;

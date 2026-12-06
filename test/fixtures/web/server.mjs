@@ -37,6 +37,8 @@ createServer((req, res) => {
 <label>Password <input type="password" name="password"></label>
 <button type="button" aria-label="Copy hunter2xyz">Copy</button>
 <input aria-label="Note for hunter2xyz">
+<input aria-label="API token" oninput="this.value = this.value.toUpperCase()">
+<button type="button" aria-label="Copy TOKEN9XYZ">Copy token</button>
 <button type="button">Run tests</button>
 <label>Long key <input type="password" name="long"></label>
 <button type="button" aria-label="Send ${'Q7'.repeat(70)}">Send</button>

@@ -381,7 +381,7 @@ export async function bringUp(
     stdio: ['ignore', out, out],
     detached: true,
     windowsHide: true,
-    windowsVerbatimArguments: shell.verbatim,
+    shell: shell.throughCmd,
   });
   closeSync(out);
   let exited: number | null | undefined;

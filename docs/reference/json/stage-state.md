@@ -1,5 +1,5 @@
 ---
-added: unreleased
+added: 1.22.0
 ---
 
 A program brings the stage up and down a step at a time, and each step answers with one of these:

@@ -6,6 +6,22 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.22.0
+
+_Released 2026-12-06._
+
+### Minor Changes
+
+- Services start and stop on Windows. There, a service's `up`, its `ready` command, its `down` and every other command
+  the manifest gives run in Git for Windows' `sh`, or in `cmd.exe` when Git has none. Stopping a service on Windows
+  ends it and every process it started, with `taskkill /T /F`. `--on` takes a folder written with backslashes or a
+  drive letter, and `~/` in `--on` or a repository's `from` is the home folder on every system.
+- A program brings the stage up and down a step at a time. `rehearse stage start` starts the stage in the background with the same flags as `rehearse stage` and answers once it is up; `rehearse stage status` says whether one runs and where; `rehearse stage stop` stops it, with the services it brought up, on every system. Each answers with the new `stage-state` schema with `--json`. The MCP server serves them as the tool `stage`, and the library exports `stageUp`, `stageState` and `stageDown`. `rehearse open` starts its stage the same way, and every message that said to `kill` the stage now says `rehearse stage stop`. Only one stage starts at a time for a repository, and `stop` also ends one still starting. The stage answers `GET /api/who` with its pid, so a stale `.rehearse/stage.json` never stops another process, and `POST /api/stop` stops it only with the secret `stage.json` keeps, which the stage's page can't read. Interrupting any Rehearse command, or stopping a stage that is still starting, now also ends the commands it was running, such as a checkout's `prepare`, which kept running before.
+
+### Patch Changes
+
+- `rehearse list --affected` and `compare --affected` run the checkout's own Ashlar as `node_modules/.bin/ashlar` from the checkout, no longer by its full path. A checkout whose folder name holds shell syntax, such as `$(…)` or a backtick, broke the command and ran that syntax; it no longer reaches the shell. The `graph` field of `list --json` now reads `node_modules/.bin/ashlar dependents`.
+
 ## 1.21.0
 
 _Released 2026-12-06._

@@ -79,6 +79,10 @@ five names close to it. When more than one element matches, give `--role`.
   service has a [`drive`](/reference/manifest/#services) command, each step goes through it: Rehearse runs
   `<drive> <step> … --json` in the service's folder and reads the last line it prints. Such a driver can't sign in as
   a person: the answer says so in `said`.
+- When that service has [`attach: cdp`](/reference/manifest/#attach), such as an Electron app: its own window,
+  reached over the DevTools protocol at its url. Rehearse signs the person in there and reloads the window once, then
+  takes the steps in it; `--start` is read from the window's own address, and `--scheme` applies. A window that isn't
+  shown gives no `screenshot`. <Since v="unreleased" />
 - Otherwise Rehearse's browser: a headless Chromium kept open by a small daemon on 127.0.0.1. `start` brings the
   service up when it isn't up in that checkout (running the world's `before`, then its `add`), signs in as `--as`
   with the person's [`browser`](/reference/manifest/#people) entry, fixes the clock at 2026-01-15T12:00:00Z, and opens

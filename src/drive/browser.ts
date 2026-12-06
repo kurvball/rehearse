@@ -36,7 +36,7 @@ type Playwright = typeof import('playwright-core');
 
 let loaded: Playwright | null = null;
 
-async function playwright(): Promise<Playwright> {
+export async function playwright(): Promise<Playwright> {
   if (loaded) return loaded;
   try {
     loaded = (await import('playwright-core')) as Playwright;
@@ -350,6 +350,15 @@ export async function contextFor(
     reducedMotion: 'reduce',
     ...(signIn?.headers && { extraHTTPHeaders: signIn.headers }),
   });
+  await signedIn(context, url, signIn);
+  return context;
+}
+
+export async function signedIn(
+  context: BrowserContext,
+  url: string | null,
+  signIn: SignIn | null,
+): Promise<void> {
   if (signIn?.cookies?.length && url)
     await context.addCookies(
       signIn.cookies.map((c) => ({
@@ -363,7 +372,6 @@ export async function contextFor(
     await context.addInitScript((values: Record<string, string>) => {
       for (const [k, v] of Object.entries(values)) window.localStorage.setItem(k, v);
     }, signIn.storage);
-  return context;
 }
 
 export function errorsOf(page: Page): string[] {
@@ -400,11 +408,11 @@ export function signInOf(
 
 export async function signInBySteps(
   page: Page,
-  origin: string,
+  origin: string | null,
   steps: readonly Step[],
 ): Promise<string | null> {
   if (steps.length === 0) return null;
-  await page.goto(origin, { waitUntil: 'load', timeout: 30_000 });
+  if (origin !== null) await page.goto(origin, { waitUntil: 'load', timeout: 30_000 });
   await calm(page);
   for (const [i, step] of steps.entries()) {
     const did = await act(page, stepCommand(step));

@@ -1,10 +1,11 @@
 ---
 title: Write flows
-description: Write a flow as steps by accessible name, reuse reach modules, run a flow over a piece, sign in as a person, or drive a service through its own driver.
+description: Write a flow as steps by accessible name, reuse reach modules, run a flow over a piece, sign in as a person, drive a service through its own driver, or drive an app in its own window.
 type: guide
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
+import Since from '../../../components/Since.astro';
 
 A flow file lists the steps a person takes, by the names a screen reader says.
 
@@ -385,6 +386,44 @@ yet, skips it: the app is already as its world starts.
 That needs a `down` command, and an `up` that hands the app over to a daemon and exits. When the service can't be
 brought up afresh, the flows share the app, in order, and each one that didn't start afresh says so in its `said`:
 it started where the last one left the app, or with the app as it found it.
+
+## Drive an app in its own window
+
+An Electron app shows its own window rather than a page at a URL. Start it with the DevTools protocol on its port, and
+give the service `attach: cdp`: every flow on it, and `rehearse drive`, then takes its steps in the app's window, with
+Rehearse's own names, trees and screenshots. <Since v="unreleased" />
+
+```yaml title="rehearse.yaml"
+services:
+  api:
+    up: pnpm --filter api serve --port {{port}}
+    port: auto
+  app:
+    describe: The desktop app, on this copy's api
+    up: pnpm exec electron . --remote-debugging-port={{port}} --user-data-dir={{scratch}}
+    port: auto
+    env: { APP_API_URL: '{{api_url}}' }
+    attach: cdp
+```
+
+Read it top to bottom:
+
+- `{{port}}` is a free port, so the base's app and the head's app each answer the DevTools protocol on their own.
+- `{{scratch}}` is this copy's own folder: as the app's profile, it keeps the base's sign-ins and storage apart from
+  the head's, and from your own.
+- `{{api_url}}` brings `api` up first and points this copy's app at this copy's api.
+- `attach: cdp` makes the app's url, `http://127.0.0.1:{{port}}`, where Rehearse attaches.
+
+Rehearse waits for the app's first window, signs the person in there, reloads it once, and starts the flow where the
+window is, or at the flow's `start`, read from the window's address. It leaves the app running when the flow ends.
+
+The window has to be shown, on a display: a window that isn't shown gives no screenshot, and the flow says so, and it
+may stop answering clicks. In CI, run the app under a virtual display, such as `xvfb-run pnpm exec electron …`, with
+`--no-sandbox` on a runner that gives Chromium's sandbox no user namespaces, such as GitHub's Ubuntu 24.04.
+
+Between flows, the app starts afresh only as a driver's does, with a `down` and an `up` that hands over to a daemon.
+A foreground Electron app is shared by the flows, in order: each later one starts at the window's first address, or at
+its `start`, and says it shares the app. The [manifest reference](/reference/manifest/#attach) has the details.
 
 ## Read next
 

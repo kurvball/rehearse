@@ -237,9 +237,9 @@ export async function recordAPerson(m: Manifest, checkout: string, w: Watching):
         ? `There is no service “${name}”: there is ${Object.keys(m.services).join(', ') || 'none'}.`
         : 'There is no service to record: name one with --service.',
     );
-  if (svc.drive)
+  if (svc.drive || svc.attach)
     throw usage(
-      `${svc.name} is driven through its own driver, so Rehearse can’t open it in a browser to record you: drive it with \`rehearse drive\`, then write the walk with \`rehearse record <file> --from-drive\`.`,
+      `${svc.name} ${svc.drive ? 'is driven through its own driver' : 'shows its own window, which Rehearse attaches to'}, so Rehearse can’t open it in a browser to record you: drive it with \`rehearse drive\`, then write the walk with \`rehearse record <file> --from-drive\`.`,
     );
   const world = w.world ?? m.defaults.world;
   const person = w.as ?? m.defaults.person;

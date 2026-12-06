@@ -22,6 +22,7 @@ export const inboxService = (): Service => ({
   env: {},
   isolate: null,
   drive: null,
+  attach: null,
   keys: {},
   repository: null,
 });

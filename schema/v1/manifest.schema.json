@@ -263,6 +263,10 @@
           "description": "The service's own driver for flows and rehearse drive, such as 'pnpm drive'. It takes the drive steps and answers in the drive result JSON (drive.schema.json).",
           "$ref": "#/$defs/command"
         },
+        "attach": {
+          "description": "How flows and rehearse drive reach a service that shows its own window, such as an Electron app: 'cdp' attaches to its window over the DevTools protocol at its url (started with --remote-debugging-port={{port}}), instead of opening its url in Chromium. Not with drive.",
+          "enum": ["cdp"]
+        },
         "keys": {
           "description": "The keys its up is given as it starts: an environment variable's name, then the name of a key in the manifest's keys.",
           "type": "object",

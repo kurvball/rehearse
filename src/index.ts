@@ -1,5 +1,6 @@
 export { main as runCli } from './cli.ts';
 export { findManifest, loadManifest, manifestFrom, hashOf } from './manifest/index.ts';
+export { servicesNamedBy, upOrder, withWhatTheyName } from './manifest/index.ts';
 export type { Manifest, Service, Person, World, Standin, Kind } from './manifest/index.ts';
 export { fill } from './manifest/index.ts';
 export { validate, validatorOf, SCHEMAS, SCHEMA_DIR, type SchemaName } from './schema.ts';

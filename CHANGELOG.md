@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.23.0
+
+_Released 2026-12-10._
+
+### Minor Changes
+
+- The SDK exports `upOrder`, `withWhatTheyName` and `servicesNamedBy`: the order `rehearse up` starts a manifest's services in, and the services each one names.
+
 ## 1.22.0
 
 _Released 2026-12-06._

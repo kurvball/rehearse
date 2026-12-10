@@ -29,6 +29,7 @@ const { values } = parseArgs({
     world: { type: 'string' },
     as: { type: 'string' },
     devtools: { type: 'string' },
+    scale: { type: 'string' },
   },
   strict: true,
 });
@@ -133,7 +134,10 @@ async function main(): Promise<void> {
           cwd: values.cwd,
           progress,
         },
-        { devtools: devtoolsOf(values.devtools) },
+        {
+          devtools: devtoolsOf(values.devtools),
+          ...(values.scale === undefined ? {} : { scale: Number(values.scale) }),
+        },
       )
     ).live;
   } catch (error) {

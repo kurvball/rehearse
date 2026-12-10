@@ -343,9 +343,11 @@ export async function contextFor(
   signIn: SignIn | null,
   colorScheme: 'light' | 'dark' = 'light',
   viewport: { width: number; height: number } | null = { width: 1280, height: 800 },
+  scale: number | null = null,
 ): Promise<BrowserContext> {
   const context = await browser.newContext({
     viewport,
+    ...(scale !== null && viewport !== null && { deviceScaleFactor: scale }),
     colorScheme,
     reducedMotion: 'reduce',
     ...(signIn?.headers && { extraHTTPHeaders: signIn.headers }),

@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.25.0
+
+_Released 2026-12-10._
+
+### Minor Changes
+
+- `$REHEARSE_TRY_SCALE`, from 1 to 3, draws a live try's headless sides at that many pixels per point, so a program showing them on a sharp screen gets sharp frames.
+
 ## 1.24.0
 
 _Released 2026-12-10._

@@ -89,6 +89,26 @@ The graph doesn't hold README.md: for it, Rehearse took the package and the pack
 
 A file the graph lists as `unknown`, or doesn't list, falls back to packages, for that file only.
 
+### A story the graph holds
+
+A story renders what it imports, framed by its package's config, styles and preview. So when the graph holds a story's
+own file, a touched file in the story's package reaches it only when:
+
+| The touched file                                                                       | reachedBy says                                                    |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| is the story's file, or a file it imports, directly or not                             | `it depends on web/src/Button.tsx, directly or not`               |
+| sits at the package's root, beside its `package.json` (a Vite config, an `index.html`) | `it is in @shop/web, whose stories web/vite.config.ts frames`     |
+| is the pieces' `config`, `styles` or `preview`, by the manifest or by convention       | `it is in @shop/web, whose stories web/src/styles.css frames`     |
+| is imported by one of those, directly or not                                           | `… whose stories web/src/theme.ts frames (through …/preview.tsx)` |
+
+In a package of a hundred stories, a change to one component reaches the stories that import it, not the hundred. A
+file the graph doesn't hold (an image under `public/`, a stylesheet it can't read) still reaches every story in its
+package, and so does every file when the graph doesn't hold the story. Calls, flows and file scenarios keep the
+package rule: what they try runs behind a service or a command, which the graph can't follow.
+
+The graph decides what a story imports. If it misses an import (a module loaded by a computed path, say), a change to
+that module won't reach the story: name it in `covers` on the pieces' path in the manifest.
+
 ## Without one: packages
 
 Without a graph, or when the graph fails, Rehearse takes the touched packages and every package that depends on them,
@@ -128,6 +148,10 @@ $ rehearse list --affected seed.mjs
   call   packages/api/items.hurl#The shop says it is up
            seed.mjs is outside every package, so it reaches every scenario
 ```
+
+A call's or file scenario's own file is the exception: nothing imports a `.hurl` or a `*.rehearse.yaml`, so a change
+to one outside every package reaches that scenario, and what `covers` it, not every scenario. The manifest still
+reaches every scenario.
 
 A file in the root package, beside the root `package.json`, counts as outside every package. With an import graph
 that holds the file, the graph says what it reaches instead: in a repository that is one package, every file is

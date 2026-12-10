@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { sh, tail } from '../exec.ts';
+import { framesOf } from '../kinds/index.ts';
 import type { Manifest } from '../manifest/index.ts';
 import {
   packageDirOf,
@@ -135,22 +136,23 @@ export async function affected(
   given: readonly string[],
   scenarios: readonly Scenario[],
 ): Promise<Affected> {
-  const files = [
-    ...new Set(given.map((f) => toPosix(path.relative(checkout, path.resolve(checkout, f))))),
-  ].sort();
-  const neverInert = new Set([
-    toPosix(path.relative(checkout, m.file)),
-    ...scenarios.map((s) =>
-      toPosix(path.relative(checkout, path.resolve(s.from === 'manifest' ? m.dir : checkout, s.file))),
-    ),
-  ]);
+  const relative = (abs: string) => toPosix(path.relative(checkout, abs));
+  const files = [...new Set(given.map((f) => relative(path.resolve(checkout, f))))].sort();
+  const ownFile = (s: Scenario) => relative(path.resolve(s.from === 'manifest' ? m.dir : checkout, s.file));
+  const neverInert = new Set([relative(m.file), ...scenarios.map(ownFile)]);
+  const definitions = new Set(scenarios.filter((s) => s.kind === 'call' || s.kind === 'file').map(ownFile));
+  const pieceDirOf = (s: Scenario): string | null =>
+    s.kind === 'piece' && s.from === 'checkout'
+      ? ((s.spec as { packageDir?: string | null }).packageDir ?? packageDirOf(checkout, s.file))
+      : null;
+  const stories = [...new Set(scenarios.filter((s) => pieceDirOf(s) !== null).map(ownFile))];
   const inert = files.filter((f) => !neverInert.has(f) && matches(f, m.affected.inert));
   const pkgs = workspaceOf(checkout);
   const graph = graphCommand(m, checkout);
   let said: string | null = null;
   let graphRead: GraphRead | null = null;
   if (graph) {
-    const read = await dependentsFromGraph(graph, checkout, files);
+    const read = await dependentsFromGraph(graph, checkout, [...new Set([...files, ...stories])].sort());
     if (typeof read === 'string')
       said = `${read}, so Rehearse took the touched packages and the packages that depend on them.`;
     else graphRead = read;
@@ -167,10 +169,30 @@ export async function affected(
     const rel = toPosix(path.relative(checkout, dir));
     return { dir: rel, name: packageNameOf(dir) ?? rel };
   };
+  const holds = (file: string): boolean =>
+    graphRead !== null && !graphRead.unknown.includes(file) && file in graphRead.dependents;
+  const frames = new Map<string, Set<string>>();
+  const framesIn = (dir: string): Set<string> => {
+    let found = frames.get(dir);
+    if (!found) {
+      found = new Set(framesOf(dir, m.scenarios.pieces).map(relative));
+      frames.set(dir, found);
+    }
+    return found;
+  };
+  const framing = (dir: string, file: string): string | null => {
+    const mine = framesIn(dir);
+    const root = relative(dir) || '.';
+    const isFrame = (f: string) => mine.has(f) || path.posix.dirname(f) === root;
+    if (isFrame(file)) return file;
+    return graphRead?.dependents[file]?.find(isFrame) ?? null;
+  };
   const reached: Reached[] = [];
   for (const s of scenarios) {
     const why = new Set<string>();
     const own = s.from === 'checkout' ? pkgOf(s.file) : null;
+    const pieceDir = pieceDirOf(s);
+    const traced = pieceDir !== null && holds(ownFile(s));
     const serviceCwd = s.service ? m.services[s.service]?.cwd : null;
     const servicePkg = serviceCwd ? pkgOf(`${serviceCwd}/package.json`) : null;
     if (s.from === 'manifest' && s.covers.length === 0)
@@ -180,21 +202,22 @@ export async function affected(
       through: string | null,
       withDependents: boolean,
       graphHolds = false,
+      byOwnPackage = true,
     ) => {
       const via = through && through !== r ? `, which depends on ${through}` : '';
-      if (s.from === 'checkout' && r === s.file)
+      if (r === ownFile(s))
         why.add(
           through && through !== r ? `it depends on ${through}, directly or not` : 'its own file changed',
         );
       if (s.covers.length && matches(r, s.covers)) why.add(`it covers ${r}${via}`);
       const p = pkgOf(r);
       if (!p) {
-        if (!graphHolds && (!through || through === r) && !inert.includes(r))
+        if (!graphHolds && (!through || through === r) && !inert.includes(r) && !definitions.has(r))
           why.add(`${r} is outside every package, so it reaches every scenario`);
         return;
       }
       for (const [mine, label] of [
-        [own, 'it is'],
+        [byOwnPackage ? own : null, 'it is'],
         [servicePkg, 'its service is'],
       ] as const) {
         if (!mine) continue;
@@ -205,9 +228,14 @@ export async function affected(
       }
     };
     for (const f of files) {
-      if (graphRead && !graphRead.unknown.includes(f) && f in graphRead.dependents) {
-        applyCoveringRule(f, null, false, true);
-        for (const r of graphRead.dependents[f] ?? []) applyCoveringRule(r, f, false, true);
+      if (graphRead && holds(f)) {
+        applyCoveringRule(f, null, false, true, !traced);
+        for (const r of graphRead.dependents[f] ?? []) applyCoveringRule(r, f, false, true, !traced);
+        const frame = traced ? framing(pieceDir, f) : null;
+        if (frame !== null)
+          why.add(
+            `it is in ${own?.name ?? packageNameOf(pieceDir!) ?? relative(pieceDir!)}, whose stories ${f} frames${frame === f ? '' : ` (through ${frame})`}`,
+          );
       } else applyCoveringRule(f, null, true);
     }
     if (why.size) reached.push({ scenario: s, reachedBy: [...why] });

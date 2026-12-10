@@ -84,6 +84,20 @@ export function findStyles(dir: string, given?: string | null): Found | null {
   return null;
 }
 
+export interface Frame {
+  config?: string | null;
+  styles?: string | null;
+  preview?: string | null;
+}
+
+export function framesOf(dir: string, frame: Frame): string[] {
+  return [
+    findConfig(dir, frame.config ?? null)?.file,
+    findStyles(dir, frame.styles ?? null)?.file,
+    frame.preview ? path.resolve(dir, frame.preview) : undefined,
+  ].filter((file): file is string => file !== undefined);
+}
+
 export function findPieces(dir: string): string[] {
   const found: string[] = [];
   const walk = (relative: string) => {

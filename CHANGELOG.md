@@ -6,6 +6,14 @@ changesets merged since the release before it, under its version and release dat
 patch changes; see [RELEASING.md](RELEASING.md). Versions up to 0.5.0 follow
 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## 1.24.0
+
+_Released 2026-12-10._
+
+### Minor Changes
+
+- When an import graph holds a story's own file, rehearse list --affected and compare --affected reach the story by what it imports and what frames its package's stories (a file at the package's root, the pieces' config, styles or preview, or a file one of those imports), not by every file in its package. A call's or file scenario's own file outside every package reaches that scenario, not every scenario.
+
 ## 1.23.0
 
 _Released 2026-12-10._

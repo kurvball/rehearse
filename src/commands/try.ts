@@ -24,6 +24,7 @@ import {
 import { interruptsUntilWritten } from '../record/index.ts';
 
 const CDP_PORTS = 'REHEARSE_TRY_CDP_PORTS';
+const SCALE = 'REHEARSE_TRY_SCALE';
 const WAITS_AT_MOST = 600;
 const WHOLE = /^[0-9]+$/;
 
@@ -40,6 +41,15 @@ function devtoolsOf(env: NodeJS.ProcessEnv): Record<Side, number> | null {
       `$${CDP_PORTS} is two ports from 1 to 65535, the base's then the head's: 9301,9302, not “${given}”.`,
     );
   return { base: ports[0]!, head: ports[1]! };
+}
+
+function scaleOf(env: NodeJS.ProcessEnv): number | null {
+  const given = env[SCALE];
+  if (!given) return null;
+  const scale = Number(given);
+  if (!Number.isFinite(scale) || scale < 1 || scale > 3)
+    throw usage(`$${SCALE} is how many pixels each side draws a point with, from 1 to 3: 2, not “${given}”.`);
+  return scale;
 }
 
 function countOf(args: Args, flag: string, most: number): number {
@@ -106,6 +116,7 @@ async function inTheBackground(step: TryStep, args: Args, ctx: Context): Promise
       as: one(args, 'as'),
       cwd: ctx.cwd,
       devtools: devtoolsOf(ctx.env),
+      scale: scaleOf(ctx.env),
       progress: ctx.progress,
     });
   } else if (step === 'events')
@@ -172,6 +183,7 @@ Each step answers with the events it has to tell and next, the count to pass as 
     const m = manifestOf(ctx);
     const on = one(args, 'on');
     const devtools = devtoolsOf(ctx.env);
+    const scale = scaleOf(ctx.env);
     const { live } = await openLiveTry(
       {
         manifest: m,
@@ -184,7 +196,7 @@ Each step answers with the events it has to tell and next, the count to pass as 
         cwd: ctx.cwd,
         progress: ctx.progress,
       },
-      devtools ? { devtools } : {},
+      { ...(devtools ? { devtools } : {}), ...(scale === null ? {} : { scale }) },
     );
     const interrupts = interruptsUntilWritten();
     void interrupts.hold().then(() => live.stop());

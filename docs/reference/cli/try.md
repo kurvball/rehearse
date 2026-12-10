@@ -90,7 +90,8 @@ as soon as it has opened.
 When `$REHEARSE_TRY_CDP_PORTS` names two ports, such as `9301,9302`, both sides run headless and listen for the
 Chrome DevTools Protocol on those ports of 127.0.0.1, the base's then the head's, so a program acts as the person, as
 Rehearse's own tests do. Anything on the machine can then drive both browsers, signed in as the person, until the try
-ends.
+ends. `$REHEARSE_TRY_SCALE`, from 1 to 3, sets how many pixels those headless sides draw each point with, so a program
+that shows them on a sharper screen, such as one at 2, gets frames as sharp as the screen.
 
 The following tries the shop's basket flow, where the head renamed a button.
 

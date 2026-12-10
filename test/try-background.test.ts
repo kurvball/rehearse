@@ -35,7 +35,12 @@ describe('a live try in the background', () => {
     const dir = aChange();
     const base = await freePort();
     const head = await freePort();
-    const env = { ...process.env, REHEARSE_MANIFEST: '', REHEARSE_TRY_CDP_PORTS: `${base},${head}` };
+    const env = {
+      ...process.env,
+      REHEARSE_MANIFEST: '',
+      REHEARSE_TRY_CDP_PORTS: `${base},${head}`,
+      REHEARSE_TRY_SCALE: '2',
+    };
     const step = async (...argv: string[]) => {
       const out = await main(['try', ...argv, '--json'], { cwd: dir, env, progress: () => undefined });
       return { code: out.code, json: out.json as TryEvents & { error?: { code: string } } };
@@ -71,6 +76,15 @@ describe('a live try in the background', () => {
 
       const { browser, page } = await pageOn(head);
       browsers.push(browser);
+      expect(await page.evaluate(() => devicePixelRatio)).toBe(2);
+      const cast = await page.context().newCDPSession(page);
+      const frame = new Promise<string>((done) =>
+        cast.once('Page.screencastFrame', (shown) => done(shown.data)),
+      );
+      await cast.send('Page.startScreencast', { format: 'png' });
+      const png = Buffer.from(await frame, 'base64');
+      await cast.send('Page.stopScreencast');
+      expect(png.readUInt32BE(16)).toBe(2 * (await page.evaluate(() => innerWidth)));
       await page.getByRole('searchbox', { name: 'Search' }).fill('pens');
       await page.getByRole('button', { name: 'Add to cart' }).click();
       expect(await until((e) => e.type === 'off')).toEqual({
@@ -168,6 +182,17 @@ describe('a live try in the background', () => {
       progress: () => undefined,
     });
     expect(refused.json).toMatchObject({ error: { code: 'usage' } });
+    const tooSharp = await main(['try', 'start', '--json'], {
+      cwd: scratch({ 'rehearse.yaml': 'base: main\n' }),
+      env: {
+        ...process.env,
+        REHEARSE_MANIFEST: '',
+        REHEARSE_TRY_CDP_PORTS: '9301,9302',
+        REHEARSE_TRY_SCALE: '4',
+      },
+      progress: () => undefined,
+    });
+    expect(tooSharp.json).toMatchObject({ error: { code: 'usage' } });
   });
 
   it('waits on a try that is still opening, and forgets one that no longer answers', async () => {

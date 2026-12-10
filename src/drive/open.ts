@@ -36,6 +36,7 @@ export interface Showing extends Launching {
   progress?: (line: string) => void;
   viewport?: { width: number; height: number } | null;
   clock?: 'fixed' | 'real';
+  scale?: number;
 }
 
 export interface OpenedPage {
@@ -142,7 +143,7 @@ export async function openPage(
       return { page, browser, url: page.url(), service, tokens, errors: attached.errors, close };
     }
     browser = await launch(showing);
-    context = await contextFor(browser, url, signedIn, colorScheme, showing.viewport);
+    context = await contextFor(browser, url, signedIn, colorScheme, showing.viewport, showing.scale ?? null);
     await context.addInitScript(watchForSecrets, { key: SECRETS, autocomplete: [...SECRET_AUTOCOMPLETE] });
     await showing.prepare?.(context);
     const page = await context.newPage();

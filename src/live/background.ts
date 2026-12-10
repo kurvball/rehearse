@@ -62,6 +62,7 @@ export interface BackgroundTry {
   as: string | null;
   cwd: string;
   devtools: Record<Side, number> | null;
+  scale: number | null;
   progress: (line: string) => void;
 }
 
@@ -253,6 +254,7 @@ function argvOf(o: BackgroundTry): string[] {
     world: o.world,
     as: o.as,
     devtools: o.devtools && `${o.devtools.base},${o.devtools.head}`,
+    scale: o.scale === null ? null : String(o.scale),
   };
   for (const [flag, value] of Object.entries(given)) if (value !== null) argv.push(`--${flag}`, value);
   return argv;

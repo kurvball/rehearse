@@ -122,6 +122,7 @@ async function sideBySide(sides: Record<Side, OpenSide>): Promise<void> {
 
 export interface ForTests {
   devtools?: Record<Side, number>;
+  scale?: number;
 }
 
 export async function openLiveTry(
@@ -159,6 +160,7 @@ export async function openLiveTry(
         steps: plan.steps,
         headless,
         devtoolsPort: forTests.devtools?.[side] ?? null,
+        scale: forTests.scale ?? null,
         emit,
         progress,
       });

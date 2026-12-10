@@ -45,6 +45,7 @@ export interface SideOpening {
   steps: readonly Step[];
   headless: boolean;
   devtoolsPort: number | null;
+  scale: number | null;
   emit: (event: TryEvent) => void;
   progress: (line: string) => void;
 }
@@ -195,9 +196,11 @@ export async function openSide(o: SideOpening): Promise<OpenSide> {
         SHOWS_ITS_ACCESSIBILITY_TREE,
         ...(o.headless ? [] : [`--window-name=Rehearse: the ${o.side}`]),
         ...(o.devtoolsPort === null ? [] : [`--remote-debugging-port=${o.devtoolsPort}`]),
+        ...(o.headless && o.scale !== null ? [`--force-device-scale-factor=${o.scale}`] : []),
       ],
       progress: o.progress,
       viewport: o.headless ? undefined : null,
+      ...(o.headless && o.scale !== null ? { scale: o.scale } : {}),
       clock: 'real',
       prepare: async (context) => {
         await context.exposeBinding(POINTED, (source, given: unknown) => {

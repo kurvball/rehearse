@@ -138,6 +138,11 @@ is reached because it sits in the handler's package.
 
 With a graph, packages that depend on a touched package aren't walked: the graph says what reaches what.
 
+Stories go one step further. When the graph holds a story's own file, being in the story's package isn't enough: the
+touched file reaches the story when the story imports it, or when it frames the package's stories (a file at the
+package's root, the pieces' config, styles or preview, or a file one of those imports). See
+[A story the graph holds](/concepts/affected/#a-story-the-graph-holds).
+
 A file the graph lists in `unknown`, or doesn't list at all, gets the package fallback, for that file only, and the
 result says so.
 

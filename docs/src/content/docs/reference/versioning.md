@@ -57,6 +57,9 @@ takes is a new optional field.
 - `keysOut(manifest, { check })` lists the keys a manifest names as `rehearse keys --json` does, and
   `keepKey(manifest, name, value)` keeps one on this computer as `rehearse keys add` does, refusing what it refuses.
   `withoutKeys(text)` replaces each key Rehearse gave in this process with `{{key:<name>}}`.
+- `upOrder(manifest)` lists a manifest's services in the order `rehearse up` starts them, each after the services it
+  names by `{{<name>_url}}` or `{{<name>_port}}`. `withWhatTheyName(manifest, names)` gives those services with the
+  ones they name, in the same order, and `servicesNamedBy(manifest, service)` the services one service names.
 - A `RehearseError` is a refusal: its `code` is stable, and its `says` is for people.
 - `@kurvball/rehearse/worlds` exports `defineWorld` and `worldMain`, to write [worlds](/reference/manifest/#worlds)
   in TypeScript.

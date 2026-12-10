@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { manifestFrom, upOrder, withWhatTheyName } from '../src/manifest/index.ts';
+import { manifestFrom, servicesNamedBy, upOrder, withWhatTheyName } from '../src/index.ts';
 import { cli, gitIn, scratch } from './helpers.ts';
 
 const SERVER = (answer: string) => `require('node:http')
@@ -14,7 +14,7 @@ afterEach(async () => {
 });
 
 describe('services that name another', () => {
-  it('come up after what they name, which comes up with them', () => {
+  it('come up after what they name, which comes up with them, as the SDK says', () => {
     const m = manifestFrom(
       `services:
   web: { up: 'node web.cjs {{port}}', port: auto, env: { BILLING: '{{ billing_url }}' } }
@@ -29,6 +29,8 @@ standins:
 `,
       path.join(scratch(), 'rehearse.yaml'),
     );
+    expect(servicesNamedBy(m, m.services.web!)).toEqual(['mail', 'billing']);
+    expect(servicesNamedBy(m, m.services.ledger!)).toEqual([]);
     expect(upOrder(m)).toEqual(['mail', 'ledger', 'billing', 'web']);
     expect(withWhatTheyName(m, ['web'])).toEqual(['mail', 'ledger', 'billing', 'web']);
     expect(withWhatTheyName(m, ['billing'])).toEqual(['ledger', 'billing']);
